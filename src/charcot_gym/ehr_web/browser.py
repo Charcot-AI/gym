@@ -268,7 +268,7 @@ class BrowserDriver:
             return
         self._closed = True
         try:
-            if not self._remote:
+            if not self._remote and self._browser.is_connected():
                 self._context.close()
         finally:
             try:
