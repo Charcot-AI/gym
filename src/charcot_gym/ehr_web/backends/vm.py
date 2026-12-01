@@ -45,7 +45,8 @@ def _sandbox_class() -> type[Sandbox]:
         from e2b import Sandbox
     except ImportError as error:
         raise RuntimeError("Install the ehr-web-vm extra to run EHR tasks in E2B.") from error
-    return Sandbox
+    sandbox_class: type[Sandbox] = Sandbox
+    return sandbox_class
 
 
 def _sweep_query() -> SandboxQuery:
@@ -200,9 +201,10 @@ class VMBackend:
                 request_timeout=_REQUEST_TIMEOUT,
             )
             return ""
-        return self._sandbox.commands.run(
+        stdout: str = self._sandbox.commands.run(
             command, user="gym", cwd="/home/gym", timeout=_REQUEST_TIMEOUT
         ).stdout
+        return stdout
 
     def _attach(self, *, restore: bool) -> BrowserDriver:
         assert self._sandbox is not None and self._config is not None
