@@ -40,7 +40,9 @@ def tasks() -> dict[str, Task]:
 
 @pytest.fixture(scope="module")
 def server_url(tasks: dict[str, Task]) -> Iterator[str]:
-    app = adapter.create_app(tasks.values())
+    with pytest.MonkeyPatch.context() as env:
+        env.setenv("CHARCOT_OPENENV_MAX_SESSIONS", "2")
+        app = adapter.create_app(tasks.values())
     server = uvicorn.Server(uvicorn.Config(app, log_level="warning", ws="websockets-sansio"))
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
