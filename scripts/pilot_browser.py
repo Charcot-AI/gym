@@ -57,6 +57,7 @@ def run_browser_episode(
     providers: set[str] = set()
     score = None
     error = error_kind = None
+    http_status = None
     messages: list[dict[str, Any]] = []
     with EhrWebEnv([task], config=EhrWebConfig(observation=("a11y",))) as env:
         try:
@@ -132,6 +133,8 @@ def run_browser_episode(
         ) as exc:
             error = str(exc)
             error_kind = exc.kind if isinstance(exc, ChatCompletionError) else type(exc).__name__
+            if isinstance(exc, ChatCompletionError):
+                http_status = exc.http_status
         return EpisodeResult(
             task=task,
             attempt=attempt,
@@ -147,4 +150,5 @@ def run_browser_episode(
             messages=messages,
             error=error,
             error_kind=error_kind,
+            http_status=http_status,
         )

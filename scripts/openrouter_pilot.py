@@ -97,9 +97,16 @@ class Budget:
         )
         pending.replace(self.output / "spend.json")
 
-    def can_launch(self) -> bool:
+    def can_launch(
+        self, *, overhead: Decimal = Decimal(0), first_call: Decimal = Decimal(0)
+    ) -> bool:
         with self.lock:
-            return not self.halted and sum(self.spent.values()) + self.reserved < EPISODE_CUTOFF
+            accounted = sum(self.spent.values()) + self.reserved + overhead
+            return (
+                not self.halted
+                and accounted < EPISODE_CUTOFF
+                and accounted + first_call <= HARD_LIMIT
+            )
 
     def reserve(self, ceiling: Decimal) -> None:
         with self.lock:
@@ -156,6 +163,7 @@ class PilotClient:
         self.model = routes[0].model
         self.preferred = 0
         self.max_output = max_output
+        self.calls: list[dict[str, int | str | None]] = []
 
     def for_task(self, task: Task) -> PilotClient:
         max_output = HARD_MAX_OUTPUT if task.difficulty == "hard" else STANDARD_MAX_OUTPUT
@@ -227,6 +235,10 @@ class PilotClient:
             payload["tool_choice"] = tool_choice
         ceiling = route.ceiling(self.max_output)
         self.budget.reserve(ceiling)
+        call: dict[str, int | str | None] = dict.fromkeys(
+            ("prompt_tokens", "completion_tokens", "finish_reason", "malformed_tool_calls")
+        )
+        self.calls.append(call)
         try:
             response = self.http.post(
                 f"{API}/chat/completions",
@@ -240,6 +252,7 @@ class PilotClient:
             raise ChatCompletionError("transport", "OpenRouter request failed") from error
         except ValueError:
             body = {}
+        call.update(_call_metrics(body))
         try:
             cost = Decimal(str(body["usage"]["cost"]))
         except (KeyError, ArithmeticError, TypeError):
@@ -259,6 +272,54 @@ class PilotClient:
         if not body.get("choices"):
             raise ChatCompletionError("response", "OpenRouter returned no completion")
         return body
+
+
+def _call_metrics(body: Any) -> dict[str, int | str | None]:
+    usage = body.get("usage") if isinstance(body, dict) else None
+    metrics = (
+        {
+            key: value if type(value := usage.get(key)) is int and value >= 0 else None
+            for key in ("prompt_tokens", "completion_tokens")
+        }
+        if isinstance(usage, dict)
+        else dict.fromkeys(("prompt_tokens", "completion_tokens"))
+    )
+    choices = body.get("choices") if isinstance(body, dict) else None
+    choice = choices[0] if isinstance(choices, list) and choices else None
+    reason = choice.get("finish_reason") if isinstance(choice, dict) else None
+    message = choice.get("message") if isinstance(choice, dict) else None
+    calls = message.get("tool_calls") if isinstance(message, dict) else None
+    malformed = None
+    if isinstance(message, dict):
+        malformed = (
+            sum(not _well_formed_tool_call(call) for call in calls)
+            if isinstance(calls, list)
+            else int(calls is not None)
+        )
+    return {
+        **metrics,
+        "finish_reason": reason if isinstance(reason, str) else None,
+        "malformed_tool_calls": malformed,
+    }
+
+
+def _well_formed_tool_call(call: Any) -> bool:
+    if not isinstance(call, dict) or not isinstance(call.get("id"), str) or not call["id"]:
+        return False
+    function = call.get("function")
+    if (
+        not isinstance(function, dict)
+        or not isinstance(function.get("name"), str)
+        or not function["name"]
+    ):
+        return False
+    args = function.get("arguments")
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except ValueError:
+            return False
+    return isinstance(args, dict)
 
 
 def lookup_routes(http: httpx.Client, models: tuple[str, ...]) -> list[list[Route]]:
@@ -349,15 +410,23 @@ def sample_tasks(tasks: list[Task]) -> list[Task]:
     ]
 
 
-def _episode(task: Task, attempt: int, client: PilotClient, timeout: float) -> EpisodeResult:
+def _episode(
+    task: Task, attempt: int, client: PilotClient, timeout: float
+) -> tuple[EpisodeResult, list[dict[str, int | str | None]]]:
     client = client.for_task(task)
     config = ModelConfig(client.model, max_tokens=client.max_output)
     if task.modality != "browser":
-        return run_episode(task, config, client=client, attempt=attempt, episode_timeout_s=timeout)
-    return run_browser_episode(task, client, attempt=attempt, timeout=timeout)
+        result = run_episode(
+            task, config, client=client, attempt=attempt, episode_timeout_s=timeout
+        )
+    else:
+        result = run_browser_episode(task, client, attempt=attempt, timeout=timeout)
+    return result, client.calls
 
 
-def _write_result(output: Path, result: EpisodeResult) -> None:
+def _write_result(
+    output: Path, result: EpisodeResult, calls: list[dict[str, int | str | None]]
+) -> None:
     score = result.score
     data = {
         "task_id": result.task.id,
@@ -371,7 +440,9 @@ def _write_result(output: Path, result: EpisodeResult) -> None:
         "turns": result.turns,
         "status": result.status,
         "error_kind": result.error_kind,
+        "http_status": result.http_status,
         "error": result.error,
+        "calls": calls,
     }
     with (output / "episodes.jsonl").open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(data) + "\n")
@@ -455,8 +526,8 @@ def _run_jobs(
             done, _ = wait(active, return_when=FIRST_COMPLETED)
             for future in done:
                 model = active.pop(future)
-                result = future.result()
-                _write_result(folders[model], result)
+                result, calls = future.result()
+                _write_result(folders[model], result, calls)
                 print(
                     f"{model} {result.task.id} #{result.attempt}: {result.status}",
                     flush=True,
@@ -491,21 +562,30 @@ def _run_pilot(output: Path, timeout: float, *, resume: bool, models: tuple[str,
     if not budget.can_launch():
         return
     tasks = sample_tasks(load_tasks())
-    models = tuple(model for model in models if _jobs(output / model.replace("/", "--"), tasks))
-    if not models:
+    jobs = {
+        model: pending
+        for model in models
+        if (pending := _jobs(output / model.replace("/", "--"), tasks))
+    }
+    if not jobs:
         return
     with httpx.Client(
         headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"},
         timeout=REQUEST_TIMEOUT,
     ) as http:
-        clients = {
-            routes[0].model: PilotClient(http, routes, budget, timeout)
-            for routes in lookup_routes(http, models)
-        }
-        for model, client in clients.items():
-            if not budget.can_launch():
-                return
+        clients = {}
+        for routes in lookup_routes(http, tuple(jobs)):
+            model = routes[0].model
+            client = PilotClient(http, routes, budget, timeout)
+            task = jobs[model][0][0]
+            first_call = max(route.ceiling(client.for_task(task).max_output) for route in routes)
+            probe_ceilings = [route.ceiling(STANDARD_MAX_OUTPUT) for route in routes]
+            if not budget.can_launch(
+                overhead=sum(probe_ceilings, max(probe_ceilings)), first_call=first_call
+            ):
+                continue
             confirm_image_tools(client)
+            clients[model] = client
             provider = client.routes[client.preferred].provider
             print(f"Image and tool probe passed: {model} ({provider})", flush=True)
             folder = output / model.replace("/", "--")

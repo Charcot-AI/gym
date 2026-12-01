@@ -14,12 +14,13 @@ from charcot_gym import ClinicalEnv, Submit, Task, oracle_answer, oracle_turns
 from charcot_gym.bands import PassCount, band_for
 from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
 from charcot_gym.ehr_web.oracle import run_oracle
-from charcot_gym.runner.evaluation import public_pass_counts
+from charcot_gym.runner.evaluation import CALL_METRICS, PublicCounts, public_pass_counts
 from charcot_gym.runner.metrics import pass_at_k
 from charcot_gym.verifier import VERIFIERS
 from charcot_gym.verifier.contracts import Score
 
 ATTEMPTS = 5
+ATTEMPT_FIELDS = ("scored", "passed", "unscored")
 WRITE_GATES = {"wrong_patient_write", "preexisting_resource_modified"}
 GATES = {
     "claims": WRITE_GATES | {"exactly_one_new_claim"},
@@ -54,16 +55,23 @@ AUTHORIZATION_GATES = {
 
 def record_runs(path: Path, runs: list[Path], tasks: list[Task]) -> None:
     public_ids = {task.id for task in tasks if task.split == "public"}
-    models: dict[str, dict[str, dict[str, int]]] = {}
+    models: dict[str, dict[str, PublicCounts]] = {}
     if len({run.resolve() for run in runs}) != len(runs):
         raise ValueError("an evaluation directory can only be recorded once")
     for run in runs:
         model, counts = public_pass_counts(run, public_ids)
         recorded = models.setdefault(model, {})
         for task_id, count in counts.items():
-            total = recorded.setdefault(task_id, dict.fromkeys(count, 0))
-            for field, value in count.items():
-                total[field] += value
+            if task_id not in recorded:
+                recorded[task_id] = count
+                continue
+            total = recorded[task_id]
+            for field in ATTEMPT_FIELDS:
+                total[field] += count[field]
+            if "diagnostics" in count:
+                diagnostics = total.setdefault("diagnostics", {})
+                for field, value in count["diagnostics"].items():
+                    diagnostics[field] = diagnostics.get(field, 0) + value
     _validate(models, public_ids)
     path.write_text(json.dumps(models, sort_keys=True, indent=2) + "\n", encoding="utf-8")
 
@@ -79,12 +87,49 @@ def _validate(data: Any, public_ids: set[str]) -> None:
                 raise ValueError("unknown public task in recorded results")
             if (
                 not isinstance(row, dict)
-                or row.keys() != {"scored", "passed", "unscored"}
-                or any(type(value) is not int or value < 0 for value in row.values())
+                or row.keys() - {"diagnostics"} != set(ATTEMPT_FIELDS)
+                or any(type(row[key]) is not int or row[key] < 0 for key in ATTEMPT_FIELDS)
                 or row["passed"] > row["scored"]
                 or row["scored"] + row["unscored"] == 0
             ):
                 raise ValueError("invalid scored, passed, or unscored attempt counts")
+            if "diagnostics" in row:
+                _validate_diagnostics(row)
+
+
+def _validate_diagnostics(row: PublicCounts) -> None:
+    diagnostics = row["diagnostics"]
+    keys = {"episodes_with_calls", "calls", "unscored_with_kind", *CALL_METRICS}
+    keys.update(f"{field}_known" for field in CALL_METRICS)
+    if not isinstance(diagnostics, dict) or any(
+        type(value) is not int
+        or value < 0
+        or (key not in keys and not re.fullmatch(r"(finish_reason|provider_unscored):[\w-]+", key))
+        for key, value in diagnostics.items()
+    ):
+        raise ValueError("invalid call diagnostics")
+    calls = diagnostics.get("calls", 0)
+    with_kind = diagnostics.get("unscored_with_kind", 0)
+    totals = _diagnostic_breakdowns(diagnostics)
+    if (
+        diagnostics.get("episodes_with_calls", 0) > row["scored"] + row["unscored"]
+        or sum(totals[0].values()) > calls
+        or any(diagnostics.get(f"{field}_known", 0) > calls for field in CALL_METRICS)
+        or sum(totals[1].values()) > with_kind
+        or with_kind > row["unscored"]
+    ):
+        raise ValueError("inconsistent call diagnostics")
+
+
+def _diagnostic_breakdowns(diagnostics: dict[str, int]) -> tuple[dict[str, int], dict[str, int]]:
+    return (
+        {k.partition(":")[2]: v for k, v in diagnostics.items() if k.startswith("finish_reason:")},
+        {
+            k.partition(":")[2]: v
+            for k, v in diagnostics.items()
+            if k.startswith("provider_unscored:")
+        },
+    )
 
 
 def model_lines(path: Path, tasks: list[Task]) -> list[str]:
@@ -103,6 +148,8 @@ def model_lines(path: Path, tasks: list[Task]) -> list[str]:
         "Pass@k uses the runner's unbiased estimator on scored attempts, averaged equally",
         "over tasks with at least k scores. Each estimate shows its eligible task count.",
         "Unscored attempts are shown separately; missing results are not failures or passes.",
+        "Truncations count provider calls with finish reason `length`, including retries.",
+        "Unknown means the recorded data does not cover all attempts or calls.",
         "",
         "Bands use pooled pass@1 across the recorded models: d0 > 70%; d1 30-70%;",
         "d2 5% to below 30%; d3 < 5% with at least one success per 128 scored attempts.",
@@ -116,8 +163,9 @@ def model_lines(path: Path, tasks: list[Task]) -> list[str]:
         )
     lines.extend(
         [
-            "| Family | Tier | Model | Public tasks | Pass@1 (tasks) | Pass@5 (tasks) | Unscored |",
-            "| --- | --- | --- | ---: | ---: | ---: | ---: |",
+            "| Family | Tier | Model | Public tasks | Pass@1 (tasks) | Pass@5 (tasks) | Unscored | "
+            "Provider-unscored (by kind) | Truncated calls |",
+            "| --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |",
         ]
     )
     for (family, tier), group in sorted(groups.items()):
@@ -125,8 +173,10 @@ def model_lines(path: Path, tasks: list[Task]) -> list[str]:
             rows = [results[task.id] for task in group if task.id in results]
             one, five = (_estimate(rows, k) for k in (1, ATTEMPTS))
             unscored = str(sum(row["unscored"] for row in rows)) if rows else "—"
+            provider, truncation = _diagnostic_cells(rows)
             lines.append(
-                f"| `{family}` | {tier} | {model} | {len(group)} | {one} | {five} | {unscored} |"
+                f"| `{family}` | {tier} | {model} | {len(group)} | {one} | {five} | "
+                f"{unscored} | {provider} | {truncation} |"
             )
     lines.extend(
         ["", "<details>", "<summary>Recorded difficulty band by public task</summary>", ""]
@@ -158,7 +208,29 @@ def model_lines(path: Path, tasks: list[Task]) -> list[str]:
     return lines
 
 
-def _estimate(rows: list[dict[str, int]], k: int) -> str:
+def _diagnostic_cells(rows: list[PublicCounts]) -> tuple[str, str]:
+    if not rows:
+        return "—", "—"
+    totals: Counter[str] = Counter()
+    for row in rows:
+        totals.update(row.get("diagnostics", {}))
+    reasons, provider = _diagnostic_breakdowns(totals)
+    unclassified = sum(row["unscored"] for row in rows) - totals["unscored_with_kind"]
+    kinds = ", ".join(f"{kind}: {count}" for kind, count in sorted(provider.items()))
+    provider_cell = "; ".join(
+        filter(None, (kinds, f"unknown: {unclassified}" if unclassified else ""))
+    )
+    attempts = sum(row["scored"] + row["unscored"] for row in rows)
+    unknown_truncation = (
+        totals["episodes_with_calls"] < attempts or sum(reasons.values()) < totals["calls"]
+    )
+    truncations = str(reasons.get("length", 0)) if reasons or not unknown_truncation else ""
+    return provider_cell or "0", "; ".join(
+        filter(None, (truncations, "unknown" if unknown_truncation else ""))
+    )
+
+
+def _estimate(rows: list[PublicCounts], k: int) -> str:
     scores = [pass_at_k(row["scored"], row["passed"], k) for row in rows if row["scored"] >= k]
     return f"{fmean(scores):.1%} ({len(scores)})" if scores else "—"
 

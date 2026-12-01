@@ -145,7 +145,7 @@ def test_scheduler_stops_retrying_episodes_that_never_dispatch(tmp_path, monkeyp
             "Result",
             (),
             dict(task=task, attempt=attempt, status="errored", score=None, error_kind="timeout"),
-        )()
+        )(), []
 
     monkeypatch.setattr(pilot, "_episode", expire)
     monkeypatch.setattr(pilot, "_write_result", lambda *_: None)
@@ -162,6 +162,21 @@ def test_resume_at_launch_cutoff_does_not_probe(tmp_path, monkeypatch):
     )
     monkeypatch.setenv("OPENROUTER_API_KEY", "fixture")
     pilot._run_pilot(tmp_path, 10, resume=True, models=tuple(pilot.MODELS))
+
+
+def test_resume_below_cutoff_skips_probe_that_could_use_remaining_headroom(tmp_path, monkeypatch):
+    budget = Budget()
+    budget.spent["model"] = pilot.EPISODE_CUTOFF - Decimal("0.01")
+    route = Route("model", "fixture", 100_000, Decimal("0.000001"), Decimal("0.000001"))
+    monkeypatch.setattr(pilot, "_start_budget", lambda *args, **kwargs: budget)
+    monkeypatch.setattr(pilot, "lookup_routes", lambda *args, **kwargs: [[route]])
+    monkeypatch.setattr(
+        pilot,
+        "confirm_image_tools",
+        lambda _: pytest.fail("probe could use all remaining headroom"),
+    )
+    monkeypatch.setenv("OPENROUTER_API_KEY", "fixture")
+    pilot._run_pilot(tmp_path, 10, resume=True, models=(route.model,))
 
 
 def test_cli_rejects_timeouts_below_the_retry_margin(tmp_path, monkeypatch, capsys):
@@ -253,3 +268,49 @@ def test_image_tool_probe_validates_image_and_tool_reply_offline(color):
         else:
             with pytest.raises(ValueError, match="image and tool probe failed"):
                 pilot.confirm_image_tools(client)
+
+
+def test_pilot_persists_metadata_for_each_dispatched_call(tmp_path, monkeypatch):
+    task = next(t for t in load_tasks() if t.family == "claims" and t.modality == "text")
+    route = Route("fixture/model", "fixture", 10_000, Decimal("0.000001"), Decimal("0.000001"))
+    responses = iter(
+        [
+            httpx.Response(429, json={"error": {"message": "fixture"}}),
+            httpx.Response(
+                200,
+                json={
+                    "usage": {"cost": 0, "prompt_tokens": 17, "completion_tokens": 9},
+                    "choices": [
+                        {
+                            "finish_reason": "length",
+                            "message": {
+                                "tool_calls": [
+                                    {"id": "1", "function": {"name": "submit", "arguments": "{"}},
+                                ]
+                            },
+                        }
+                    ],
+                },
+            ),
+        ]
+    )
+    monkeypatch.setattr(pilot.time, "sleep", lambda _: None)
+    with httpx.Client(transport=httpx.MockTransport(lambda _: next(responses))) as http:
+        client = PilotClient(http, [route], Budget(), pilot.EPISODE_TIMEOUT)
+        episode, calls = pilot._episode(task, 1, client, pilot.EPISODE_TIMEOUT)
+    (tmp_path / "failures").mkdir()
+    pilot._write_result(tmp_path, episode, calls)
+    assert json.loads((tmp_path / "episodes.jsonl").read_text())["calls"] == [
+        {
+            "prompt_tokens": None,
+            "completion_tokens": None,
+            "finish_reason": None,
+            "malformed_tool_calls": None,
+        },
+        {
+            "prompt_tokens": 17,
+            "completion_tokens": 9,
+            "finish_reason": "length",
+            "malformed_tool_calls": 1,
+        },
+    ]
