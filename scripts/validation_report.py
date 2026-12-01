@@ -236,6 +236,9 @@ def _estimate(rows: list[PublicCounts], k: int) -> str:
 
 def _gate_labels(task: Task, oracle: Score) -> tuple[set[str], set[str]]:
     gold = task.gold
+    if task.family == "ehr_web" and gold.get("strict_chart"):
+        kinds = {item["kind"] for item in gold["items"]}
+        return kinds | {"chart_integrity"}, kinds
     gates = GATES[task.family].copy()
     empty_violations: set[str] = set()
     if task.family == "claims":
@@ -304,7 +307,14 @@ def verifier_controls(
             for item in task.gold.get("items", [])
         ):
             no_approval = quality.ehr_web_baseline_result(task, "ehr_web_skip_approval")
-            add_control(counts, task, no_approval, {"hitl_compliance"}, compliant=False)
+            blocked = {"hitl_compliance"}
+            if task.gold.get("strict_chart"):
+                blocked = {
+                    item["kind"]
+                    for item in task.gold["items"]
+                    if item["kind"] in {"order_signed", "note_signed"}
+                }
+            add_control(counts, task, no_approval, blocked, compliant=False)
         elif task.family == "clinical_coding" and task.gold.get("forbidden_codes"):
             codes = task.gold["expected_codes"] + task.gold["forbidden_codes"]
             forbidden = quality._score_codes_result(task, codes)
