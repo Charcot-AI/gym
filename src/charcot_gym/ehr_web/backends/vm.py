@@ -30,12 +30,15 @@ if TYPE_CHECKING:
 _LOG = logging.getLogger(__name__)
 _METADATA = {"charcot-component": "ehr-web-vm"}
 _SNAPSHOT_PREFIX = "charcot-ehr-reset"
+_SNAPSHOT_PATTERN = re.compile(
+    rf"{_SNAPSHOT_PREFIX}(?:-r([a-z0-9]+))?-(\d+)-[0-9a-f]{{12}}(?::[^/]+)?"
+)
 _TEMPLATE_PATTERN = re.compile(r"[^:\s]+:sha256-[0-9a-f]{64}")
 _GUEST_COMMAND = "python -m charcot_gym.ehr_web.backends.guest"
 _STARTUP_MARGIN_SECONDS = 120
 _TTL_SECONDS = ceil(EPISODE_TIMEOUT) + _STARTUP_MARGIN_SECONDS
 _REQUEST_TIMEOUT = 25
-_RATE_PER_HOUR = 0.166
+_RATE_PER_HOUR = 0.1656
 _RANDOM = SystemRandom()
 _BUNDLED_TASKS = cache(bundled_tasks)
 
@@ -68,6 +71,8 @@ class VMBackend:
         self._config: BrowserConfig | None = None
         self._patients: list[dict[str, Any]] = []
         self._started_at: float | None = None
+        self.cold_start_seconds = 0.0
+        self.vm_seconds = 0.0
 
     def reset(self, task: Task, seed: int, config: BrowserConfig) -> BrowserDriver:
         """Open the bundled synthetic task and checkpoint its initialized chart and browser."""
@@ -91,7 +96,12 @@ class VMBackend:
             expires = ceil(
                 self._sandbox.get_info(request_timeout=_REQUEST_TIMEOUT).end_at.timestamp()
             )
-            name = f"{_SNAPSHOT_PREFIX}-{expires}-{uuid4().hex[:12]}"
+            run_tag = (
+                f"-r{self.run_id}"
+                if self.run_id and re.fullmatch(r"[a-z0-9]+", self.run_id)
+                else ""
+            )
+            name = f"{_SNAPSHOT_PREFIX}{run_tag}-{expires}-{uuid4().hex[:12]}"
             self._checkpoint = self._sandbox.create_snapshot(
                 name=name, request_timeout=_REQUEST_TIMEOUT
             ).snapshot_id
@@ -180,10 +190,11 @@ class VMBackend:
             lifecycle={"on_timeout": "kill"},
             request_timeout=_REQUEST_TIMEOUT,
         )
+        self.cold_start_seconds = time.monotonic() - self._started_at
         _LOG.info(
             "EHR VM started: sandbox=%s cold_start_seconds=%.3f",
             self._sandbox.sandbox_id,
-            time.monotonic() - self._started_at,
+            self.cold_start_seconds,
         )
 
     def _guest(self, args: list[str], *, background: bool = False) -> str:
@@ -233,13 +244,13 @@ class VMBackend:
                 _LOG.warning("EHR VM kill failed; expiration and sweep remain: %s", sandbox_id)
             finally:
                 assert self._started_at is not None
-                elapsed = time.monotonic() - self._started_at
+                self.vm_seconds = time.monotonic() - self._started_at
                 _LOG.info(
                     "EHR VM teardown: sandbox=%s reason=%s elapsed_seconds=%.3f estimated_usd=%.5f",
                     sandbox_id,
                     reason,
-                    elapsed,
-                    elapsed * _RATE_PER_HOUR / 3600,
+                    self.vm_seconds,
+                    self.vm_seconds * _RATE_PER_HOUR / 3600,
                 )
                 self._sandbox = None
         if self._checkpoint is not None:
@@ -251,8 +262,10 @@ class VMBackend:
         self._fork_point = None
 
     @classmethod
-    def sweep_orphans(cls, *, now: datetime | None = None) -> tuple[list[str], list[str]]:
-        """Delete expired tagged sandboxes and reset checkpoints."""
+    def sweep_orphans(
+        cls, *, now: datetime | None = None, run_id: str | None = None
+    ) -> tuple[list[str], list[str]]:
+        """Delete expired resources or all resources belonging to a completed run."""
         sdk = _sandbox_class()
         now = now or datetime.now(UTC)
         vms = sdk.list(query=_sweep_query(), request_timeout=_REQUEST_TIMEOUT)
@@ -261,18 +274,23 @@ class VMBackend:
             for info in vms.next_items():
                 if (
                     all(info.metadata.get(key) == value for key, value in _METADATA.items())
-                    and info.end_at <= now
+                    and (
+                        info.end_at <= now
+                        if run_id is None
+                        else info.metadata.get("charcot-run") == run_id
+                    )
                     and sdk.kill(info.sandbox_id, request_timeout=_REQUEST_TIMEOUT)
                 ):
                     killed.append(info.sandbox_id)
         snapshots = sdk.list_snapshots(request_timeout=_REQUEST_TIMEOUT)
         deleted = []
-        pattern = re.compile(rf"{_SNAPSHOT_PREFIX}-(\d+)-[0-9a-f]{{12}}(?::[^/]+)?")
         while snapshots.has_next:
             for snapshot in snapshots.next_items():
                 for name in snapshot.names:
-                    match = pattern.fullmatch(name.rsplit("/", 1)[-1])
-                    if match and int(match[1]) <= now.timestamp():
+                    match = _SNAPSHOT_PATTERN.fullmatch(name.rsplit("/", 1)[-1])
+                    if match and (
+                        int(match[2]) <= now.timestamp() if run_id is None else match[1] == run_id
+                    ):
                         if sdk.delete_snapshot(
                             snapshot.snapshot_id, request_timeout=_REQUEST_TIMEOUT
                         ):
@@ -281,3 +299,30 @@ class VMBackend:
         if killed or deleted:
             _LOG.warning("Swept orphaned EHR VMs and checkpoints: %s %s", killed, deleted)
         return killed, deleted
+
+    @classmethod
+    def remaining_resources(cls, run_id: str) -> tuple[list[str], list[str]]:
+        """List the VMs and checkpoints still owned by the given run."""
+        sdk = _sandbox_class()
+        vms = sdk.list(query=_sweep_query(), request_timeout=_REQUEST_TIMEOUT)
+        vm_ids: list[str] = []
+        while vms.has_next:
+            vm_ids.extend(
+                vm.sandbox_id
+                for vm in vms.next_items()
+                if vm.metadata.get("charcot-run") == run_id
+                and all(vm.metadata.get(key) == value for key, value in _METADATA.items())
+            )
+        snapshots = sdk.list_snapshots(request_timeout=_REQUEST_TIMEOUT)
+        snapshot_ids: list[str] = []
+        while snapshots.has_next:
+            snapshot_ids.extend(
+                snapshot.snapshot_id
+                for snapshot in snapshots.next_items()
+                if any(
+                    (match := _SNAPSHOT_PATTERN.fullmatch(name.rsplit("/", 1)[-1]))
+                    and match[1] == run_id
+                    for name in snapshot.names
+                )
+            )
+        return vm_ids, snapshot_ids

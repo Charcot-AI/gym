@@ -1,5 +1,6 @@
 import json
 import os
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -7,6 +8,23 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_ehr_vm_benchmark_reserves_budget_before_provisioning(tmp_path, monkeypatch) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
+    ledger = tmp_path / "budget.jsonl"
+    reserve = script["reserve"]
+    reserved = reserve(ledger, "vm", "first", 54, 3)
+    assert reserved == pytest.approx(2.90628)
+    entry = json.loads(ledger.read_text())
+    assert entry == {"backend": "vm", "run_id": "first", "reserved_usd": reserved}
+    with ledger.open("a") as file:
+        print(json.dumps({"reserved_usd": 44}), file=file)
+    previous = ledger.read_text()
+    with pytest.raises(RuntimeError, match="Budget stop"):
+        reserve(ledger, "daytona", "second", 54, 3)
+    assert ledger.read_text() == previous
 
 
 @pytest.mark.parametrize(
