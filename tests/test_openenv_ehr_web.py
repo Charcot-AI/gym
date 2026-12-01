@@ -158,7 +158,10 @@ def test_browser_sessions_are_isolated_and_close_on_disconnect(
             }
             untouched = observation(second, "step", call={"type": "submit", "answer": {}})
             assert untouched["done"] and untouched["reward"] == 0.0
-        assert closed.wait(timeout=5)
+            for socket in (second, first):
+                closed.clear()
+                socket.close()
+                assert closed.wait(timeout=5)
         reset = client.post("/reset", json={"task_id": NOTE_TASK.id}).raise_for_status()
         closed.clear()
         session_url = f"/sessions/{reset.json()['session_id']}"
