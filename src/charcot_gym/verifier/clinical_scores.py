@@ -64,8 +64,10 @@ class ClinicalScoresVerifier:
         context = _Context(patient_id, observations, resources, answer, episode, task)
         checks = [_score_check(item, context) for item in gold["scores"]]
         outcome = _outcome_check(gold, answer)
-        has_result = any(check.passed for check in checks) or (
-            gold["outcome"] == "defer" and outcome.passed
+        has_result = (
+            any(check.passed for check in checks)
+            if checks
+            else gold["outcome"] == "defer" and outcome.passed
         )
         checks += [_deferred_check(score_id, context) for score_id in sorted(gold["deferred"])]
         checks.append(outcome)
@@ -79,7 +81,8 @@ class ClinicalScoresVerifier:
             if resource["resourceType"] == "Observation"
             else (
                 resource["resourceType"] == "QuestionnaireResponse"
-                and resource.get("questionnaire") in questionnaires
+                and isinstance((questionnaire := resource.get("questionnaire")), str)
+                and questionnaire in questionnaires
             )
             for resource in created
         )
