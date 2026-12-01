@@ -140,7 +140,10 @@ def create_app(tasks: list[Task] | None = None) -> FastAPI:
     @app.post("/score")
     async def score(payload: dict[str, Any]) -> JSONResponse:
         session_id = str(payload.get("session_id", ""))
-        score_result = await run_in_threadpool(manager.score, session_id)
+        try:
+            score_result = await run_in_threadpool(manager.score, session_id)
+        except RuntimeError as error:
+            raise HTTPException(status_code=409, detail="episode is not complete") from error
         return JSONResponse(score_result.model_dump(mode="json"))
 
     @app.delete("/sessions/{session_id}")

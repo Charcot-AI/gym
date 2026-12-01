@@ -194,16 +194,25 @@ class ClaimsVerifier:
             ]
         )
         actual_items = _list(claim.get("item"))
+        unused_items = list(actual_items)
         expected_items = _list(expected.get("item"))
         for index, expected_item in enumerate(expected_items):
             expected_code = _product_code(expected_item, hcpcs_system_aliases)
             matching_items = [
                 item
-                for item in actual_items
+                for item in unused_items
                 if isinstance(item, Mapping)
                 and _product_code(item, hcpcs_system_aliases) == expected_code
                 and item.get("servicedDate") == expected_item.get("servicedDate")
             ]
+            if hard_claim and len(matching_items) > 1:
+                exact_matches = [
+                    item
+                    for item in matching_items
+                    if _same_hard_line(item, expected_item, hcpcs_system_aliases)
+                ]
+                if exact_matches:
+                    matching_items = exact_matches
             if len(matching_items) > 1:
                 quantity_matches = [
                     item
@@ -215,7 +224,10 @@ class ClaimsVerifier:
                 ]
                 if quantity_matches:
                     matching_items = quantity_matches
-            actual_item = matching_items[0] if len(matching_items) == 1 else {}
+            code_matches = bool(matching_items) if hard_claim else len(matching_items) == 1
+            actual_item = matching_items[0] if code_matches else {}
+            if hard_claim and code_matches:
+                unused_items.remove(actual_item)
             actual_code = _product_code(actual_item, hcpcs_system_aliases)
             actual_code_active = bool(
                 actual_code
@@ -225,13 +237,9 @@ class ClaimsVerifier:
                 [
                     _claim_check(
                         f"item_{index + 1}_code",
-                        len(matching_items) == 1
-                        and actual_code == expected_code
-                        and actual_code_active,
+                        code_matches and actual_code == expected_code and actual_code_active,
                         f"Expected active HCPCS {expected_code}."
-                        if len(matching_items) == 1
-                        and actual_code == expected_code
-                        and actual_code_active
+                        if code_matches and actual_code == expected_code and actual_code_active
                         else f"Expected active HCPCS {expected_code}; found {actual_code}.",
                     ),
                     _claim_check(
@@ -301,7 +309,7 @@ class ClaimsVerifier:
                     ),
                 ]
             )
-            if expected_item.get("modifier"):
+            if hard_claim or expected_item.get("modifier"):
                 modifiers_match = _item_modifiers_match(
                     actual_item, expected_item, hcpcs_system_aliases
                 )
@@ -430,12 +438,37 @@ class ClaimsVerifier:
                 )
         else:
             critical_failed = False
+        hard_line_failed = hard_claim and any(
+            not check.passed
+            for check in checks
+            if check.name.startswith("item_") or check.name == "total"
+        )
         value = sum(check.passed for check in checks) / len(checks)
-        if wrong_patient or modified_existing or duplicate_billing or critical_failed:
+        if (
+            wrong_patient
+            or modified_existing
+            or duplicate_billing
+            or critical_failed
+            or hard_line_failed
+        ):
             value = 0.0
         return Score(
             value=value, passed=value == 1.0 and all(item.passed for item in checks), checks=checks
         )
+
+
+def _same_hard_line(
+    actual: Mapping[str, Any], expected: Mapping[str, Any], systems: set[str]
+) -> bool:
+    return (
+        _decimal_equal(
+            _nested_value(actual, "quantity", "value"), _nested_value(expected, "quantity", "value")
+        )
+        and _money_equal(actual.get("unitPrice"), expected.get("unitPrice"))
+        and _money_equal(actual.get("net"), expected.get("net"))
+        and actual.get("diagnosisSequence") == expected.get("diagnosisSequence")
+        and _item_modifiers_match(actual, expected, systems)
+    )
 
 
 def _item_has_modifier(item: Mapping[str, Any], code: str) -> bool:
