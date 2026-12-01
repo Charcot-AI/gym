@@ -207,7 +207,7 @@ def test_browser_episode_does_not_score_after_deadline(monkeypatch):
 
     result = pilot.run_browser_episode(task, LateSubmit(), attempt=1, timeout=10)
     assert result.score is None
-    assert result.error_kind == "ChatTimeoutError"
+    assert result.error_kind == "episode_deadline"
 
 
 @pytest.mark.parametrize(("tier", "max_output"), [("standard", 2048), ("hard", 16384)])

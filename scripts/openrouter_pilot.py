@@ -26,7 +26,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from charcot_gym import Task, load_tasks  # noqa: E402
-from charcot_gym.runner.client import ChatCompletionError, ChatTimeoutError, ModelConfig  # noqa: E402
+from charcot_gym.runner.client import ChatCompletionError, EpisodeDeadlineError, ModelConfig  # noqa: E402
 from charcot_gym.runner.episode import EpisodeResult, run_episode  # noqa: E402
 from scripts.pilot_browser import run_browser_episode  # noqa: E402
 
@@ -188,7 +188,7 @@ class PilotClient:
             route = self.routes[index]
             remaining = deadline - time.monotonic()
             if remaining < MIN_CALL_TIME:
-                raise ChatTimeoutError("episode deadline reached before a provider retry")
+                raise EpisodeDeadlineError("episode deadline reached before a provider retry")
             try:
                 reply = self._request(
                     route, messages, tools, min(remaining, REQUEST_TIMEOUT), tool_choice
@@ -538,7 +538,7 @@ def _run_jobs(
                     "timeout",
                     "transport",
                     "response",
-                    "ChatTimeoutError",
+                    "episode_deadline",
                 }:
                     key = model, result.task.id
                     if next_extra[key] <= MAX_EPISODE_ATTEMPTS:

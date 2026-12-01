@@ -95,6 +95,11 @@ def _episode_diagnostics(episode: dict[str, Any]) -> dict[str, int]:
     if episode["score"] is None and isinstance(episode.get("error_kind"), str):
         diagnostics["unscored_with_kind"] = 1
         kind = episode["error_kind"]
+        if kind == "timeout" and episode.get("error") in (
+            "episode deadline exceeded",
+            "episode deadline reached before a provider retry",
+        ):
+            kind = "episode_deadline"
         if kind in PROVIDER_ERRORS:
             status = episode.get("http_status")
             if kind == "http_error" and type(status) is int and 100 <= status <= 599:

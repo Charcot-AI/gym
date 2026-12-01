@@ -246,6 +246,25 @@ def test_cli_provider_errors_are_preserved_on_import(tmp_path, kind):
     assert counts["task"]["diagnostics"][f"provider_unscored:{kind}"] == 1
 
 
+def test_import_distinguishes_legacy_episode_deadlines_from_request_timeouts():
+    from charcot_gym.runner.evaluation import _episode_diagnostics  # noqa: PLC0415
+
+    for kind, error in [
+        ("timeout", "episode deadline reached before a provider retry"),
+        ("ChatTimeoutError", "browser episode deadline exceeded"),
+    ]:
+        assert _episode_diagnostics({"score": None, "error_kind": kind, "error": error}) == {
+            "unscored_with_kind": 1
+        }
+    assert _episode_diagnostics(
+        {
+            "score": None,
+            "error_kind": "timeout",
+            "error": "OpenRouter request timed out",
+        }
+    ) == {"unscored_with_kind": 1, "provider_unscored:timeout": 1}
+
+
 def test_report_separates_provider_errors_and_truncations_and_retains_metrics(tmp_path):
     from scripts.validation_report import model_lines, record_runs  # noqa: PLC0415
 

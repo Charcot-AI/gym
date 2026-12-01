@@ -45,6 +45,10 @@ class ChatTimeoutError(TimeoutError):
     """A bounded chat-completions request or episode exceeded its deadline."""
 
 
+class EpisodeDeadlineError(ChatTimeoutError):
+    """The episode ran out of time locally."""
+
+
 class ChatClient(Protocol):
     """Minimal interface consumed by the episode loop."""
 
@@ -92,7 +96,7 @@ class OpenAIChatClient:
         if timeout_s is not None:
             request_timeout = min(request_timeout, timeout_s)
         if request_timeout <= 0:
-            raise ChatTimeoutError("episode deadline exceeded")
+            raise EpisodeDeadlineError("episode deadline exceeded")
         try:
             return asyncio.run(self._complete(payload, api_key, request_timeout))
         except TimeoutError as error:
