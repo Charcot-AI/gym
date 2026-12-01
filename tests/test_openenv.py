@@ -89,6 +89,14 @@ def test_openenv_client_conformance(server_url: str, tasks: dict[str, Task]) -> 
         assert reset.observation["step_count"] == 0 and not reset.done
 
 
+def test_openenv_episode_control_requires_websocket(server_url: str) -> None:
+    with httpx.Client(base_url=server_url) as client:
+        for method, path in (("POST", "/reset"), ("POST", "/step"), ("GET", "/state")):
+            response = client.request(method, path)
+            assert response.status_code == 400
+            assert "/ws" in response.json()["detail"]
+
+
 def test_openenv_parallel_rollouts_are_isolated(server_url: str, tasks: dict[str, Task]) -> None:
     with (
         openenv.GenericEnvClient(base_url=server_url).sync() as first,
