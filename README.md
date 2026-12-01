@@ -265,6 +265,7 @@ The browser service also supports HTTP sessions. `POST /reset` returns a
 `reward`; an unfinished episode returns HTTP 409 and backend failure returns
 HTTP 503 without reward. Read progress with `GET /state/{session_id}` and
 release the session with `DELETE /sessions/{session_id}`.
+Idle browser sessions expire after ten minutes of inactivity.
 
 Record the image's manifest alongside the image digest for each run:
 

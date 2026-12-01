@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from charcot_gym.ehr_web.backends import BackendUnavailableError, vm
 from charcot_gym.ehr_web.backends.guest import bundled_tasks
 from charcot_gym.ehr_web.backends.local import LocalBackend
+from charcot_gym.ehr_web.env import EhrObservation, EhrWebEnv
 from charcot_gym.ehr_web.oracle import oracle_plan
 from charcot_gym.task import Task
 
@@ -154,6 +155,21 @@ def test_browser_sessions_are_isolated_and_close_on_disconnect(
         assert client.delete(session_url).status_code == 204
         assert closed.is_set()
         assert client.delete(session_url).status_code == 404
+
+
+def test_abandoned_http_reset_releases_session_capacity(monkeypatch: pytest.MonkeyPatch) -> None:
+    closed = Event()
+    monkeypatch.setattr(adapter, "EPISODE_TIMEOUT", 0.1)
+    monkeypatch.setenv("CHARCOT_OPENENV_MAX_SESSIONS", "1")
+    monkeypatch.setattr(
+        EhrWebEnv, "reset", lambda *args, **kwargs: EhrObservation("goal", "/", None, None, 0)
+    )
+    monkeypatch.setattr(EhrWebEnv, "close", lambda self: closed.set())
+    with TestClient(adapter.create_app(TASKS.values(), environment="ehr-web")) as client:
+        assert client.post("/reset", json={"task_id": NOTE_TASK.id}).status_code == 200
+        assert client.post("/reset", json={"task_id": NOTE_TASK.id}).status_code == 503
+        assert closed.wait(timeout=10)
+        assert client.post("/reset", json={"task_id": NOTE_TASK.id}).status_code == 200
 
 
 @pytest.mark.parametrize("transport", ["ws", "http"])

@@ -24,7 +24,7 @@ from openenv.core.env_server import (
 )
 from openenv.core.env_server.exceptions import SessionCapacityError
 from openenv.core.env_server.serialization import serialize_observation
-from openenv.core.env_server.types import EnvironmentMetadata
+from openenv.core.env_server.types import ConcurrencyConfig, EnvironmentMetadata
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.json_schema import SkipJsonSchema
 
@@ -34,6 +34,7 @@ from charcot_gym.ehr_web.env import EhrObservation, EhrWebConfig, EhrWebEnv
 from charcot_gym.env import ClinicalEnv, Submit, ToolCall
 from charcot_gym.env import Observation as ClinicalObservation
 from charcot_gym.images import image_data_uri
+from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.task import Task, load_tasks
 
 
@@ -361,6 +362,7 @@ class _EhrOpenEnvServer(HTTPEnvServer):
     async def _run_http(
         self, session_id: str, func: Callable[..., _Result], *args: Any, **kwargs: Any
     ) -> _Result:
+        self._update_session_activity(session_id)
         try:
             return await asyncio.get_running_loop().run_in_executor(
                 self._session_executors[session_id], partial(func, *args, **kwargs)
@@ -369,6 +371,8 @@ class _EhrOpenEnvServer(HTTPEnvServer):
             raise HTTPException(status_code=503, detail=str(error)) from error
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
+        finally:
+            self._update_session_activity(session_id)
 
 
 def create_app(
@@ -397,7 +401,9 @@ def create_app(
             partial(EhrOpenEnv, task_list, backend=backend),
             EhrOpenEnvAction,
             EhrOpenEnvObservation,
-            max_concurrent_envs=max_sessions,
+            concurrency_config=ConcurrencyConfig(
+                max_concurrent_envs=max_sessions, session_timeout=EPISODE_TIMEOUT
+            ),
         )
         state_cls = EhrOpenEnvState
     else:
