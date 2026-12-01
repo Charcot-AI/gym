@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterable
 from functools import partial
 from importlib.metadata import version
@@ -153,5 +154,8 @@ def create_app(tasks: Iterable[Task] | None = None) -> FastAPI:
     """Serve OpenEnv reset, step, state, and schema for public tasks."""
     task_list = tuple(load_tasks() if tasks is None else tasks)
     return create_fastapi_app(
-        partial(ClinicalOpenEnv, task_list), ClinicalAction, OpenEnvObservation
+        partial(ClinicalOpenEnv, task_list),
+        ClinicalAction,
+        OpenEnvObservation,
+        max_concurrent_envs=int(os.environ.get("CHARCOT_OPENENV_MAX_SESSIONS", "8")),
     )

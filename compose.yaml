@@ -10,5 +10,7 @@ services:
     build:
       context: .
       target: openenv
+    environment:
+      - CHARCOT_OPENENV_MAX_SESSIONS
     ports:
       - "127.0.0.1:8101:8000"
