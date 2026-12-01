@@ -259,7 +259,12 @@ async def run_openenv(
                 started = perf_counter()
                 outcome = await exchange(client, "step", {"call": action})
                 timings.record("score" if terminal else "step", started)
-                check_step(task, outcome["done"], terminal)
+                result = outcome["observation"]["result"]
+                error = result.get("error") if isinstance(result, dict) else None
+                # Structured score input errors are valid tool results.
+                check_step(
+                    task, outcome["done"], terminal, error if isinstance(error, str) else None
+                )
                 if terminal:
                     check_score(task, outcome["reward"])
 
