@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from test_ehr_web_browser import _require_browser
 
 from charcot_gym.ehr_web.backends import BackendUnavailableError, vm
 from charcot_gym.ehr_web.backends.guest import bundled_tasks
@@ -60,6 +61,12 @@ def client() -> TestClient:
         yield client
 
 
+@pytest.fixture(scope="module")
+def local_browser() -> None:
+    _require_browser()
+
+
+@pytest.mark.usefixtures("local_browser")
 @pytest.mark.parametrize("task_id", sorted(TASKS))
 @pytest.mark.parametrize("transport", ["ws", "http"])
 def test_browser_oracle(client: TestClient, task_id: str, transport: str) -> None:
@@ -90,6 +97,7 @@ def test_browser_oracle(client: TestClient, task_id: str, transport: str) -> Non
             assert client.delete(f"/sessions/{episode['session_id']}").status_code == 204
 
 
+@pytest.mark.usefixtures("local_browser")
 def test_browser_schema_and_invalid_actions(client: TestClient) -> None:
     schemas = client.get("/schema").raise_for_status().json()
     action = schemas["action"]["properties"]["call"]
@@ -114,6 +122,7 @@ def test_browser_schema_and_invalid_actions(client: TestClient) -> None:
         )
 
 
+@pytest.mark.usefixtures("local_browser")
 def test_browser_sessions_are_isolated_and_close_on_disconnect(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -175,8 +184,15 @@ def test_abandoned_http_reset_releases_session_capacity(monkeypatch: pytest.Monk
 @pytest.mark.parametrize("transport", ["ws", "http"])
 @pytest.mark.parametrize("phase", ["reset", "step"])
 def test_backend_failure_is_unscored(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, transport: str, phase: str
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    transport: str,
+    phase: str,
 ) -> None:
+    if phase == "step":
+        request.getfixturevalue("local_browser")
+
     def unavailable(*args, **kwargs):
         raise BackendUnavailableError("backend interrupted")
 
