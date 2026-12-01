@@ -151,3 +151,14 @@ def test_scheduler_stops_retrying_episodes_that_never_dispatch(tmp_path, monkeyp
     monkeypatch.setattr(pilot, "_write_result", lambda *_: None)
     pilot._run_jobs([task], {"model": None}, tmp_path, Budget(), 10)
     assert sorted(attempts) == list(range(1, 2 * pilot.ATTEMPTS + 1))
+
+
+def test_resume_at_launch_cutoff_does_not_probe(tmp_path, monkeypatch):
+    budget = Budget()
+    budget.spent["model"] = pilot.EPISODE_CUTOFF
+    monkeypatch.setattr(pilot, "_start_budget", lambda *args, **kwargs: budget)
+    monkeypatch.setattr(
+        pilot.httpx, "Client", lambda **kwargs: pytest.fail("opened provider client")
+    )
+    monkeypatch.setenv("OPENROUTER_API_KEY", "fixture")
+    pilot._run_pilot(tmp_path, 10, resume=True, models=tuple(pilot.MODELS))
