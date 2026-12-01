@@ -6,6 +6,7 @@ import base64
 import hashlib
 import time
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -186,7 +187,8 @@ class EhrWebEnv:
         self._failure = error
         self._score = None
         self._cumulative_reward = 0.0
-        self.close()
+        with suppress(Exception):
+            self.close()
 
     def _step(self, action: EhrAction | dict[str, Any]) -> EhrStepResult:
         if self._task is None or self._driver is None:
