@@ -131,3 +131,23 @@ def test_browser_pilot_client_reaches_the_real_terminal_verifier():
     result = pilot.run_browser_episode(task, ScriptedClient(), attempt=1, timeout=30)
     assert result.score is not None and result.score.passed
     assert result.cost_usd > 0
+
+
+def test_scheduler_stops_retrying_episodes_that_never_dispatch(tmp_path, monkeypatch):
+    task = next(task for task in load_tasks() if task.family == "claims")
+    attempts = []
+
+    def expire(task, attempt, client, timeout):
+        attempts.append(attempt)
+        if len(attempts) > 2 * pilot.ATTEMPTS:
+            pytest.fail("scheduler kept retrying an episode without spending")
+        return type(
+            "Result",
+            (),
+            dict(task=task, attempt=attempt, status="errored", score=None, error_kind="timeout"),
+        )()
+
+    monkeypatch.setattr(pilot, "_episode", expire)
+    monkeypatch.setattr(pilot, "_write_result", lambda *_: None)
+    pilot._run_jobs([task], {"model": None}, tmp_path, Budget(), 10)
+    assert sorted(attempts) == list(range(1, 2 * pilot.ATTEMPTS + 1))
