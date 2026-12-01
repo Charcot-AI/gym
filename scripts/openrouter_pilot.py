@@ -252,13 +252,13 @@ class PilotClient:
             raise ChatCompletionError("transport", "OpenRouter request failed") from error
         except ValueError:
             body = {}
-        call.update(_call_metrics(body))
         try:
             cost = Decimal(str(body["usage"]["cost"]))
         except (KeyError, ArithmeticError, TypeError):
             cost = Decimal("NaN")
         if cost.is_finite() and cost >= 0:
             self.budget.settle(route, ceiling, cost)
+        call.update(_call_metrics(body))
         if response.is_error:
             if response.status_code in {401, 402, 403}:
                 self.budget.halt()
@@ -317,7 +317,7 @@ def _well_formed_tool_call(call: Any) -> bool:
     if isinstance(args, str):
         try:
             args = json.loads(args)
-        except ValueError:
+        except (ValueError, RecursionError):
             return False
     return isinstance(args, dict)
 

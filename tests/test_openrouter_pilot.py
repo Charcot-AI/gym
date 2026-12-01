@@ -314,3 +314,31 @@ def test_pilot_persists_metadata_for_each_dispatched_call(tmp_path, monkeypatch)
             "malformed_tool_calls": 1,
         },
     ]
+
+
+def test_deeply_nested_tool_arguments_do_not_hold_a_billed_reservation():
+    route = Route("fixture/model", "fixture", 10_000, Decimal("0.000001"), Decimal("0.000001"))
+    budget = Budget()
+    depth = 10_000
+    reply = {
+        "usage": {"cost": 0.01},
+        "choices": [
+            {
+                "message": {
+                    "tool_calls": [
+                        {
+                            "id": "1",
+                            "function": {"name": "submit", "arguments": "[" * depth + "]" * depth},
+                        },
+                    ]
+                }
+            }
+        ],
+    }
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=reply))
+    with httpx.Client(transport=transport) as http:
+        client = PilotClient(http, [route], budget, pilot.EPISODE_TIMEOUT)
+        client.complete([], [])
+    assert client.calls[0]["malformed_tool_calls"] == 1
+    assert budget.reserved == 0
+    assert budget.spent[route.model] == Decimal("0.01")
