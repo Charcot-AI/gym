@@ -170,18 +170,38 @@ def test_browser_sessions_are_isolated_and_close_on_disconnect(
         assert client.delete(session_url).status_code == 404
 
 
-def test_abandoned_http_reset_releases_session_capacity(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("transport", ["http", "ws"])
+def test_idle_session_releases_capacity(monkeypatch: pytest.MonkeyPatch, transport: str) -> None:
     closed = Event()
+    disconnected = Event()
     monkeypatch.setattr(adapter, "EPISODE_TIMEOUT", 0.1)
     monkeypatch.setenv("CHARCOT_OPENENV_MAX_SESSIONS", "1")
     monkeypatch.setattr(
         EhrWebEnv, "reset", lambda *args, **kwargs: EhrObservation("goal", "/", None, None, 0)
     )
     monkeypatch.setattr(EhrWebEnv, "close", lambda self: closed.set())
-    with TestClient(adapter.create_app(TASKS.values(), environment="ehr-web")) as client:
-        assert client.post("/reset", json={"task_id": NOTE_TASK.id}).status_code == 200
-        assert client.post("/reset", json={"task_id": NOTE_TASK.id}).status_code == 503
-        assert closed.wait(timeout=10)
+    app = adapter.create_app(TASKS.values(), environment="ehr-web")
+
+    async def observe_disconnect(scope, receive, send):
+        async def track_close(message):
+            await send(message)
+            if message["type"] == "websocket.close":
+                disconnected.set()
+
+        await app(scope, receive, track_close)
+
+    with TestClient(observe_disconnect) as client:
+        if transport == "http":
+            assert client.post("/reset", json={"task_id": NOTE_TASK.id}).status_code == 200
+            assert client.post("/reset", json={"task_id": NOTE_TASK.id}).status_code == 503
+            assert closed.wait(timeout=10)
+        else:
+            with client.websocket_connect("/ws") as socket:
+                assert not observation(socket, "reset", task_id=NOTE_TASK.id)["done"]
+                assert client.post("/reset", json={"task_id": NOTE_TASK.id}).status_code == 503
+                assert disconnected.wait(timeout=10)
+                assert socket.receive()["type"] == "websocket.close"
+                assert closed.is_set()
         assert client.post("/reset", json={"task_id": NOTE_TASK.id}).status_code == 200
 
 

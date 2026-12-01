@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable
+from contextlib import suppress
+from contextvars import ContextVar
 from functools import partial
 from importlib.metadata import version
 from typing import Annotated, Any, Literal, TypeVar
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Response, status
-from fastapi.routing import APIRoute
+from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect, status
+from fastapi.routing import APIRoute, APIWebSocketRoute
 from openenv.core.env_server import (
     Action,
     Environment,
@@ -292,7 +294,15 @@ _Result = TypeVar("_Result")
 
 
 class _EhrOpenEnvServer(HTTPEnvServer):
-    def add_http_routes(self, app: FastAPI) -> None:
+    _current_socket: ContextVar[WebSocket | None] = ContextVar("ehr_openenv_socket", default=None)
+
+    def add_session_routes(self, app: FastAPI) -> None:
+        self._session_sockets: dict[str, WebSocket] = {}
+        for route in tuple(app.router.routes):
+            if isinstance(route, APIWebSocketRoute):
+                app.router.routes.remove(route)
+                app.add_api_websocket_route(route.path, self._track_socket(route.endpoint))
+
         @app.post("/reset")
         async def reset(request: _EhrResetRequest) -> dict[str, Any]:
             try:
@@ -338,6 +348,40 @@ class _EhrOpenEnvServer(HTTPEnvServer):
                 await self._destroy_session(session_id)
 
         app.router.on_shutdown.append(close_sessions)
+
+    def _track_socket(
+        self, endpoint: Callable[[WebSocket], Awaitable[None]]
+    ) -> Callable[[WebSocket], Awaitable[None]]:
+        async def tracked(websocket: WebSocket) -> None:
+            token = self._current_socket.set(websocket)
+            try:
+                await endpoint(websocket)
+            finally:
+                self._current_socket.reset(token)
+
+        return tracked
+
+    async def _create_session(self) -> tuple[str, EhrOpenEnv]:
+        session_id, env = await super()._create_session()
+        assert isinstance(env, EhrOpenEnv)
+        if (socket := self._current_socket.get()) is not None:
+            self._session_sockets[session_id] = socket
+        return session_id, env
+
+    async def _destroy_session(self, session_id: str) -> None:
+        socket = self._session_sockets.pop(session_id, None)
+        await super()._destroy_session(session_id)
+        if socket is not None and socket is not self._current_socket.get():
+            with suppress(RuntimeError, WebSocketDisconnect):
+                await socket.close()
+
+    async def _run_in_session_executor(
+        self, session_id: str, func: Callable[..., Observation], *args: Any, **kwargs: Any
+    ) -> Observation:
+        # An expired socket can still have queued messages during teardown.
+        if session_id not in self._session_executors:
+            raise RuntimeError("The OpenEnv session has closed.")
+        return await super()._run_in_session_executor(session_id, func, *args, **kwargs)
 
     def _ehr_session(self, session_id: str) -> EhrOpenEnv:
         env = self._sessions.get(session_id)
@@ -413,7 +457,7 @@ def create_app(
         )
 
     if isinstance(server, _EhrOpenEnvServer):
-        server.add_http_routes(app)
+        server.add_session_routes(app)
         return app
 
     @app.post("/reset", status_code=status.HTTP_400_BAD_REQUEST)
