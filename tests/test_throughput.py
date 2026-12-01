@@ -12,6 +12,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_ehr_vm_benchmark_keeps_original_workload(monkeypatch) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
+    tasks = script["benchmark_tasks"]()
+    assert [task.id for task in tasks] == [f"ehr-web-public-00{i}" for i in range(1, 10)]
+
+
 @pytest.mark.parametrize("state", ["active", "error"])
 def test_daytona_snapshot_registration_requires_active_state(state, monkeypatch, capsys) -> None:
     snapshot = SimpleNamespace(state=state)
