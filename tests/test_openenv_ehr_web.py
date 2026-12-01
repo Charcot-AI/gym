@@ -12,6 +12,7 @@ from test_ehr_web_browser import _require_browser
 from charcot_gym.ehr_web.backends import BackendUnavailableError, vm
 from charcot_gym.ehr_web.backends.guest import bundled_tasks
 from charcot_gym.ehr_web.backends.local import LocalBackend
+from charcot_gym.ehr_web.browser import BrowserDriver
 from charcot_gym.ehr_web.env import EhrObservation, EhrWebEnv
 from charcot_gym.ehr_web.oracle import oracle_plan
 from charcot_gym.task import Task
@@ -217,6 +218,26 @@ def test_backend_failure_is_unscored(
             score = client.post("/score", json=episode)
             assert score.status_code == 503 and score.json() == {"detail": "backend interrupted"}
         assert response.status_code == 503 and response.json() == {"detail": "backend interrupted"}
+
+
+@pytest.mark.usefixtures("local_browser")
+def test_disconnected_chromium_leaves_episode_unscored(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def disconnect(driver: BrowserDriver, action) -> None:
+        driver._browser.new_browser_cdp_session().send("Browser.close")
+
+    monkeypatch.setattr(BrowserDriver, "execute", disconnect)
+    with client.websocket_connect("/ws") as socket:
+        assert_reset(observation(socket, "reset", task_id=NOTE_TASK.id), NOTE_TASK)
+        action = oracle_plan(NOTE_TASK)[0].model_dump(mode="json")
+        failed = exchange(socket, "step", call=action)
+        assert failed["type"] == "error"
+        assert failed["data"]["message"] == "The local EHR browser disconnected."
+        assert "reward" not in failed["data"]
+        state = exchange(socket, "state")["data"]
+        assert state["done"] and state["reward"] is None
+        assert state["error"] == failed["data"]["message"]
 
 
 @pytest.mark.e2b_live
