@@ -4,6 +4,7 @@ import argparse
 import re
 
 from daytona import CreateSnapshotParams, Daytona, DaytonaNotFoundError, Resources, SandboxClass
+from daytona_api_client import SnapshotState
 
 
 def main() -> None:
@@ -21,11 +22,10 @@ def main() -> None:
     if match is None:
         parser.error("--image must be an immutable registry reference")
     name = f"charcot-ehr-vm-{match[1][:24]}"
-    print(f"CHARCOT_EHR_DAYTONA_SNAPSHOT={name}", flush=True)
     try:
-        client.snapshot.get(name)
+        snapshot = client.snapshot.get(name)
     except DaytonaNotFoundError:
-        client.snapshot.create(
+        snapshot = client.snapshot.create(
             CreateSnapshotParams(
                 name=name,
                 image=args.image,
@@ -35,6 +35,9 @@ def main() -> None:
             ),
             timeout=900,
         )
+    if snapshot.state != SnapshotState.ACTIVE:
+        parser.exit(1, f"Daytona snapshot {name} is not active (state: {snapshot.state}).\n")
+    print(f"CHARCOT_EHR_DAYTONA_SNAPSHOT={name}", flush=True)
 
 
 if __name__ == "__main__":
