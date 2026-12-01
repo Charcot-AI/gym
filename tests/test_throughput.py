@@ -4,6 +4,7 @@ import runpy
 import subprocess
 import sys
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 
 import pytest
@@ -66,6 +67,31 @@ def test_ehr_vm_benchmark_reserves_budget_before_provisioning(tmp_path, monkeypa
     with pytest.raises(RuntimeError, match="Budget stop"):
         reserve(ledger, "daytona", "second", 54, 3, price=price)
     assert ledger.read_text() == previous
+
+
+@pytest.mark.parametrize("workers", [4, 8])
+def test_ehr_vm_benchmark_workers_share_pending_episodes(workers, monkeypatch) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
+    run_load = script["run_load"]
+    jobs = [(str(i // 2), ("typed", "pixel")[i % 2]) for i in range(2 * workers)]
+    first_started = Event()
+    next_ready = Event()
+
+    def replay(job, _run):
+        if job == jobs[0]:
+            first_started.set()
+            assert next_ready.wait(timeout=5)
+        elif job == jobs[workers]:
+            assert first_started.wait(timeout=5)
+            next_ready.set()
+        return script["Episode"](
+            *job, 1.0, latency={key: [1.0] for key in ("cold_start", "reset", "step", "score")}
+        )
+
+    monkeypatch.setitem(run_load.__globals__, "replay", replay)
+    result = run_load(script["Run"]("local", "test", None, 0.0), jobs, workers)
+    assert result["rewards"] == sorted((*job, 1.0) for job in jobs)
 
 
 @pytest.mark.parametrize(

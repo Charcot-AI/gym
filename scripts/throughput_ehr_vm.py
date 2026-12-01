@@ -13,6 +13,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass, field
 from importlib.metadata import version
 from pathlib import Path
+from queue import Empty, Queue
 from threading import Event, Lock
 from time import perf_counter
 from uuid import uuid4
@@ -95,12 +96,17 @@ def replay(job, run):
 
 def run_load(run, jobs, workers):
     stopped = Event()
+    pending = Queue()
+    for job in jobs:
+        pending.put(job)
 
-    def lane(offset):
+    def lane():
         samples = []
         try:
-            for job in jobs[offset::workers]:
-                if stopped.is_set():
+            while not stopped.is_set():
+                try:
+                    job = pending.get_nowait()
+                except Empty:
                     break
                 samples.append(replay(job, run))
         except BaseException:
@@ -110,7 +116,7 @@ def run_load(run, jobs, workers):
 
     started = perf_counter()
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(lane, offset) for offset in range(workers)]
+        futures = [pool.submit(lane) for _ in range(workers)]
         try:
             samples = [sample for future in futures for sample in future.result()]
         except BaseException:
