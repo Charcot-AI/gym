@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import os
 from collections.abc import Callable, Iterable
 from functools import partial
@@ -272,18 +271,7 @@ class EhrOpenEnv(Environment[EhrOpenEnvAction, EhrOpenEnvObservation, EhrOpenEnv
 
     def _observation(self, observation: EhrObservation, *, reward: float) -> EhrOpenEnvObservation:
         return EhrOpenEnvObservation(
-            goal=observation.goal,
-            url=observation.url,
-            screenshot=(
-                base64.b64encode(observation.screenshot).decode("ascii")
-                if observation.screenshot is not None
-                else None
-            ),
-            a11y=observation.a11y,
-            step_count=observation.step_count,
-            error=observation.error,
-            done=self._state.done,
-            reward=reward,
+            **observation.to_json(), done=self._state.done, reward=reward
         )
 
 
