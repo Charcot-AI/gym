@@ -12,5 +12,9 @@ services:
       target: openenv
     environment:
       - CHARCOT_OPENENV_MAX_SESSIONS
+      - CHARCOT_OPENENV_ENV
+      - CHARCOT_EHR_BACKEND
+      - CHARCOT_EHR_VM_TEMPLATE
+      - E2B_API_KEY
     ports:
       - "127.0.0.1:8101:8000"
