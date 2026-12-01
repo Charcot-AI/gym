@@ -19,6 +19,8 @@ from charcot_gym.verifier.shared import (
     _reference,
 )
 
+_CORRECTION_STATUSES = ("amended", "corrected")
+
 _UCUM_UNIT_FACTORS = {
     "g/L": ("mass_concentration", Decimal("1")),
     "g/dL": ("mass_concentration", Decimal("10")),
@@ -138,7 +140,7 @@ class DocumentFhirVerifier:
             correction_ok = (
                 correction["id"] in update_ids
                 and isinstance(updated_resource, dict)
-                and updated_resource.get("status") in {"corrected", "amended"}
+                and updated_resource.get("status") in _CORRECTION_STATUSES
                 and _document_match(updated_resource, expected_update, patient_id, True)
             )
             correction_duplicate = any(
@@ -306,7 +308,7 @@ def _document_match(
     status = resource.get("status")
     return (
         resource.get("resourceType") == "Observation"
-        and (status == DOCUMENT_STATUS_FINAL or (hard_task and status in ("amended", "corrected")))
+        and (status == DOCUMENT_STATUS_FINAL or (hard_task and status in _CORRECTION_STATUSES))
         and any(
             isinstance(item, dict)
             and item.get("system") == LOINC_SYSTEM_URI
