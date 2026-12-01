@@ -175,6 +175,10 @@ class FHIRStore:
         for resource in self._resources.values():
             self._validate(resource)
 
+    def reseed(self, seed: int) -> None:
+        """Change the namespace for future IDs without changing existing resources."""
+        self._seed = seed
+
     def snapshot(self) -> dict[str, Any]:
         """Return a detached FHIR collection bundle."""
         return _collection_bundle(deepcopy(resource) for resource in self._resources.values())
