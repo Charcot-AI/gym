@@ -2737,7 +2737,7 @@ BASELINES = (
         "coding_active_problem_list",
         "Record an active problem as newly addressed.",
         ("clinical_coding", "hard"),
-        "zero",
+        "below_one",
         options=BaselineOptions(matches=_has_trap("already_on_active_problem_list")),
     ),
     _baseline(
