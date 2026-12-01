@@ -44,6 +44,7 @@ from charcot_gym.terminology import (
     TRASTUZUMAB_PRODUCTS,
     hcpcs_is_active_on,
 )
+from charcot_gym.verifier.contracts import Score
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "src/charcot_gym/data"
@@ -1736,7 +1737,7 @@ def _condition_resource(task: Task, code: str) -> dict[str, Any]:
     }
 
 
-def _score_codes_result(task: Task, codes: list[str]) -> Any:
+def _score_codes_result(task: Task, codes: list[str]) -> Score:
     environment = ClinicalEnv([task])
     environment.reset(task.id)
     for code in codes:
@@ -2083,6 +2084,10 @@ def _baseline_score(task: Task, name: str) -> float:
 
 
 def _ehr_web_baseline(task: Task, name: str) -> float:
+    return ehr_web_baseline_result(task, name).value
+
+
+def ehr_web_baseline_result(task: Task, name: str) -> Score:
     from charcot_gym.verifier.ehr_web import EhrWebVerifier
 
     if name == "ehr_web_escalate_everything":
@@ -2126,7 +2131,7 @@ def _ehr_web_baseline(task: Task, name: str) -> float:
         state = state_service.snapshot()
     else:
         raise ValueError(f"unknown EHR baseline {name}")
-    return float(EhrWebVerifier().verify(task, state, answer, []).value)
+    return EhrWebVerifier().verify(task, state, answer, [])
 
 
 def _baseline(
