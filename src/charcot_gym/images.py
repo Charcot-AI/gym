@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from importlib.resources import files
 from pathlib import Path, PurePosixPath
 
@@ -20,3 +21,9 @@ def read_task_image(reference: str, tasks_dir: Path | None = None) -> bytes:
             raise FileNotFoundError(f"private task image not found: {image_path}")
         return image_path.read_bytes()
     raise ValueError("invalid task image reference")
+
+
+def image_data_uri(reference: str, tasks_dir: Path | None = None) -> str:
+    """Encode a task image as a PNG data URI."""
+    image = read_task_image(reference, tasks_dir)
+    return f"data:image/png;base64,{base64.b64encode(image).decode('ascii')}"
