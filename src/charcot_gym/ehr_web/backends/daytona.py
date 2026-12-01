@@ -213,7 +213,10 @@ class DaytonaBackend:
         )
         if reply.exit_code != 0:
             raise RuntimeError(f"Daytona guest command failed: {args[0]}")
-        return reply.result
+        result = reply.result
+        if not isinstance(result, str):
+            raise RuntimeError(f"Daytona guest did not return text: {args[0]}")
+        return result
 
     def _attach(self, ready: str, *, restore: bool) -> BrowserDriver:
         assert self._sandbox is not None and self._config is not None

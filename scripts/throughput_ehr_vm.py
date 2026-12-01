@@ -24,7 +24,7 @@ from charcot_gym.ehr_web.actions import Submit
 from charcot_gym.ehr_web.backends.daytona import TTL_MINUTES, DaytonaBackend
 from charcot_gym.ehr_web.backends.guest import bundled_tasks, task_digest
 from charcot_gym.ehr_web.backends.local import LocalBackend
-from charcot_gym.ehr_web.backends.vm import E2B_PRICE_PER_VM_SECOND, _TTL_SECONDS, VMBackend
+from charcot_gym.ehr_web.backends.vm import _TTL_SECONDS, E2B_PRICE_PER_VM_SECOND, VMBackend
 from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
 from charcot_gym.ehr_web.oracle import run_oracle
 
@@ -191,9 +191,9 @@ def daytona_price(snapshot_name: str) -> float:
     return (snapshot.cpu * 0.0504 + snapshot.mem * 0.0162 + snapshot.disk * 0.000108) / 3600
 
 
-def reserve(ledger, name, run_id, episodes, fork_groups, *, price):
-    ttl = _TTL_SECONDS if name == "vm" else TTL_MINUTES * 60
-    estimate = (episodes + fork_groups * (FORK_COUNT + 1)) * (ttl + 60) * price
+def reserve(ledger, run, episodes, fork_groups):
+    ttl = _TTL_SECONDS if run.name == "vm" else TTL_MINUTES * 60
+    estimate = (episodes + fork_groups * (FORK_COUNT + 1)) * (ttl + 60) * run.price
     with ledger.open("a+", encoding="utf-8") as file:
         fcntl.flock(file, fcntl.LOCK_EX)
         file.seek(0)
@@ -203,12 +203,13 @@ def reserve(ledger, name, run_id, episodes, fork_groups, *, price):
                 f"Budget stop: reserved ${total:.4f} plus ${estimate:.4f} "
                 f"would reach ${STOP_AT_USD}"
             )
-        entry = {"backend": name, "run_id": run_id, "reserved_usd": estimate}
+        entry = {"backend": run.name, "run_id": run.run_id, "reserved_usd": estimate}
         file.write(json.dumps(entry) + "\n")
         file.flush()
         os.fsync(file.fileno())
     print(
-        f"{name} run {run_id}: reserve ${estimate:.4f} (cumulative ${total + estimate:.4f})",
+        f"{run.name} run {run.run_id}: reserve ${estimate:.4f} "
+        f"(cumulative ${total + estimate:.4f})",
         flush=True,
     )
     return estimate
@@ -265,11 +266,11 @@ def main():
         "price_usd_per_vm_second": price if paid else None,
         "load": [],
     }
+    run = Run(name, run_id, args.daytona_snapshot, price)
     if paid:
         result["reserved_usd"] = reserve(
-            args.ledger, name, run_id, len(jobs) * len(args.workers), args.fork_groups, price=price
+            args.ledger, run, len(jobs) * len(args.workers), args.fork_groups
         )
-    run = Run(name, run_id, args.daytona_snapshot, price)
     try:
         for workers in args.workers:
             sample = run_load(run, jobs, workers)

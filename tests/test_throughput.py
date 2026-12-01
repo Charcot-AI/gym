@@ -52,7 +52,8 @@ def test_ehr_vm_benchmark_reserves_budget_before_provisioning(tmp_path, monkeypa
     script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
     ledger = tmp_path / "budget.jsonl"
     reserve = script["reserve"]
-    reserved = reserve(ledger, "vm", "first", 54, 3, price=script["E2B_PRICE_PER_VM_SECOND"])
+    run = script["Run"]("vm", "first", None, script["E2B_PRICE_PER_VM_SECOND"])
+    reserved = reserve(ledger, run, 54, 3)
     assert reserved == pytest.approx(2.90628)
     entry = json.loads(ledger.read_text())
     assert entry == {"backend": "vm", "run_id": "first", "reserved_usd": reserved}
@@ -64,8 +65,9 @@ def test_ehr_vm_benchmark_reserves_budget_before_provisioning(tmp_path, monkeypa
     price = script["daytona_price"]("large")
     assert price * 3600 == pytest.approx(0.33228)
     previous = ledger.read_text()
+    run = script["Run"]("daytona", "second", "large", price)
     with pytest.raises(RuntimeError, match="Budget stop"):
-        reserve(ledger, "daytona", "second", 54, 3, price=price)
+        reserve(ledger, run, 54, 3)
     assert ledger.read_text() == previous
 
 
