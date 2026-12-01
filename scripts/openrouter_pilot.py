@@ -553,7 +553,7 @@ def _run_jobs(
                     launch(model)
 
 
-def _resume_models(output: Path) -> tuple[str, ...]:
+def _resume_models(output: Path, models: tuple[str, ...] | None = None) -> tuple[str, ...]:
     checkpoint = json.loads((output / "spend.json").read_text(encoding="utf-8"))
     recorded = checkpoint.get("models")
     if not recorded:
@@ -562,6 +562,15 @@ def _resume_models(output: Path) -> tuple[str, ...]:
             summary = json.loads(path.read_text(encoding="utf-8"))
             legacy[summary["model"]] = None
         recorded = list(legacy)
+        if len(recorded) == 1 and models is not None:
+            if (
+                len(models) != 2
+                or len(set(models)) != 2
+                or any(model not in ROUTES for model in models)
+                or recorded[0] not in models
+            ):
+                raise ValueError("--model must include the recorded legacy model on resume")
+            return models
     if (
         not isinstance(recorded, list)
         or len(recorded) != 2
@@ -571,6 +580,8 @@ def _resume_models(output: Path) -> tuple[str, ...]:
         raise ValueError(
             "cannot resume: checkpoint does not identify a supported recorded model pair"
         )
+    if models is not None and set(models) != set(recorded):
+        raise ValueError("--model must match the recorded model pair on resume")
     return tuple(recorded)
 
 
@@ -582,10 +593,7 @@ def run_pilot(
     with (output / "pilot.lock").open("a", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if resume:
-            recorded = _resume_models(output)
-            if models is not None and set(models) != set(recorded):
-                raise ValueError("--model must match the recorded model pair on resume")
-            models = recorded
+            models = _resume_models(output, models)
         elif models is None:
             models = tuple(MODELS)
         _run_pilot(output, timeout, resume=resume, models=models)

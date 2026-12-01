@@ -360,3 +360,27 @@ def test_fresh_checkpoint_records_pair_even_before_any_paid_calls(tmp_path):
     models = tuple(reversed(pilot.MODELS))
     pilot._start_budget(tmp_path, resume=False, models=models)
     assert pilot._resume_models(tmp_path) == models
+
+
+def test_resume_accepts_explicit_pair_for_partial_legacy_checkpoint(tmp_path, monkeypatch):
+    models = ("qwen/qwen3-vl-30b-a3b-instruct", "mistralai/mistral-small-3.2-24b-instruct")
+    (tmp_path / "spend.json").write_text(
+        json.dumps({"by_model_usd": {models[0]: "0.10"}, "unreconciled_reservations_usd": "0.02"})
+    )
+    with pytest.raises(ValueError, match="recorded model pair"):
+        pilot.run_pilot(tmp_path, 60, resume=True, models=None)
+    with pytest.raises(ValueError, match="recorded legacy model"):
+        pilot.run_pilot(tmp_path, 60, resume=True, models=tuple(pilot.MODELS))
+
+    budgets = []
+    monkeypatch.setattr(
+        pilot,
+        "_run_pilot",
+        lambda output, timeout, *, resume, models: budgets.append(
+            pilot._start_budget(output, resume=resume, models=models)
+        ),
+    )
+    pilot.run_pilot(tmp_path, 60, resume=True, models=models)
+    assert pilot._resume_models(tmp_path) == models
+    assert budgets[0].spent == {models[0]: Decimal("0.10")}
+    assert budgets[0].reserved == Decimal("0.02")
