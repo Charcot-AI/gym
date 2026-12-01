@@ -119,6 +119,8 @@ def run_browser_episode(
                         break
                 if result.done:
                     break
+            if time.monotonic() >= deadline:
+                raise ChatTimeoutError("browser episode deadline exceeded")
             score = env.score()
         except (
             ChatCompletionError,

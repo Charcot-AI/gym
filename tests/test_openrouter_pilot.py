@@ -174,3 +174,22 @@ def test_cli_rejects_timeouts_below_the_retry_margin(tmp_path, monkeypatch, caps
         pilot.main()
     assert exc.value.code == 2
     assert "at least 5 seconds" in capsys.readouterr().err
+
+
+def test_browser_episode_does_not_score_after_deadline(monkeypatch):
+    _require_browser()
+    task = next(task for task in load_tasks() if task.modality == "browser")
+    browser = sys.modules[pilot.run_browser_episode.__module__]
+    now = [0.0]
+    monkeypatch.setattr(
+        browser, "time", type("Clock", (), {"monotonic": staticmethod(lambda: now[0])})
+    )
+
+    class LateSubmit:
+        def complete(self, messages, tools, *, timeout_s):
+            now[0] = 11.0
+            return {"usage": {"cost": 0}, "choices": [{"message": {"content": "{}"}}]}
+
+    result = pilot.run_browser_episode(task, LateSubmit(), attempt=1, timeout=10)
+    assert result.score is None
+    assert result.error_kind == "ChatTimeoutError"
