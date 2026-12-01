@@ -29,7 +29,10 @@ def main() -> None:
     try:
         builds = Template.list_builds("ehr-web-vm", tags=[tag])
         if builds.has_next and (existing := builds.next_items()):
-            raise SystemExit(f"Template version already exists: {existing[0].build_id}")
+            template_id = Template.get_info("ehr-web-vm").template_id
+            print(f"CHARCOT_EHR_VM_TEMPLATE={template_id}:{tag}")
+            print(f"E2B build ID: {existing[0].build_id}")
+            return
     except TemplateNotFoundException:
         pass
     info = Template.build(
