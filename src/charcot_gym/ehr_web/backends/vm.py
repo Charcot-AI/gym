@@ -110,7 +110,7 @@ class VMBackend:
         if not 1 <= n <= 20:
             raise ValueError("fork count must be between 1 and 20")
         if self._sandbox is None or self._fork_point is None or self._config is None:
-            raise RuntimeError("reset must be called before fork")
+            raise RuntimeError("Only an environment that called reset() can fork.")
         children: list[tuple[VMBackend, BrowserDriver, int]] = []
         seeds = _RANDOM.sample(range(2**53), n)
         try:
