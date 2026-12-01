@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import base64
 import json
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from charcot_gym.env import ClinicalEnv, Submit, ToolCall
-from charcot_gym.images import read_task_image
+from charcot_gym.images import image_data_uri as _image_data_uri
 from charcot_gym.runner.client import (
     ChatClient,
     ChatCompletionError,
@@ -275,8 +273,3 @@ def usage_amount(value: Any) -> float:
         return float(value or 0)
     except (TypeError, ValueError):
         return 0.0
-
-
-def _image_data_uri(reference: str, tasks_dir: Path | None = None) -> str:
-    image = read_task_image(reference, tasks_dir)
-    return f"data:image/png;base64,{base64.b64encode(image).decode('ascii')}"

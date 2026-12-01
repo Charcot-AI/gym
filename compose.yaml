@@ -5,3 +5,10 @@ services:
       target: ehr-web
     ports:
       - "8000-8100:8000"
+  openenv:
+    profiles: ["openenv"]
+    build:
+      context: .
+      target: openenv
+    ports:
+      - "127.0.0.1:8101:8000"

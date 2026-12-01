@@ -16,6 +16,7 @@ See [SECURITY.md](SECURITY.md) to report vulnerabilities privately.
 ## Checks
 
 ```sh
+uv sync --group hf --extra openenv
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy src
