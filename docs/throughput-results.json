@@ -1,0 +1,115 @@
+{
+  "hardware": {
+    "cpu_model": "Intel(R) Xeon(R) Processor",
+    "logical_cores": 8,
+    "affinity_cores": 8,
+    "ram_gib": 31.34
+  },
+  "workloads": {
+    "text": [
+      {"id":"claims-hard-public-001","steps":15},
+      {"id":"claims-public-001","steps":2},
+      {"id":"clinical-coding-hard-public-001","steps":11},
+      {"id":"clinical-coding-public-001","steps":2},
+      {"id":"clinical-reasoning-public-001","steps":15},
+      {"id":"clinical-scores-hard-public-001","steps":10},
+      {"id":"document-fhir-hard-public-001","steps":19},
+      {"id":"document-fhir-public-001","steps":7},
+      {"id":"ips-summary-hard-heldout-001","steps":51},
+      {"id":"ips-summary-standard-heldout-001","steps":28}
+    ],
+    "browser": [
+      {"id":"ehr-web-public-001","steps":9},
+      {"id":"ehr-web-public-002","steps":10},
+      {"id":"ehr-web-public-003","steps":12},
+      {"id":"ehr-web-public-004","steps":8},
+      {"id":"ehr-web-public-005","steps":1},
+      {"id":"ehr-web-public-006","steps":10},
+      {"id":"ehr-web-public-007","steps":8},
+      {"id":"ehr-web-public-008","steps":6},
+      {"id":"ehr-web-public-009","steps":6}
+    ]
+  },
+  "vm": {
+    "versions": {
+      "python": "3.12.13",
+      "charcot-gym": "1.1.0",
+      "uvicorn": "0.54.0",
+      "openenv-core": "0.3.0",
+      "playwright": "1.64.1"
+    },
+    "results": {
+      "clinical": [
+        {"workers":1,"episodes":100,"wall_seconds":2.0359,"episodes_per_min":2947.03,"episodes_per_min_per_worker":2947.03,"score_operation":"ClinicalEnv.score()","latency_ms":{"reset":{"n":100,"p50":0.6047,"p95":11.9905},"step":{"n":1500,"p50":0.3269,"p95":1.2172},"score":{"n":100,"p50":4.2887,"p95":19.5458},"submit":{"n":100,"p50":0.2182,"p95":0.4353}}}
+      ],
+      "http": [
+        {"workers":1,"episodes":100,"wall_seconds":3.9232,"episodes_per_min":1529.37,"episodes_per_min_per_worker":1529.37,"score_operation":"POST /score","latency_ms":{"reset":{"n":100,"p50":2.1953,"p95":7.51},"step":{"n":1500,"p50":1.6315,"p95":2.325},"score":{"n":100,"p50":5.2598,"p95":16.1578},"submit":{"n":100,"p50":1.5098,"p95":1.968}}}
+      ],
+      "openenv": [
+        {"workers":1,"episodes":100,"wall_seconds":3.8579,"episodes_per_min":1555.26,"episodes_per_min_per_worker":1555.26,"score_operation":"WebSocket terminal step","latency_ms":{"reset":{"n":100,"p50":1.5988,"p95":10.7923},"step":{"n":1500,"p50":1.3505,"p95":2.4042},"score":{"n":100,"p50":5.5076,"p95":32.9795}},"server_processes":1},
+        {"workers":4,"episodes":400,"wall_seconds":14.0733,"episodes_per_min":1705.36,"episodes_per_min_per_worker":426.34,"score_operation":"WebSocket terminal step","latency_ms":{"reset":{"n":400,"p50":11.8348,"p95":26.5281},"step":{"n":6000,"p50":4.7608,"p95":21.111},"score":{"n":400,"p50":12.5248,"p95":46.0368}},"server_processes":1},
+        {"workers":8,"episodes":800,"wall_seconds":35.5271,"episodes_per_min":1351.08,"episodes_per_min_per_worker":168.89,"score_operation":"WebSocket terminal step","latency_ms":{"reset":{"n":800,"p50":18.5358,"p95":61.714},"step":{"n":12000,"p50":12.3475,"p95":53.045},"score":{"n":800,"p50":20.333,"p95":74.3514}},"server_processes":1}
+      ],
+      "browser": [
+        {"workers":1,"episodes":27,"wall_seconds":62.5354,"episodes_per_min":25.91,"episodes_per_min_per_worker":25.91,"score_operation":"terminal step with verifier","latency_ms":{"reset":{"n":27,"p50":782.4811,"p95":855.2176},"step":{"n":183,"p50":221.2001,"p95":287.7152},"score":{"n":27,"p50":75.3408,"p95":99.5814},"score_read":{"n":27,"p50":0.0011,"p95":0.0014}}}
+      ]
+    }
+  },
+  "docker": {
+    "default": {
+      "versions": {
+        "python": "3.12.16",
+        "charcot-gym": "1.1.0",
+        "uvicorn": "0.55.0"
+      },
+      "results": {
+        "clinical": [
+          {"workers":1,"episodes":100,"wall_seconds":1.105,"episodes_per_min":5429.82,"episodes_per_min_per_worker":5429.82,"score_operation":"ClinicalEnv.score()","latency_ms":{"reset":{"n":100,"p50":0.3921,"p95":4.9609},"step":{"n":1500,"p50":0.2828,"p95":0.7505},"score":{"n":100,"p50":2.2109,"p95":13.1615},"submit":{"n":100,"p50":0.1988,"p95":0.3035}}}
+        ],
+        "http": [
+          {"workers":1,"episodes":100,"wall_seconds":3.9449,"episodes_per_min":1520.94,"episodes_per_min_per_worker":1520.94,"score_operation":"POST /score","latency_ms":{"reset":{"n":100,"p50":2.2151,"p95":6.9814},"step":{"n":1500,"p50":1.5884,"p95":2.5815},"score":{"n":100,"p50":5.1453,"p95":14.6206},"submit":{"n":100,"p50":1.4255,"p95":2.1647}}}
+        ]
+      }
+    },
+    "openenv": {
+      "versions": {
+        "python": "3.12.16",
+        "charcot-gym": "1.1.0",
+        "openenv-core": "0.3.0",
+        "uvicorn": "0.55.0"
+      },
+      "results": {
+        "openenv": [
+          {"workers":1,"episodes":100,"wall_seconds":3.0878,"episodes_per_min":1943.15,"episodes_per_min_per_worker":1943.15,"score_operation":"WebSocket terminal step","latency_ms":{"reset":{"n":100,"p50":1.3816,"p95":8.8459},"step":{"n":1500,"p50":1.185,"p95":2.0029},"score":{"n":100,"p50":4.5232,"p95":25.4131}},"server_processes":1},
+          {"workers":4,"episodes":400,"wall_seconds":11.2514,"episodes_per_min":2133.06,"episodes_per_min_per_worker":533.27,"score_operation":"WebSocket terminal step","latency_ms":{"reset":{"n":400,"p50":6.4028,"p95":19.2398},"step":{"n":6000,"p50":4.046,"p95":15.46},"score":{"n":400,"p50":9.7105,"p95":32.3818}},"server_processes":1},
+          {"workers":8,"episodes":800,"wall_seconds":22.945,"episodes_per_min":2091.96,"episodes_per_min_per_worker":261.5,"score_operation":"WebSocket terminal step","latency_ms":{"reset":{"n":800,"p50":13.7821,"p95":30.8922},"step":{"n":12000,"p50":9.0692,"p95":30.6852},"score":{"n":800,"p50":14.8382,"p95":40.1591}},"server_processes":1}
+        ]
+      }
+    },
+    "ehr-web": {
+      "versions": {
+        "python": "3.12.16",
+        "charcot-gym": "1.1.0",
+        "playwright": "1.65.2",
+        "uvicorn": "0.55.0"
+      },
+      "results": {
+        "browser": [
+          {"workers":1,"episodes":27,"wall_seconds":62.3948,"episodes_per_min":25.96,"episodes_per_min_per_worker":25.96,"score_operation":"terminal step with verifier","latency_ms":{"reset":{"n":27,"p50":752.308,"p95":888.1137},"step":{"n":183,"p50":226.5058,"p95":281.6869},"score":{"n":27,"p50":69.5017,"p95":95.0494},"score_read":{"n":27,"p50":0.0009,"p95":0.0013}}}
+        ]
+      }
+    }
+  },
+  "openenv_vm_scaling": {
+    "before": [
+      {"workers":8,"episodes":640,"wall_seconds":26.5667,"episodes_per_min":1445.42,"episodes_per_min_per_worker":180.68,"score_operation":"WebSocket terminal step","latency_ms":{"reset":{"n":640,"p50":29.4107,"p95":60.8734},"step":{"n":9600,"p50":11.0585,"p95":44.8118},"score":{"n":640,"p50":20.6837,"p95":58.63}},"server_processes":1},
+      {"workers":8,"episodes":640,"wall_seconds":9.428,"episodes_per_min":4072.98,"episodes_per_min_per_worker":509.12,"score_operation":"WebSocket terminal step","latency_ms":{"reset":{"n":640,"p50":7.1953,"p95":57.8636},"step":{"n":9600,"p50":3.0733,"p95":18.0714},"score":{"n":640,"p50":10.558,"p95":54.022}},"server_processes":4},
+      {"workers":8,"episodes":640,"wall_seconds":6.3094,"episodes_per_min":6086.14,"episodes_per_min_per_worker":760.77,"score_operation":"WebSocket terminal step","latency_ms":{"reset":{"n":640,"p50":4.7398,"p95":49.1184},"step":{"n":9600,"p50":2.2349,"p95":6.8421},"score":{"n":640,"p50":9.3218,"p95":55.5678}},"server_processes":8}
+    ],
+    "after": [
+      {"workers":8,"episodes":640,"wall_seconds":23.9436,"episodes_per_min":1603.77,"episodes_per_min_per_worker":200.47,"score_operation":"WebSocket terminal step","latency_ms":{"reset":{"n":640,"p50":17.5807,"p95":44.3533},"step":{"n":9600,"p50":11.4982,"p95":38.4269},"score":{"n":640,"p50":19.596,"p95":59.9148}},"server_processes":1},
+      {"workers":8,"episodes":640,"wall_seconds":6.1551,"episodes_per_min":6238.72,"episodes_per_min_per_worker":779.84,"score_operation":"WebSocket terminal step","latency_ms":{"reset":{"n":640,"p50":3.5521,"p95":18.1933},"step":{"n":9600,"p50":2.624,"p95":10.8116},"score":{"n":640,"p50":7.6008,"p95":36.1446}},"server_processes":4},
+      {"workers":8,"episodes":640,"wall_seconds":4.3418,"episodes_per_min":8844.32,"episodes_per_min_per_worker":1105.54,"score_operation":"WebSocket terminal step","latency_ms":{"reset":{"n":640,"p50":2.5934,"p95":17.647},"step":{"n":9600,"p50":1.8695,"p95":3.8629},"score":{"n":640,"p50":6.6443,"p95":33.5302}},"server_processes":8}
+    ]
+  }
+}

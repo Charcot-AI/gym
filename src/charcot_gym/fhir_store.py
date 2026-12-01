@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
+from collections.abc import Iterable
 from copy import deepcopy
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -135,6 +137,14 @@ DATE_FILTER_PATTERN = re.compile(
 )
 
 
+def _collection_bundle(resources: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "resourceType": "Bundle",
+        "type": "collection",
+        "entry": [{"resource": resource} for resource in resources],
+    }
+
+
 class FHIRStore:
     """Store isolated resource copies and validate local resource references."""
 
@@ -167,11 +177,15 @@ class FHIRStore:
 
     def snapshot(self) -> dict[str, Any]:
         """Return a detached FHIR collection bundle."""
-        return {
-            "resourceType": "Bundle",
-            "type": "collection",
-            "entry": [{"resource": deepcopy(resource)} for resource in self._resources.values()],
-        }
+        return _collection_bundle(deepcopy(resource) for resource in self._resources.values())
+
+    def _canonical_snapshot(self) -> str:
+        return json.dumps(
+            _collection_bundle(self._resources.values()),
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
 
     def search(
         self, resource_type: str, params: dict[str, Any] | None = None

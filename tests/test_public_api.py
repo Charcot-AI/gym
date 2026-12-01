@@ -193,6 +193,25 @@ def test_observation_mutation_does_not_change_store_or_gold() -> None:
     assert "gold" not in task.public_view()
 
 
+def test_reset_isolates_seeded_resources_and_compares_assigned_ids() -> None:
+    task = task_by_id("smoke-weight")
+    patient = {"resourceType": "Patient", "name": [{"text": "Synthetic patient"}]}
+    task.initial_state["entry"].append({"resource": patient})
+    env = ClinicalEnv([task])
+    env.reset(task.id, seed=7)
+
+    assert "id" not in patient
+    patient["name"][0]["text"] = "Changed after reset"
+    result = env.step(ToolCall(name="fhir_search", arguments={"resource_type": "Patient"}))
+    assert {
+        "resourceType": "Patient",
+        "id": "patient-7-1",
+        "name": [{"text": "Synthetic patient"}],
+    } in result.observation.result["resources"]
+    env.step(Submit())
+    assert [check.name for check in env.score().checks] == ["non_empty_episode"]
+
+
 def test_store_create_read_update_search_and_reference_validation() -> None:
     task = task_by_id("smoke-weight")
     store = FHIRStore(task.initial_state, seed=9)
