@@ -139,7 +139,7 @@ def test_gate_report_distinguishes_errors_from_missing_controls():
     report = "\n".join(gate_lines(counts))
     assert "`violated` | 1 / 1 | — | 0 |" in report
     assert "`compliant` | — | 1 / 1 | 0 |" in report
-    assert "`missing` | — | 0 / 1 | 1 |" in report
+    assert "`missing` | — | — | 1 |" in report
 
 
 def test_empty_claim_control_reaches_the_family_verifier():
@@ -167,6 +167,7 @@ def test_report_includes_interpretation_gate_flagged_in_task_metadata():
     assert gates[task.family, task.difficulty, "patient_specific_interpretation"] == {
         "compliant": 1,
         "missing": 1,
+        "missing_compliant": 1,
     }
 
 
