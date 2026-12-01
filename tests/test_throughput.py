@@ -4,6 +4,7 @@ import runpy
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -15,15 +16,20 @@ def test_ehr_vm_benchmark_reserves_budget_before_provisioning(tmp_path, monkeypa
     script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
     ledger = tmp_path / "budget.jsonl"
     reserve = script["reserve"]
-    reserved = reserve(ledger, "vm", "first", 54, 3)
+    reserved = reserve(ledger, "vm", "first", 54, 3, price=script["E2B_PRICE"])
     assert reserved == pytest.approx(2.90628)
     entry = json.loads(ledger.read_text())
     assert entry == {"backend": "vm", "run_id": "first", "reserved_usd": reserved}
     with ledger.open("a") as file:
-        print(json.dumps({"reserved_usd": 44}), file=file)
+        print(json.dumps({"reserved_usd": 35}), file=file)
+    snapshot = SimpleNamespace(cpu=4, mem=8, disk=10)
+    client = SimpleNamespace(snapshot=SimpleNamespace(get={"large": snapshot}.__getitem__))
+    monkeypatch.setitem(sys.modules, "daytona", SimpleNamespace(Daytona=lambda: client))
+    price = script["daytona_price"]("large")
+    assert price * 3600 == pytest.approx(0.33228)
     previous = ledger.read_text()
     with pytest.raises(RuntimeError, match="Budget stop"):
-        reserve(ledger, "daytona", "second", 54, 3)
+        reserve(ledger, "daytona", "second", 54, 3, price=price)
     assert ledger.read_text() == previous
 
 

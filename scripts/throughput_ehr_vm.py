@@ -27,7 +27,7 @@ from charcot_gym.ehr_web.backends.vm import _TTL_SECONDS, VMBackend
 from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
 from charcot_gym.ehr_web.oracle import run_oracle
 
-PRICE = {"vm": 0.000046, "daytona": (2 * 0.0504 + 4 * 0.0162 + 10 * 0.000108) / 3600}
+E2B_PRICE = 0.000046
 FORK_COUNT = 8
 STOP_AT_USD = 45
 
@@ -46,6 +46,7 @@ class Run:
     name: str
     run_id: str
     daytona_snapshot: str | None
+    price: float
     vm_seconds: float = 0.0
     _lock: Lock = field(default_factory=Lock)
 
@@ -124,7 +125,7 @@ def run_load(run, jobs, workers):
         "episodes": len(samples),
         "episodes_per_min": len(samples) * 60 / seconds,
         "vm_seconds": vm_seconds,
-        "cost_per_1000_usd": vm_seconds * PRICE.get(run.name, 0) * 1000 / len(samples),
+        "cost_per_1000_usd": vm_seconds * run.price * 1000 / len(samples),
         "rewards": sorted((s.task_id, s.mode, s.score) for s in samples),
         "latency_ms": {
             op: percentiles([value for sample in samples for value in sample.latency[op]])
@@ -178,9 +179,16 @@ def sweep(name, run_id):
     }
 
 
-def reserve(ledger, name, run_id, episodes, fork_groups):
+def daytona_price(snapshot_name: str) -> float:
+    from daytona import Daytona
+
+    snapshot = Daytona().snapshot.get(snapshot_name)
+    return (snapshot.cpu * 0.0504 + snapshot.mem * 0.0162 + snapshot.disk * 0.000108) / 3600
+
+
+def reserve(ledger, name, run_id, episodes, fork_groups, *, price):
     ttl = _TTL_SECONDS if name == "vm" else TTL_MINUTES * 60
-    estimate = (episodes + fork_groups * (FORK_COUNT + 1)) * (ttl + 60) * PRICE[name]
+    estimate = (episodes + fork_groups * (FORK_COUNT + 1)) * (ttl + 60) * price
     with ledger.open("a+", encoding="utf-8") as file:
         fcntl.flock(file, fcntl.LOCK_EX)
         file.seek(0)
@@ -225,10 +233,18 @@ def main():
         result = sweep(name, args.sweep_run)
         args.output.write_text(json.dumps(result, indent=2) + "\n")
         return result["orphan_count"] != 0
-    if name in PRICE and args.ledger is None:
+    paid = name != "local"
+    if paid and args.ledger is None:
         parser.error("--ledger is required for a paid backend")
     if name == "daytona" and not args.daytona_snapshot:
         parser.error("--daytona-snapshot or CHARCOT_EHR_DAYTONA_SNAPSHOT is required")
+    price = (
+        daytona_price(args.daytona_snapshot)
+        if name == "daytona"
+        else E2B_PRICE
+        if name == "vm"
+        else 0.0
+    )
     tasks = sorted(bundled_tasks().values(), key=lambda task: task.id)
     jobs = [(task, mode) for task in tasks for mode in ("typed", "pixel")]
     run_id = uuid4().hex
@@ -241,20 +257,20 @@ def main():
         "template": os.environ.get("CHARCOT_EHR_VM_TEMPLATE")
         if name == "vm"
         else args.daytona_snapshot,
-        "price_usd_per_vm_second": PRICE.get(name),
+        "price_usd_per_vm_second": price if paid else None,
         "load": [],
     }
-    if name in PRICE:
+    if paid:
         result["reserved_usd"] = reserve(
-            args.ledger, name, run_id, len(jobs) * len(args.workers), args.fork_groups
+            args.ledger, name, run_id, len(jobs) * len(args.workers), args.fork_groups, price=price
         )
-    run = Run(name, run_id, args.daytona_snapshot)
+    run = Run(name, run_id, args.daytona_snapshot, price)
     try:
         for workers in args.workers:
             sample = run_load(run, jobs, workers)
             result["load"].append(sample)
             print(f"{workers} workers: {sample['episodes_per_min']:.2f} episodes/min", flush=True)
-        if name in PRICE:
+        if paid:
             result["fork"] = run_forks(run, tasks[0], args.fork_groups)
     except BaseException as error:
         result["error"] = type(error).__name__
@@ -264,7 +280,7 @@ def main():
             result["sweep"] = sweep(name, run_id)
         finally:
             result["measured_vm_seconds"] = run.vm_seconds
-            result["measured_cost_usd"] = run.vm_seconds * PRICE.get(name, 0)
+            result["measured_cost_usd"] = run.vm_seconds * price
             args.output.write_text(json.dumps(result, indent=2) + "\n")
     return result["sweep"]["orphan_count"] != 0
 
