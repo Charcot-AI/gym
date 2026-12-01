@@ -28,6 +28,7 @@ from openenv.core.env_server.serialization import serialize_observation
 from openenv.core.env_server.types import ConcurrencyConfig, EnvironmentMetadata
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.json_schema import SkipJsonSchema
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from charcot_gym.ehr_web.actions import EhrAction
 from charcot_gym.ehr_web.backends import BackendUnavailableError
@@ -295,13 +296,17 @@ _Result = TypeVar("_Result")
 
 class _EhrOpenEnvServer(HTTPEnvServer):
     _current_socket: ContextVar[WebSocket | None] = ContextVar("ehr_openenv_socket", default=None)
+    _session_scope_key = "charcot_openenv_session_id"
 
     def add_session_routes(self, app: FastAPI) -> None:
         self._session_sockets: dict[str, WebSocket] = {}
-        for route in tuple(app.router.routes):
+        for index, route in enumerate(app.router.routes):
             if isinstance(route, APIWebSocketRoute):
-                app.router.routes.remove(route)
-                app.add_api_websocket_route(route.path, self._track_socket(route.endpoint))
+                tracked = APIWebSocketRoute(
+                    route.path, self._track_socket(route.endpoint), name=route.name
+                )
+                tracked.app = self._track_socket_activity(tracked.app)
+                app.router.routes[index] = tracked
 
         @app.post("/reset")
         async def reset(request: _EhrResetRequest) -> dict[str, Any]:
@@ -361,10 +366,25 @@ class _EhrOpenEnvServer(HTTPEnvServer):
 
         return tracked
 
+    def _track_socket_activity(self, app: ASGIApp) -> ASGIApp:
+        async def tracked(scope: Scope, receive: Receive, send: Send) -> None:
+            async def receive_message() -> Message:
+                message = await receive()
+                if message["type"] == "websocket.receive" and (
+                    session_id := scope.get(self._session_scope_key)
+                ):
+                    self._update_session_activity(session_id)
+                return message
+
+            await app(scope, receive_message, send)
+
+        return tracked
+
     async def _create_session(self) -> tuple[str, EhrOpenEnv]:
         session_id, env = await super()._create_session()
         assert isinstance(env, EhrOpenEnv)
         if (socket := self._current_socket.get()) is not None:
+            socket.scope[self._session_scope_key] = session_id
             self._session_sockets[session_id] = socket
         return session_id, env
 

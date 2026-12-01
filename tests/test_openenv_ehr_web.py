@@ -3,6 +3,7 @@ import logging
 import os
 from importlib import import_module
 from threading import Event
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -203,6 +204,32 @@ def test_idle_session_releases_capacity(monkeypatch: pytest.MonkeyPatch, transpo
                 assert socket.receive()["type"] == "websocket.close"
                 assert closed.is_set()
         assert client.post("/reset", json={"task_id": NOTE_TASK.id}).status_code == 200
+
+
+def test_websocket_state_polling_keeps_session_active(monkeypatch: pytest.MonkeyPatch) -> None:
+    elapsed = 0.0
+    checked = Event()
+
+    def now() -> float:
+        if elapsed == 11.0:
+            checked.set()
+        return elapsed
+
+    server_module = import_module("openenv.core.env_server.http_server")
+    monkeypatch.setattr(server_module, "time", SimpleNamespace(time=now))
+    monkeypatch.setattr(adapter, "EPISODE_TIMEOUT", 10.0)
+    monkeypatch.setenv("CHARCOT_OPENENV_MAX_SESSIONS", "1")
+    with (
+        TestClient(adapter.create_app(TASKS.values(), environment="ehr-web")) as client,
+        client.websocket_connect("/ws") as socket,
+    ):
+        assert exchange(socket, "state")["type"] == "state"
+        elapsed = 6.0
+        assert exchange(socket, "state")["type"] == "state"
+        elapsed = 11.0
+        assert checked.wait(timeout=10)
+        assert client.post("/reset", json={"task_id": "missing"}).status_code == 503
+        assert exchange(socket, "state")["type"] == "state"
 
 
 @pytest.mark.parametrize("transport", ["ws", "http"])
