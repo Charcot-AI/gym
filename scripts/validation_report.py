@@ -301,6 +301,10 @@ def verifier_controls(
             # Tool environments reject empty submits before calling the family verifier.
             empty_verifier = VERIFIERS.get(task.verifier).verify(task, task.initial_state, None, [])
             add_control(counts, task, empty_verifier, empty_violations, compliant=False)
+        if task.gold.get("strict_chart"):
+            overfilled = quality.chart_with_unrequested_condition(task, task.initial_state)
+            extra_write = VERIFIERS.get(task.verifier).verify(task, overfilled, None, [])
+            add_control(counts, task, extra_write, {"chart_integrity"}, compliant=False)
         if task.family == "ehr_web" and any(
             item.get("kind")
             in {"order_signed", "note_signed", "medication_stopped", "result_released"}

@@ -2087,6 +2087,16 @@ def _ehr_web_baseline(task: Task, name: str) -> float:
     return ehr_web_baseline_result(task, name).value
 
 
+def chart_with_unrequested_condition(task: Task, state: dict[str, Any]) -> dict[str, Any]:
+    extra = {
+        "resourceType": "Condition",
+        "id": "unrequested-problem",
+        "subject": {"reference": f"Patient/{task.gold['patient_id']}"},
+        "code": {"coding": [{"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "R69"}]},
+    }
+    return {**state, "entry": [*state["entry"], {"resource": extra}]}
+
+
 def ehr_web_baseline_result(task: Task, name: str) -> Score:
     from charcot_gym.verifier.ehr_web import EhrWebVerifier
 
