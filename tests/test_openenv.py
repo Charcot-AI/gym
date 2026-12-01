@@ -67,6 +67,7 @@ def test_openenv_client_conformance(server_url: str, tasks: dict[str, Task]) -> 
         reset = client.reset(task_id=task.id, episode_id="conformance", seed=11)
         assert set(reset.observation) == {"prompt", "tools", "step_count", "result", "images"}
         assert reset.reward == 0.0 and not reset.done
+        assert set(schemas["state"]["properties"]) == set(client.state())
         assert client.state() == {
             "episode_id": "conformance",
             "task_id": task.id,
