@@ -11,6 +11,7 @@ import time
 from contextlib import suppress
 from datetime import UTC, datetime
 from functools import cache
+from math import ceil
 from random import SystemRandom
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
@@ -20,6 +21,7 @@ from charcot_gym.ehr_web.backends import BackendUnavailableError
 from charcot_gym.ehr_web.backends.guest import CDP_PORT, EHR_URL, bundled_tasks
 from charcot_gym.ehr_web.browser import BrowserConfig, BrowserDriver
 from charcot_gym.ehr_web.state import EhrState
+from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.task import Task
 
 if TYPE_CHECKING:
@@ -30,7 +32,8 @@ _METADATA = {"charcot-component": "ehr-web-vm"}
 _SNAPSHOT_PREFIX = "charcot-ehr-reset"
 _TEMPLATE_PATTERN = re.compile(r"[^:\s]+:sha256-[0-9a-f]{64}")
 _GUEST_COMMAND = "python -m charcot_gym.ehr_web.backends.guest"
-_TTL_SECONDS = 300
+_STARTUP_MARGIN_SECONDS = 120
+_TTL_SECONDS = ceil(EPISODE_TIMEOUT) + _STARTUP_MARGIN_SECONDS
 _REQUEST_TIMEOUT = 25
 _RATE_PER_HOUR = 0.166
 _RANDOM = SystemRandom()
@@ -82,7 +85,9 @@ class VMBackend:
             )
             self._attach(restore=False).close()
             assert self._sandbox is not None
-            expires = int(time.time()) + _TTL_SECONDS
+            expires = ceil(
+                self._sandbox.get_info(request_timeout=_REQUEST_TIMEOUT).end_at.timestamp()
+            )
             name = f"{_SNAPSHOT_PREFIX}-{expires}-{uuid4().hex[:12]}"
             self._checkpoint = self._sandbox.create_snapshot(
                 name=name, request_timeout=_REQUEST_TIMEOUT

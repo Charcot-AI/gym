@@ -18,6 +18,7 @@ from charcot_gym.ehr_web.backends.local import LocalBackend
 from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
 from charcot_gym.ehr_web.oracle import oracle_plan, run_oracle
 from charcot_gym.ehr_web.state import EhrState
+from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 
 TASKS = bundled_tasks()
 NOTE_TASK = next(task for task in TASKS.values() if task.metadata["scenario"] == "note_sign")
@@ -71,6 +72,7 @@ def _sandbox() -> MagicMock:
     sandbox.get_host.return_value = "example.invalid"
     sandbox.traffic_access_token = "test-only"
     sandbox.create_snapshot.return_value.snapshot_id = "reset-snapshot"
+    sandbox.get_info.return_value.end_at = datetime(2026, 1, 1, 0, 12, tzinfo=UTC)
     return sandbox
 
 
@@ -110,6 +112,27 @@ def test_vm_reset_checkpoints_and_tears_down(
         sandbox.create_snapshot.assert_called_once()
     sandbox.kill.assert_called_once()
     assert sdk.delete_snapshot.call_args.args == ("reset-snapshot",)
+
+
+def test_vm_and_fork_outlast_episode_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    sdk = MagicMock()
+    parent, child = _sandbox(), _sandbox()
+    sdk.create.side_effect = [parent, child]
+    monkeypatch.setattr(vms, "_sandbox_class", lambda: sdk)
+    monkeypatch.setattr(vms, "BrowserDriver", MagicMock())
+    with ExitStack() as stack:
+        env = stack.enter_context(
+            EhrWebEnv(
+                [NOTE_TASK], config=EhrWebConfig(observation=()), backend=vms.VMBackend(TEMPLATE)
+            )
+        )
+        env.reset(NOTE_TASK.id)
+        stack.enter_context(env.fork(1)[0])
+        root_call, fork_call = sdk.create.call_args_list
+        assert root_call.kwargs["timeout"] > EPISODE_TIMEOUT
+        assert fork_call.kwargs["timeout"] == root_call.kwargs["timeout"]
+        snapshot_name = parent.create_snapshot.call_args.kwargs["name"]
+        assert int(snapshot_name.split("-")[-2]) == parent.get_info.return_value.end_at.timestamp()
 
 
 def test_vm_rejects_unbundled_task_before_provisioning(monkeypatch: pytest.MonkeyPatch) -> None:

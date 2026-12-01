@@ -45,7 +45,8 @@ episode instead of assigning it a reward.
 After reset, `env.fork(8)` returns eight already-initialized environments from the
 reset checkpoint, even if the source episode has since changed. Each child has an
 independent seed for future writes. Close each child and the source with a context
-manager or `finally`. Each VM has a five-minute hard timeout; schedule the sweep
+manager or `finally`. Each VM has a hard timeout equal to the default episode deadline
+plus two minutes for startup (currently 12 minutes); schedule the sweep
 with the same E2B project credentials to remove expired tagged resources after crashes:
 
 ```sh
