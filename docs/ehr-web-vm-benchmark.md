@@ -2,7 +2,8 @@
 
 The workload is all nine browser tasks on the parent branch, each replayed
 with its oracle in typed and pixel modes. Each load point starts and discards
-18 independently seeded episodes. The same headless viewport and default
+18 independently seeded episodes from one shared queue, so an idle worker
+can take the next typed or pixel episode. The same headless viewport and default
 screenshot/accessibility observations are used on every backend. No model,
 GPU, or real patient data is involved.
 
@@ -38,31 +39,31 @@ and 10 GiB disk.
 
 | Backend | Workers | Eps/min | Cold start ms p50 / p95 | Reset ms p50 / p95 | Step ms p50 / p95 | Score ms p50 / p95 | USD / 1,000 eps | Oracle 1.0 typed / pixel |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Local | 1 | 22.65 | 388.8 / 842.8 | 650.3 / 1308.0 | 189.0 / 315.3 | 1.42 / 43.74 | 0 (VM-only) | 9/9 / 9/9 |
-| Local | 4 | 75.06 | 476.1 / 642.7 | 789.8 / 1061.1 | 225.9 / 338.4 | 1.61 / 2.74 | 0 (VM-only) | 9/9 / 9/9 |
-| Local | 8 | 112.58 | 554.8 / 1030.1 | 958.7 / 1539.0 | 279.9 / 461.0 | 1.59 / 5.10 | 0 (VM-only) | 9/9 / 9/9 |
-| E2B | 1 | 2.00 | 480.9 / 857.4 | 12197.8 / 15981.3 | 1121.4 / 3051.5 | 509.98 / 651.26 | 1.3710 | 9/9 / 9/9 |
-| E2B | 4 | 7.91 | 447.3 / 653.1 | 11604.3 / 14952.8 | 1132.9 / 2992.7 | 512.37 / 636.22 | 1.3124 | 9/9 / 9/9 |
-| E2B | 8 | 14.64 | 432.6 / 520.2 | 11091.1 / 15249.9 | 1127.9 / 3010.5 | 545.31 / 631.88 | 1.2838 | 9/9 / 9/9 |
+| Local | 1 | 23.64 | 392.4 / 455.2 | 632.8 / 741.9 | 191.9 / 297.2 | 1.27 / 7.74 | 0 (VM-only) | 9/9 / 9/9 |
+| Local | 4 | 77.40 | 452.7 / 744.9 | 755.2 / 1185.9 | 216.4 / 342.7 | 1.65 / 3.53 | 0 (VM-only) | 9/9 / 9/9 |
+| Local | 8 | 119.82 | 668.6 / 949.6 | 1206.2 / 1406.2 | 278.9 / 414.9 | 1.71 / 13.40 | 0 (VM-only) | 9/9 / 9/9 |
+| E2B | 1 | 1.97 | 481.8 / 978.5 | 12881.9 / 17754.3 | 1148.7 / 3056.2 | 529.98 / 648.22 | 1.3967 | 9/9 / 9/9 |
+| E2B | 4 | 8.60 | 371.5 / 508.1 | 9760.3 / 14343.6 | 1126.9 / 3023.2 | 478.71 / 622.48 | 1.2628 | 9/9 / 9/9 |
+| E2B | 8 | 16.36 | 376.3 / 486.5 | 9552.9 / 12417.7 | 1134.3 / 3059.6 | 580.72 / 657.49 | 1.2604 | 9/9 / 9/9 |
 | Daytona | 1 / 4 / 8 | — | — | — | — | — | — | Not run: no accessible Linux VM runner |
 
 | Backend | Fork of 8, p50 / p95 | Orphans after sweep | Estimated run spend |
 | --- | ---: | ---: | ---: |
 | Local | Not applicable | 0 | $0 VM-only |
-| E2B | 35.658 / 35.731 s (3 groups) | 0 VMs, 0 checkpoints | $0.10261 |
+| E2B | 35.643 / 36.406 s (3 groups) | 0 VMs, 0 checkpoints | $0.10271 |
 | Daytona | Not measured | No VM or image snapshot created | $0.00 observed VM usage |
 
-E2B used 2,230.60 measured VM-seconds: 1,552.42 for episodes and 678.18 for
+E2B used 2,232.89 measured VM-seconds: 1,533.84 for episodes and 699.04 for
 fork experiments. All 24 fork children matched their group's initial FHIR
-chart. E2B reservations were $2.9063, and Daytona provisioning attempts
-reserved $4.00, for $6.9063 total. The spend figures are usage estimates, not
-an invoice. No billing settings were changed.
+chart. The two E2B runs cost an estimated $0.20532 together. Each reserved
+$2.90628; Daytona provisioning attempts reserved $4.00, for $9.81256 total
+reserved. The spend figures are usage estimates, not an invoice. No billing
+settings were changed.
 
 For this workload, local was faster even though E2B provisioned a VM in under
 a second at p50. End-to-end E2B reset and browser actions took substantially
 longer than local. These measurements include the client/provider network path
-from this host, not a GPU training host; the local run overlapped the E2B
-single-worker run.
+from this host, not a GPU training host. The local and E2B runs were sequential.
 
 Daytona could not provision a comparator. Its API rejected the Dockerfile build:
 
@@ -95,8 +96,8 @@ Rates checked **2026-12-01**:
   $0.000018/s, totaling **$0.000046/s** ($0.1656/h); disk is included.
 - [Daytona pricing](https://www.daytona.io/pricing): $0.0504 per vCPU-hour and
   $0.0162 per GiB-hour, totaling $0.1656/h for 2 vCPU and 4 GiB; storage is
-  listed at $0.000108/GiB-hour. The script conservatively reserves for all
-  10 GiB even if storage credits apply.
+  listed at $0.000108/GiB-hour. The script uses the selected snapshot's vCPU,
+  memory, and disk for its reservation and cost estimates, before storage credits.
 
 Use a single persistent JSONL ledger for the session. Each paid run consumes a
 conservative reservation using the episode/fork count, provider TTL and one
