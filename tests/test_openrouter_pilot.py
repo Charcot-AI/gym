@@ -342,3 +342,21 @@ def test_deeply_nested_tool_arguments_do_not_hold_a_billed_reservation():
     assert client.calls[0]["malformed_tool_calls"] == 1
     assert budget.reserved == 0
     assert budget.spent[route.model] == Decimal("0.01")
+
+
+def test_resume_reuses_recorded_model_pair_and_rejects_mismatches(tmp_path, monkeypatch):
+    models = ("qwen/qwen3-vl-30b-a3b-instruct", "mistralai/mistral-small-3.2-24b-instruct")
+    (tmp_path / "spend.json").write_text(json.dumps({"by_model_usd": {m: "0" for m in models}}))
+    dispatched = []
+    monkeypatch.setattr(pilot, "_run_pilot", lambda *a, **kw: dispatched.append(kw["models"]))
+    pilot.run_pilot(tmp_path, 60, resume=True, models=None)
+    assert dispatched == [models]
+    with pytest.raises(ValueError, match="recorded model pair"):
+        pilot.run_pilot(tmp_path, 60, resume=True, models=tuple(pilot.MODELS))
+    assert dispatched == [models]
+
+
+def test_fresh_checkpoint_records_pair_even_before_any_paid_calls(tmp_path):
+    models = tuple(reversed(pilot.MODELS))
+    pilot._start_budget(tmp_path, resume=False, models=models)
+    assert pilot._resume_models(tmp_path) == models
