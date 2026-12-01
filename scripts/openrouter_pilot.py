@@ -26,15 +26,17 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from charcot_gym import Task, load_tasks  # noqa: E402
-from charcot_gym.runner.client import ChatCompletionError, ChatTimeoutError, ModelConfig  # noqa: E402
+from charcot_gym.runner.client import ChatCompletionError, EpisodeDeadlineError, ModelConfig  # noqa: E402
+from charcot_gym.runner.defaults import (  # noqa: E402
+    EPISODE_TIMEOUT,
+    REQUEST_TIMEOUT,
+    STANDARD_MAX_OUTPUT,
+    resolve_max_tokens,
+)
 from charcot_gym.runner.episode import EpisodeResult, run_episode  # noqa: E402
 from scripts.pilot_browser import run_browser_episode  # noqa: E402
 
 API = "https://openrouter.ai/api/v1"
-STANDARD_MAX_OUTPUT = 2048
-HARD_MAX_OUTPUT = 16384
-EPISODE_TIMEOUT = 600.0
-REQUEST_TIMEOUT = 60.0
 HARD_LIMIT = Decimal(10)
 EPISODE_CUTOFF = Decimal("9.5")
 ATTEMPTS = 5
@@ -72,9 +74,10 @@ class Route:
 class Budget:
     """Reserve before dispatch and never reuse reservations with unknown costs."""
 
-    def __init__(self, output: Path | None = None) -> None:
+    def __init__(self, output: Path | None = None, *, models: tuple[str, ...] = ()) -> None:
         self.lock = Lock()
         self.output = output
+        self.models = models
         self.spent: dict[str, Decimal] = defaultdict(Decimal)
         self.reserved = Decimal(0)
         self.halted = False
@@ -87,6 +90,7 @@ class Budget:
             json.dumps(
                 {
                     "by_model_usd": {model: str(cost) for model, cost in self.spent.items()},
+                    "models": self.models,
                     "unreconciled_reservations_usd": str(self.reserved),
                     "halted": self.halted,
                     "checkpoint_version": 2,
@@ -166,7 +170,7 @@ class PilotClient:
         self.calls: list[dict[str, int | str | None]] = []
 
     def for_task(self, task: Task) -> PilotClient:
-        max_output = HARD_MAX_OUTPUT if task.difficulty == "hard" else STANDARD_MAX_OUTPUT
+        max_output = resolve_max_tokens(None, task.difficulty)
         client = PilotClient(
             self.http, self.routes, self.budget, self.timeout, max_output=max_output
         )
@@ -188,7 +192,7 @@ class PilotClient:
             route = self.routes[index]
             remaining = deadline - time.monotonic()
             if remaining < MIN_CALL_TIME:
-                raise ChatTimeoutError("episode deadline reached before a provider retry")
+                raise EpisodeDeadlineError("episode deadline reached before a provider retry")
             try:
                 reply = self._request(
                     route, messages, tools, min(remaining, REQUEST_TIMEOUT), tool_choice
@@ -252,13 +256,13 @@ class PilotClient:
             raise ChatCompletionError("transport", "OpenRouter request failed") from error
         except ValueError:
             body = {}
-        call.update(_call_metrics(body))
         try:
             cost = Decimal(str(body["usage"]["cost"]))
         except (KeyError, ArithmeticError, TypeError):
             cost = Decimal("NaN")
         if cost.is_finite() and cost >= 0:
             self.budget.settle(route, ceiling, cost)
+        call.update(_call_metrics(body))
         if response.is_error:
             if response.status_code in {401, 402, 403}:
                 self.budget.halt()
@@ -317,7 +321,7 @@ def _well_formed_tool_call(call: Any) -> bool:
     if isinstance(args, str):
         try:
             args = json.loads(args)
-        except ValueError:
+        except (ValueError, RecursionError):
             return False
     return isinstance(args, dict)
 
@@ -480,8 +484,8 @@ def _jobs(folder: Path, tasks: list[Task]) -> list[tuple[Task, int]]:
     ]
 
 
-def _start_budget(output: Path, *, resume: bool) -> Budget:
-    budget = Budget(output)
+def _start_budget(output: Path, *, resume: bool, models: tuple[str, ...] = ()) -> Budget:
+    budget = Budget(output, models=models)
     if resume:
         previous = json.loads((output / "spend.json").read_text(encoding="utf-8"))
         if previous.get("checkpoint_version") == 2 and previous["halted"]:
@@ -538,7 +542,7 @@ def _run_jobs(
                     "timeout",
                     "transport",
                     "response",
-                    "ChatTimeoutError",
+                    "episode_deadline",
                 }:
                     key = model, result.task.id
                     if next_extra[key] <= MAX_EPISODE_ATTEMPTS:
@@ -549,16 +553,54 @@ def _run_jobs(
                     launch(model)
 
 
-def run_pilot(output: Path, timeout: float, *, resume: bool, models: tuple[str, ...]) -> None:
+def _resume_models(output: Path, models: tuple[str, ...] | None = None) -> tuple[str, ...]:
+    checkpoint = json.loads((output / "spend.json").read_text(encoding="utf-8"))
+    recorded = checkpoint.get("models")
+    if not recorded:
+        legacy = dict.fromkeys(checkpoint["by_model_usd"])
+        for path in sorted(output.glob("*/summary.json")):
+            summary = json.loads(path.read_text(encoding="utf-8"))
+            legacy[summary["model"]] = None
+        recorded = list(legacy)
+        if len(recorded) == 1 and models is not None:
+            if (
+                len(models) != 2
+                or len(set(models)) != 2
+                or any(model not in ROUTES for model in models)
+                or recorded[0] not in models
+            ):
+                raise ValueError("--model must include the recorded legacy model on resume")
+            return models
+    if (
+        not isinstance(recorded, list)
+        or len(recorded) != 2
+        or any(not isinstance(model, str) or model not in ROUTES for model in recorded)
+        or len(set(recorded)) != 2
+    ):
+        raise ValueError(
+            "cannot resume: checkpoint does not identify a supported recorded model pair"
+        )
+    if models is not None and set(models) != set(recorded):
+        raise ValueError("--model must match the recorded model pair on resume")
+    return tuple(recorded)
+
+
+def run_pilot(
+    output: Path, timeout: float, *, resume: bool, models: tuple[str, ...] | None
+) -> None:
     if not resume:
         output.mkdir(mode=0o700)
     with (output / "pilot.lock").open("a", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if resume:
+            models = _resume_models(output, models)
+        elif models is None:
+            models = tuple(MODELS)
         _run_pilot(output, timeout, resume=resume, models=models)
 
 
 def _run_pilot(output: Path, timeout: float, *, resume: bool, models: tuple[str, ...]) -> None:
-    budget = _start_budget(output, resume=resume)
+    budget = _start_budget(output, resume=resume, models=models)
     if not budget.can_launch():
         return
     tasks = sample_tasks(load_tasks())
@@ -615,8 +657,8 @@ def main() -> None:
         parser.error("--timeout must allow at least 5 seconds plus setup time")
     if args.out.resolve().is_relative_to(ROOT):
         parser.error("private run logs must stay outside the repository")
-    models = tuple(args.model or MODELS)
-    if len(models) != 2 or len(set(models)) != 2:
+    models = tuple(args.model) if args.model else None
+    if models is not None and (len(models) != 2 or len(set(models)) != 2):
         parser.error("select exactly two distinct models")
     run_pilot(args.out, args.timeout, resume=args.resume, models=models)
 

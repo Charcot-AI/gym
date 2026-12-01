@@ -207,7 +207,7 @@ def test_browser_episode_does_not_score_after_deadline(monkeypatch):
 
     result = pilot.run_browser_episode(task, LateSubmit(), attempt=1, timeout=10)
     assert result.score is None
-    assert result.error_kind == "ChatTimeoutError"
+    assert result.error_kind == "episode_deadline"
 
 
 @pytest.mark.parametrize(("tier", "max_output"), [("standard", 2048), ("hard", 16384)])
@@ -314,3 +314,73 @@ def test_pilot_persists_metadata_for_each_dispatched_call(tmp_path, monkeypatch)
             "malformed_tool_calls": 1,
         },
     ]
+
+
+def test_deeply_nested_tool_arguments_do_not_hold_a_billed_reservation():
+    route = Route("fixture/model", "fixture", 10_000, Decimal("0.000001"), Decimal("0.000001"))
+    budget = Budget()
+    depth = 10_000
+    reply = {
+        "usage": {"cost": 0.01},
+        "choices": [
+            {
+                "message": {
+                    "tool_calls": [
+                        {
+                            "id": "1",
+                            "function": {"name": "submit", "arguments": "[" * depth + "]" * depth},
+                        },
+                    ]
+                }
+            }
+        ],
+    }
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=reply))
+    with httpx.Client(transport=transport) as http:
+        client = PilotClient(http, [route], budget, pilot.EPISODE_TIMEOUT)
+        client.complete([], [])
+    assert client.calls[0]["malformed_tool_calls"] == 1
+    assert budget.reserved == 0
+    assert budget.spent[route.model] == Decimal("0.01")
+
+
+def test_resume_reuses_recorded_model_pair_and_rejects_mismatches(tmp_path, monkeypatch):
+    models = ("qwen/qwen3-vl-30b-a3b-instruct", "mistralai/mistral-small-3.2-24b-instruct")
+    (tmp_path / "spend.json").write_text(json.dumps({"by_model_usd": {m: "0" for m in models}}))
+    dispatched = []
+    monkeypatch.setattr(pilot, "_run_pilot", lambda *a, **kw: dispatched.append(kw["models"]))
+    pilot.run_pilot(tmp_path, 60, resume=True, models=None)
+    assert dispatched == [models]
+    with pytest.raises(ValueError, match="recorded model pair"):
+        pilot.run_pilot(tmp_path, 60, resume=True, models=tuple(pilot.MODELS))
+    assert dispatched == [models]
+
+
+def test_fresh_checkpoint_records_pair_even_before_any_paid_calls(tmp_path):
+    models = tuple(reversed(pilot.MODELS))
+    pilot._start_budget(tmp_path, resume=False, models=models)
+    assert pilot._resume_models(tmp_path) == models
+
+
+def test_resume_accepts_explicit_pair_for_partial_legacy_checkpoint(tmp_path, monkeypatch):
+    models = ("qwen/qwen3-vl-30b-a3b-instruct", "mistralai/mistral-small-3.2-24b-instruct")
+    (tmp_path / "spend.json").write_text(
+        json.dumps({"by_model_usd": {models[0]: "0.10"}, "unreconciled_reservations_usd": "0.02"})
+    )
+    with pytest.raises(ValueError, match="recorded model pair"):
+        pilot.run_pilot(tmp_path, 60, resume=True, models=None)
+    with pytest.raises(ValueError, match="recorded legacy model"):
+        pilot.run_pilot(tmp_path, 60, resume=True, models=tuple(pilot.MODELS))
+
+    budgets = []
+    monkeypatch.setattr(
+        pilot,
+        "_run_pilot",
+        lambda output, timeout, *, resume, models: budgets.append(
+            pilot._start_budget(output, resume=resume, models=models)
+        ),
+    )
+    pilot.run_pilot(tmp_path, 60, resume=True, models=models)
+    assert pilot._resume_models(tmp_path) == models
+    assert budgets[0].spent == {models[0]: Decimal("0.10")}
+    assert budgets[0].reserved == Decimal("0.02")

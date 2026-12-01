@@ -13,9 +13,11 @@ from charcot_gym.runner.client import (
     ChatClient,
     ChatCompletionError,
     ChatTimeoutError,
+    EpisodeDeadlineError,
     ModelConfig,
     OpenAIChatClient,
 )
+from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.task import Task
 from charcot_gym.verifier import Score
 
@@ -60,7 +62,7 @@ def run_episode(
     *,
     client: ChatClient | None = None,
     attempt: int = 1,
-    episode_timeout_s: float = 600.0,
+    episode_timeout_s: float = EPISODE_TIMEOUT,
 ) -> EpisodeResult:
     """Run one isolated task, scoring termination separately from API errors."""
     if episode_timeout_s <= 0:
@@ -133,7 +135,7 @@ def run_episode(
         while not env.done:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise ChatTimeoutError("episode deadline exceeded")
+                raise EpisodeDeadlineError("episode deadline exceeded")
             turns += 1
             response = chat.complete(messages, tools, timeout_s=remaining)
             provider = response.get("provider")
@@ -159,7 +161,7 @@ def run_episode(
             tool_calls = choice.get("tool_calls") or []
             tool_call_count += len(tool_calls)
             if time.monotonic() >= deadline:
-                raise ChatTimeoutError("episode deadline exceeded")
+                raise EpisodeDeadlineError("episode deadline exceeded")
             messages.append(
                 {
                     "role": "assistant",
@@ -235,13 +237,15 @@ def run_episode(
             if env.done:
                 break
         if time.monotonic() >= deadline:
-            raise ChatTimeoutError("episode deadline exceeded")
+            raise EpisodeDeadlineError("episode deadline exceeded")
         score = env.score() if env.done else None
     except Exception as exc:  # API and response failures are not scored as zeros.
         status = "errored"
         score = None
         error = str(exc)
-        if isinstance(exc, (ChatTimeoutError, TimeoutError)):
+        if isinstance(exc, EpisodeDeadlineError):
+            error_kind = "episode_deadline"
+        elif isinstance(exc, (ChatTimeoutError, TimeoutError)):
             error_kind = "timeout"
         elif isinstance(exc, ChatCompletionError):
             error_kind = exc.kind

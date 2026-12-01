@@ -14,12 +14,21 @@ from pathlib import Path
 from typing import Any, NotRequired, TypedDict
 
 from charcot_gym.runner.client import ChatClient, ModelConfig
+from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.runner.episode import EpisodeResult, run_episode
 from charcot_gym.runner.metrics import summarize_episodes
 from charcot_gym.task import Task
 
 CALL_METRICS = ("prompt_tokens", "completion_tokens", "malformed_tool_calls")
-PROVIDER_ERRORS = {"http_error", "billing", "timeout", "transport", "response"}
+PROVIDER_ERRORS = {
+    "http_error",
+    "billing",
+    "timeout",
+    "transport",
+    "response",
+    "request_error",
+    "invalid_response",
+}
 
 
 class PublicCounts(TypedDict):
@@ -87,6 +96,11 @@ def _episode_diagnostics(episode: dict[str, Any]) -> dict[str, int]:
     if episode["score"] is None and isinstance(episode.get("error_kind"), str):
         diagnostics["unscored_with_kind"] = 1
         kind = episode["error_kind"]
+        if kind == "timeout" and episode.get("error") in (
+            "episode deadline exceeded",
+            "episode deadline reached before a provider retry",
+        ):
+            kind = "episode_deadline"
         if kind in PROVIDER_ERRORS:
             status = episode.get("http_status")
             if kind == "http_error" and type(status) is int and 100 <= status <= 599:
@@ -111,7 +125,7 @@ def evaluate(  # noqa: PLR0913
     submitted: str | None = None,
     availability: str = "unreleased",
     client: ChatClient | None = None,
-    episode_timeout_s: float = 600.0,
+    episode_timeout_s: float = EPISODE_TIMEOUT,
     keep_episodes: bool = False,
 ) -> dict[str, Any]:
     """Run attempts until exhausted or the observed cost cap is reached."""
