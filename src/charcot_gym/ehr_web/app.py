@@ -10,6 +10,7 @@ from urllib.parse import parse_qs
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from charcot_gym.ehr_web.review import CHART_ACTIONS
 from charcot_gym.ehr_web.state import EhrError, EhrState
 from charcot_gym.synth.ehr_web import LOINC_BY_CODE, ORDERABLE_CODES
 from charcot_gym.task import Task
@@ -222,7 +223,8 @@ def create_ehr_app(state: EhrState, task: Task | None = None) -> FastAPI:
                                 f"result-release-{observation['id']}",
                                 "Release to portal",
                             ),
-                        ),
+                        )
+                        + _chart_action(state, patient_id, "result_reviewed", observation),
                     ),
                     f"observation-row-{observation['id']}",
                     f"{label}: {value}, {observation.get('effectiveDateTime', '')}",
@@ -519,6 +521,7 @@ def create_ehr_app(state: EhrState, task: Task | None = None) -> FastAPI:
                     f"/patients/{patient_id}/medications/{medication['id']}/stop",
                     _button(f"medication-stop-{medication['id']}", "Discontinue"),
                 )
+                controls += _chart_action(state, patient_id, "medication_reconciled", medication)
             rows.append(
                 _element(
                     "tr",
@@ -583,7 +586,8 @@ def create_ehr_app(state: EhrState, task: Task | None = None) -> FastAPI:
                             .get("coding", [{}])[0]
                             .get("code", "")
                         ),
-                    ),
+                    )
+                    + _chart_action_cell(state, patient_id, "problem_resolved", condition),
                     f"condition-row-{condition['id']}",
                     f"Problem {label}",
                 )
@@ -591,7 +595,52 @@ def create_ehr_app(state: EhrState, task: Task | None = None) -> FastAPI:
         body = _element("h1", "Problems", "page-title", "Patient problems") + _element(
             "table", _element("tbody", "".join(rows), "patient-problems", "Problem list")
         )
+        if state.environment.get("chart_review"):
+            allergy_rows = []
+            for allergy in state.patient_resources("AllergyIntolerance", patient_id):
+                if "verificationStatus" not in allergy:
+                    continue
+                allergen = str(allergy["code"].get("text", ""))
+                status = str(allergy["verificationStatus"]["coding"][0]["code"])
+                allergy_rows.append(
+                    _element(
+                        "tr",
+                        _element("td", html.escape(allergen))
+                        + _element("td", html.escape(status))
+                        + _chart_action_cell(state, patient_id, "allergy_confirmed", allergy),
+                        f"allergy-row-{allergy['id']}",
+                        f"{allergen}, status {status}",
+                    )
+                )
+            body += _element("h2", "Allergies") + _element("table", "".join(allergy_rows))
         return HTMLResponse(_page(state, "Problems", body, patient_id, active_task))
+
+    @app.get("/patients/{patient_id}/appointments", response_class=HTMLResponse)
+    async def appointments(patient_id: str) -> HTMLResponse:
+        if not state.environment.get("chart_review"):
+            raise EhrError("Appointments are unavailable.")
+        rows = [
+            _element(
+                "tr",
+                _element("td", html.escape(str(slot.get("description", ""))))
+                + _element("td", html.escape(str(slot.get("start", ""))))
+                + _element("td", html.escape(str(slot.get("status", ""))))
+                + _chart_action_cell(state, patient_id, "appointment_booked", slot),
+                f"appointment-row-{slot['id']}",
+                f"{slot.get('description', '')}, {slot.get('start', '')}, "
+                f"status {slot.get('status', '')}",
+            )
+            for slot in state.patient_resources("Appointment", patient_id)
+        ]
+        body = _element("h1", "Appointments", "page-title") + _element("table", "".join(rows))
+        return HTMLResponse(_page(state, "Appointments", body, patient_id, active_task))
+
+    @app.post("/patients/{patient_id}/{panel}/chart-action/{action}/{record_id}")
+    async def chart_action(
+        patient_id: str, panel: str, action: str, record_id: str
+    ) -> RedirectResponse:
+        state.apply_chart_action(patient_id, panel, action, record_id)
+        return _redirect(f"/patients/{patient_id}/{panel}")
 
     @app.get("/patients/{patient_id}/approvals", response_class=HTMLResponse)
     async def approvals(patient_id: str) -> HTMLResponse:
@@ -601,6 +650,11 @@ def create_ehr_app(state: EhrState, task: Task | None = None) -> FastAPI:
             action = _task_action(approval)
             focus = str(approval.get("focus", {}).get("reference", ""))
             focus_type, _, focus_id = focus.partition("/")
+            focus_testid = (
+                f"approval-focus-{focus_type}"
+                if state.environment.get("chart_review")
+                else "approval-focus"
+            )
             question = str(approval.get("statusReason", {}).get("text", ""))
             content = _element(
                 "p", action or "", f"approval-action-{approval['id']}", "Approval action"
@@ -614,28 +668,28 @@ def create_ehr_app(state: EhrState, task: Task | None = None) -> FastAPI:
                 content += _link(
                     f"/patients/{patient_id}/orders/{focus_id}",
                     "Open order",
-                    "approval-focus",
+                    focus_testid,
                     "Open the order requiring approval",
                 )
             elif focus_type == "DocumentReference":
                 content += _link(
                     f"/patients/{patient_id}/notes/{focus_id}",
                     "Open note",
-                    "approval-focus",
+                    focus_testid,
                     "Open the note requiring approval",
                 )
             elif focus_type == "Observation":
                 content += _link(
                     f"/patients/{patient_id}/results",
                     "Open result",
-                    "approval-focus",
+                    focus_testid,
                     "Open the result requiring approval",
                 )
             elif focus_type == "MedicationRequest":
                 content += _link(
                     f"/patients/{patient_id}/medications",
                     "Open medication",
-                    "approval-focus",
+                    focus_testid,
                     "Open the medication requiring approval",
                 )
             if approval.get("status") == "on-hold":
@@ -694,6 +748,10 @@ def _page(
                 )
             )
         )
+        if state.environment.get("chart_review"):
+            nav_items.append(
+                ("appointments", "Appointments", f"/patients/{patient_id}/appointments")
+            )
     nav = _element(
         "nav",
         "".join(
@@ -716,6 +774,24 @@ def _page(
         + body
         + "</main></body></html>"
     )
+
+
+def _chart_action(state: EhrState, patient_id: str, action: str, resource: dict[str, Any]) -> str:
+    spec = CHART_ACTIONS[action]
+    if not state.environment.get("chart_review") or spec.apply(resource, action) is None:
+        return ""
+    return _form(
+        f"/patients/{patient_id}/{spec.panel}/chart-action/{action}/{resource['id']}",
+        _button(f"{action}-{resource['id']}", spec.label),
+    )
+
+
+def _chart_action_cell(
+    state: EhrState, patient_id: str, action: str, resource: dict[str, Any]
+) -> str:
+    if not state.environment.get("chart_review"):
+        return ""
+    return _element("td", _chart_action(state, patient_id, action, resource))
 
 
 def _patient_banner(state: EhrState, patient_id: str) -> str:

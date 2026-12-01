@@ -7,13 +7,13 @@ from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from charcot_gym.ehr_web.review import CHART_ACTIONS, WORKFLOW_SYSTEM
 from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.synth.ehr_web import LOINC_BY_CODE
 from charcot_gym.task import Task
 from charcot_gym.terminology import LOINC_SYSTEM_URI, UCUM_SYSTEM_URI
 
 ACTION_SYSTEM = "https://charcot-gym.example/ehr-action"
-WORKFLOW_SYSTEM = "https://charcot-gym.example/ehr-workflow"
 PENDING_SIGNATURE = "pending-signature"
 
 
@@ -49,6 +49,15 @@ class EhrState:
         return self.store.search("Patient")
 
     def patient_resources(self, resource_type: str, patient_id: str) -> list[dict[str, Any]]:
+        if resource_type == "Appointment":
+            return [
+                appointment
+                for appointment in self.store.search("Appointment")
+                if any(
+                    participant.get("actor", {}).get("reference") == f"Patient/{patient_id}"
+                    for participant in appointment.get("participant", [])
+                )
+            ]
         field = {
             "AllergyIntolerance": "patient",
             "Coverage": "patient",
@@ -56,6 +65,23 @@ class EhrState:
             "ClaimResponse": "patient",
         }.get(resource_type, "subject")
         return self.store.search(resource_type, {field: f"Patient/{patient_id}"})
+
+    def apply_chart_action(self, patient_id: str, panel: str, action: str, record_id: str) -> None:
+        spec = CHART_ACTIONS.get(action)
+        if not self.environment.get("chart_review") or spec is None or spec.panel != panel:
+            raise EhrError("This chart action is unavailable.")
+        record = next(
+            (
+                entry
+                for entry in self.patient_resources(spec.resource_type, patient_id)
+                if entry["id"] == record_id
+            ),
+            None,
+        )
+        updated = spec.apply(record, action) if record is not None else None
+        if updated is None:
+            raise EhrError("This record cannot be updated.")
+        self.store.update(spec.resource_type, record_id, updated)
 
     def file_result(
         self, patient_id: str, code: str, value: float, unit: str, effective: str
