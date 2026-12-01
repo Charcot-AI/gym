@@ -134,7 +134,7 @@ def test_vm_and_fork_outlast_episode_deadline(monkeypatch: pytest.MonkeyPatch) -
         )
         env.reset(NOTE_TASK.id)
         fork = stack.enter_context(env.fork(1)[0])
-        with pytest.raises(RuntimeError, match=r"Only an environment that called reset\(\) can fork"):
+        with pytest.raises(RuntimeError, match=r"called reset\(\) can fork"):
             fork.fork(1)
         root_call, fork_call = sdk.create.call_args_list
         assert root_call.kwargs["timeout"] > EPISODE_TIMEOUT
