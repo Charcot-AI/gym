@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import fcntl
 import json
+import math
 import os
 import random
 import sys
@@ -36,6 +37,7 @@ EPISODE_CUTOFF = Decimal("9.5")
 ATTEMPTS = 5
 MAX_EPISODE_ATTEMPTS = 2 * ATTEMPTS
 WORKERS_PER_MODEL = 4
+MIN_CALL_TIME = 5
 MODELS = {
     "qwen/qwen3-vl-30b-a3b-instruct": ("deepinfra/fp8", "siliconflow/fp8"),
     "mistralai/mistral-small-3.2-24b-instruct": ("venice/fp8", "deepinfra/fp8"),
@@ -156,7 +158,7 @@ class PilotClient:
             index = (preferred + attempt) % len(self.routes)
             route = self.routes[index]
             remaining = deadline - time.monotonic()
-            if remaining < 5:
+            if remaining < MIN_CALL_TIME:
                 raise ChatTimeoutError("episode deadline reached before a provider retry")
             try:
                 reply = self._request(route, messages, tools, min(remaining, 30), tool_choice)
@@ -496,8 +498,8 @@ def main() -> None:
     args = parser.parse_args()
     if not os.environ.get("OPENROUTER_API_KEY"):
         parser.error("OPENROUTER_API_KEY is not set")
-    if args.timeout <= 0:
-        parser.error("--timeout must be positive")
+    if not math.isfinite(args.timeout) or args.timeout <= MIN_CALL_TIME:
+        parser.error("--timeout must allow at least 5 seconds plus setup time")
     if args.out.resolve().is_relative_to(ROOT):
         parser.error("private run logs must stay outside the repository")
     models = tuple(args.model or MODELS)

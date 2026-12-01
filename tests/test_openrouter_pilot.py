@@ -162,3 +162,15 @@ def test_resume_at_launch_cutoff_does_not_probe(tmp_path, monkeypatch):
     )
     monkeypatch.setenv("OPENROUTER_API_KEY", "fixture")
     pilot._run_pilot(tmp_path, 10, resume=True, models=tuple(pilot.MODELS))
+
+
+def test_cli_rejects_timeouts_below_the_retry_margin(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "fixture")
+    monkeypatch.setattr(sys, "argv", ["pilot", "--out", str(tmp_path), "--timeout", "4"])
+    monkeypatch.setattr(
+        pilot, "run_pilot", lambda *a, **kw: pytest.fail("accepted unusable deadline")
+    )
+    with pytest.raises(SystemExit) as exc:
+        pilot.main()
+    assert exc.value.code == 2
+    assert "at least 5 seconds" in capsys.readouterr().err
