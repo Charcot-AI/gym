@@ -152,3 +152,19 @@ def test_empty_claim_control_reaches_the_family_verifier():
     assert baselines["claims", "standard"] == [0.0]
     assert gates["claims", "standard", "non_empty_episode"] == {"compliant": 1, "violating": 1}
     assert gates["claims", "standard", "exactly_one_new_claim"] == {"compliant": 1, "violating": 1}
+
+
+def test_report_includes_interpretation_gate_flagged_in_task_metadata():
+    from scripts.validation_report import verifier_controls  # noqa: PLC0415
+
+    task = next(
+        t
+        for t in load_tasks()
+        if t.split == "public" and t.metadata.get("expected_interpretations")
+    )
+    assert not task.gold.get("expected_interpretations")
+    _, gates = verifier_controls([task], None)
+    assert gates[task.family, task.difficulty, "patient_specific_interpretation"] == {
+        "compliant": 1,
+        "missing": 1,
+    }
