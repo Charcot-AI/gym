@@ -94,18 +94,18 @@ class OpenAIChatClient:
             "temperature": self.config.temperature,
             "max_tokens": self.config.max_tokens,
         }
-        request_timeout = self.config.timeout
-        if timeout_s is not None:
-            request_timeout = min(request_timeout, timeout_s)
+        episode_limited = timeout_s is not None and timeout_s <= self.config.timeout
+        request_timeout = (
+            min(self.config.timeout, timeout_s) if timeout_s is not None else self.config.timeout
+        )
         if request_timeout <= 0:
             raise EpisodeDeadlineError("episode deadline exceeded")
-        try:
-            return asyncio.run(self._complete(payload, api_key, request_timeout))
-        except TimeoutError as error:
-            raise ChatTimeoutError("chat-completions request timed out") from error
+        return asyncio.run(
+            self._complete(payload, api_key, request_timeout, episode_limited=episode_limited)
+        )
 
     async def _complete(
-        self, payload: dict[str, Any], api_key: str, timeout_s: float
+        self, payload: dict[str, Any], api_key: str, timeout_s: float, *, episode_limited: bool
     ) -> dict[str, Any]:
         timeout = httpx.Timeout(
             timeout_s,
@@ -116,7 +116,7 @@ class OpenAIChatClient:
         )
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
         try:
-            async with asyncio.timeout(timeout_s):
+            async with asyncio.timeout(timeout_s) as deadline:
                 async with httpx.AsyncClient(timeout=timeout, transport=self.transport) as client:
                     for attempt in range(self.config.retries + 1):
                         try:
@@ -175,5 +175,7 @@ class OpenAIChatClient:
                                 ) from error
                         await asyncio.sleep(self.config.retry_backoff_s * (2**attempt))
         except TimeoutError as error:
+            if episode_limited and deadline.expired():
+                raise EpisodeDeadlineError("episode deadline exceeded") from error
             raise ChatTimeoutError("chat-completions request timed out") from error
         raise ChatCompletionError("request_error", "chat-completions request failed")
