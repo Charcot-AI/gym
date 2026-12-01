@@ -31,7 +31,10 @@ from charcot_gym.runner.episode import EpisodeResult, run_episode  # noqa: E402
 from scripts.pilot_browser import run_browser_episode  # noqa: E402
 
 API = "https://openrouter.ai/api/v1"
-MAX_OUTPUT = 2048
+STANDARD_MAX_OUTPUT = 2048
+HARD_MAX_OUTPUT = 16384
+EPISODE_TIMEOUT = 600.0
+REQUEST_TIMEOUT = 60.0
 HARD_LIMIT = Decimal(10)
 EPISODE_CUTOFF = Decimal("9.5")
 ATTEMPTS = 5
@@ -39,10 +42,14 @@ MAX_EPISODE_ATTEMPTS = 2 * ATTEMPTS
 WORKERS_PER_MODEL = 4
 MIN_CALL_TIME = 5
 MODELS = {
+    "qwen/qwen3-vl-235b-a22b-instruct": ("deepinfra/fp8", "venice/fp8", "parasail/fp8"),
+    "google/gemma-4-31b-it": ("open-inference/bf16", "kt", "coreweave/fp4"),
+}
+ROUTES = MODELS | {
+    "z-ai/glm-4.6v": ("z-ai/fp8",),
     "qwen/qwen3-vl-30b-a3b-instruct": ("deepinfra/fp8", "siliconflow/fp8"),
     "mistralai/mistral-small-3.2-24b-instruct": ("venice/fp8", "deepinfra/fp8"),
 }
-ROUTES = MODELS | {"google/gemma-4-31b-it": ("open-inference/bf16", "kt", "coreweave/fp4")}
 PROBE_IMAGE = (
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKElEQVR4n"
     "O3NMQEAAAjDMMC/ZzDBvlRA01vZJvwHAAAAAAAAAAAAbx2jxAE/i2AjOgAAAABJRU5ErkJggg=="
@@ -57,10 +64,9 @@ class Route:
     prompt: Decimal
     completion: Decimal
 
-    @property
-    def ceiling(self) -> Decimal:
+    def ceiling(self, max_output: int) -> Decimal:
         # Reserve the entire endpoint input context, even for short or image prompts.
-        return 2 * (self.context * self.prompt + MAX_OUTPUT * self.completion)
+        return 2 * (self.context * self.prompt + max_output * self.completion)
 
 
 class Budget:
@@ -95,18 +101,18 @@ class Budget:
         with self.lock:
             return not self.halted and sum(self.spent.values()) + self.reserved < EPISODE_CUTOFF
 
-    def reserve(self, route: Route) -> None:
+    def reserve(self, ceiling: Decimal) -> None:
         with self.lock:
-            if self.halted or sum(self.spent.values()) + self.reserved + route.ceiling > HARD_LIMIT:
+            if self.halted or sum(self.spent.values()) + self.reserved + ceiling > HARD_LIMIT:
                 raise ChatCompletionError("budget", "pilot cost ceiling reached")
-            self.reserved += route.ceiling
+            self.reserved += ceiling
             self._checkpoint()
 
-    def settle(self, route: Route, cost: Decimal) -> None:
+    def settle(self, route: Route, ceiling: Decimal, cost: Decimal) -> None:
         with self.lock:
             self.spent[route.model] += cost
-            self.reserved -= route.ceiling
-            if cost > route.ceiling:
+            self.reserved -= ceiling
+            if cost > ceiling:
                 self.halted = True
                 self._checkpoint()
                 raise ChatCompletionError("billing", "OpenRouter cost exceeded its reserved bound")
@@ -138,11 +144,26 @@ class Budget:
 
 class PilotClient:
     def __init__(
-        self, http: httpx.Client, routes: list[Route], budget: Budget, timeout: float
+        self,
+        http: httpx.Client,
+        routes: list[Route],
+        budget: Budget,
+        timeout: float,
+        *,
+        max_output: int = STANDARD_MAX_OUTPUT,
     ) -> None:
         self.http, self.routes, self.budget, self.timeout = http, routes, budget, timeout
         self.model = routes[0].model
         self.preferred = 0
+        self.max_output = max_output
+
+    def for_task(self, task: Task) -> PilotClient:
+        max_output = HARD_MAX_OUTPUT if task.difficulty == "hard" else STANDARD_MAX_OUTPUT
+        client = PilotClient(
+            self.http, self.routes, self.budget, self.timeout, max_output=max_output
+        )
+        client.preferred = self.preferred
+        return client
 
     def complete(
         self,
@@ -161,7 +182,9 @@ class PilotClient:
             if remaining < MIN_CALL_TIME:
                 raise ChatTimeoutError("episode deadline reached before a provider retry")
             try:
-                reply = self._request(route, messages, tools, min(remaining, 30), tool_choice)
+                reply = self._request(
+                    route, messages, tools, min(remaining, REQUEST_TIMEOUT), tool_choice
+                )
                 self.preferred = index
                 return reply
             except ChatCompletionError as error:
@@ -185,8 +208,8 @@ class PilotClient:
             "model": route.model,
             "messages": messages,
             "tools": tools,
-            "temperature": 0.2,
-            "max_tokens": MAX_OUTPUT,
+            "temperature": 0.0,
+            "max_tokens": self.max_output,
             "usage": {"include": True},
             "provider": {
                 "only": [route.provider],
@@ -202,7 +225,8 @@ class PilotClient:
         }
         if tool_choice is not None:
             payload["tool_choice"] = tool_choice
-        self.budget.reserve(route)
+        ceiling = route.ceiling(self.max_output)
+        self.budget.reserve(ceiling)
         try:
             response = self.http.post(
                 f"{API}/chat/completions",
@@ -221,7 +245,7 @@ class PilotClient:
         except (KeyError, ArithmeticError, TypeError):
             cost = Decimal("NaN")
         if cost.is_finite() and cost >= 0:
-            self.budget.settle(route, cost)
+            self.budget.settle(route, ceiling, cost)
         if response.is_error:
             if response.status_code in {401, 402, 403}:
                 self.budget.halt()
@@ -326,7 +350,8 @@ def sample_tasks(tasks: list[Task]) -> list[Task]:
 
 
 def _episode(task: Task, attempt: int, client: PilotClient, timeout: float) -> EpisodeResult:
-    config = ModelConfig(client.model)
+    client = client.for_task(task)
+    config = ModelConfig(client.model, max_tokens=client.max_output)
     if task.modality != "browser":
         return run_episode(task, config, client=client, attempt=attempt, episode_timeout_s=timeout)
     return run_browser_episode(task, client, attempt=attempt, timeout=timeout)
@@ -470,7 +495,8 @@ def _run_pilot(output: Path, timeout: float, *, resume: bool, models: tuple[str,
     if not models:
         return
     with httpx.Client(
-        headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"}, timeout=30
+        headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"},
+        timeout=REQUEST_TIMEOUT,
     ) as http:
         clients = {
             routes[0].model: PilotClient(http, routes, budget, timeout)
@@ -492,9 +518,16 @@ def _run_pilot(output: Path, timeout: float, *, resume: bool, models: tuple[str,
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--timeout", type=float, default=180)
+    parser.add_argument(
+        "--timeout", type=float, default=EPISODE_TIMEOUT, help="episode deadline in seconds"
+    )
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--model", action="append", choices=ROUTES)
+    parser.add_argument(
+        "--model",
+        action="append",
+        choices=ROUTES,
+        help="select two models; GLM-4.6V is an alternate",
+    )
     args = parser.parse_args()
     if not os.environ.get("OPENROUTER_API_KEY"):
         parser.error("OPENROUTER_API_KEY is not set")

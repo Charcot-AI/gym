@@ -38,7 +38,7 @@ def test_provider_calls_reserve_and_reconcile_before_allowing_another_call():
             "request": 0,
             "image": 0,
         }
-        assert budget.reserved == route.ceiling
+        assert budget.reserved == route.ceiling(2048)
         return httpx.Response(200, json={"usage": {"cost": 0.025}, "choices": [{}]})
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as http:
@@ -61,14 +61,14 @@ def test_provider_failure_keeps_reservation_and_retries_on_bounded_fallback():
         if payload["provider"]["only"] == ["fixture"]:
             return httpx.Response(521, json={})
         assert payload["provider"]["only"] == ["fallback"]
-        assert budget.reserved == route.ceiling + fallback.ceiling
+        assert budget.reserved == route.ceiling(2048) + fallback.ceiling(2048)
         return httpx.Response(200, json={"usage": {"cost": 0.025}, "choices": [{}]})
 
     transport = httpx.MockTransport(respond)
     with httpx.Client(transport=transport) as http:
         client = PilotClient(http, [route, fallback], budget, 10)
         client.complete([], [])
-        assert budget.reserved == route.ceiling
+        assert budget.reserved == route.ceiling(2048)
         assert budget.spent[route.model] == Decimal("0.025")
         assert budget.can_launch()
 
@@ -193,3 +193,63 @@ def test_browser_episode_does_not_score_after_deadline(monkeypatch):
     result = pilot.run_browser_episode(task, LateSubmit(), attempt=1, timeout=10)
     assert result.score is None
     assert result.error_kind == "ChatTimeoutError"
+
+
+@pytest.mark.parametrize(("tier", "max_output"), [("standard", 2048), ("hard", 16384)])
+def test_pilot_uses_cli_generation_settings_and_tier_reservation(tier, max_output):
+    task = next(t for t in load_tasks() if t.difficulty == tier)
+    route = Route("fixture/model", "fixture", 100_000, Decimal("0.000001"), Decimal("0.00001"))
+    budget = Budget()
+
+    def respond(request):
+        payload = json.loads(request.content)
+        assert payload["temperature"] == 0
+        assert payload["max_tokens"] == max_output
+        assert request.extensions["timeout"]["read"] == 60
+        assert budget.reserved == 2 * (100_000 * route.prompt + max_output * route.completion)
+        return httpx.Response(200, json={"usage": {"cost": 0.025}, "choices": [{}]})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        client = PilotClient(http, [route], budget, pilot.EPISODE_TIMEOUT)
+        client.for_task(task).complete([], [])
+    assert budget.reserved == 0
+
+
+@pytest.mark.parametrize("color", ["red", "blue"])
+def test_image_tool_probe_validates_image_and_tool_reply_offline(color):
+    route = Route("fixture/model", "fixture", 100_000, Decimal("0.0000002"), Decimal("0.0000002"))
+
+    def respond(request):
+        payload = json.loads(request.content)
+        assert payload["messages"][0]["content"][1]["image_url"]["url"].startswith(
+            "data:image/png;"
+        )
+        assert payload["tool_choice"]["function"]["name"] == "image_observed"
+        return httpx.Response(
+            200,
+            json={
+                "usage": {"cost": 0},
+                "choices": [
+                    {
+                        "message": {
+                            "tool_calls": [
+                                {
+                                    "function": {
+                                        "name": "image_observed",
+                                        "arguments": json.dumps({"color": color}),
+                                    },
+                                }
+                            ]
+                        }
+                    }
+                ],
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        client = PilotClient(http, [route], Budget(), pilot.EPISODE_TIMEOUT)
+        if color == "red":
+            pilot.confirm_image_tools(client)
+        else:
+            with pytest.raises(ValueError, match="image and tool probe failed"):
+                pilot.confirm_image_tools(client)
