@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from charcot_gym.ehr_web.backends import BackendUnavailableError
-from charcot_gym.ehr_web.backends.guest import CDP_PORT, EHR_URL, bundled_tasks
+from charcot_gym.ehr_web.backends.guest import CDP_PORT, EHR_URL, bundled_tasks, task_digest
 from charcot_gym.ehr_web.browser import BrowserConfig, BrowserDriver
 from charcot_gym.ehr_web.state import EhrState
 from charcot_gym.runner.defaults import EPISODE_TIMEOUT
@@ -84,6 +84,8 @@ class VMBackend:
                 background=True,
             )
             self._attach(restore=False).close()
+            if json.loads(self._guest(["task-digest"])) != task_digest(task):
+                raise BackendUnavailableError("The E2B guest task does not match the host task.")
             assert self._sandbox is not None
             expires = ceil(
                 self._sandbox.get_info(request_timeout=_REQUEST_TIMEOUT).end_at.timestamp()
@@ -96,6 +98,8 @@ class VMBackend:
             self._driver = self._attach(restore=True)
         except BaseException as error:
             self._cleanup("reset-failed")
+            if isinstance(error, BackendUnavailableError):
+                raise
             if isinstance(error, Exception):
                 raise BackendUnavailableError("The E2B EHR episode could not start.") from error
             raise

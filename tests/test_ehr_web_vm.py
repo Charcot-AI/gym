@@ -6,19 +6,20 @@ import os
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import DEFAULT, MagicMock
 from uuid import uuid4
 
 import pytest
 
 from charcot_gym.ehr_web.backends import BackendUnavailableError
 from charcot_gym.ehr_web.backends import vm as vms
-from charcot_gym.ehr_web.backends.guest import bundled_tasks
+from charcot_gym.ehr_web.backends.guest import bundled_tasks, task_digest
 from charcot_gym.ehr_web.backends.local import LocalBackend
 from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
 from charcot_gym.ehr_web.oracle import oracle_plan, run_oracle
 from charcot_gym.ehr_web.state import EhrState
 from charcot_gym.runner.defaults import EPISODE_TIMEOUT
+from charcot_gym.task import Task
 
 TASKS = bundled_tasks()
 NOTE_TASK = next(task for task in TASKS.values() if task.metadata["scenario"] == "note_sign")
@@ -66,9 +67,14 @@ def test_infrastructure_failure_is_unscored_and_closes() -> None:
     assert backend.close.call_count == 2
 
 
-def _sandbox() -> MagicMock:
+def _sandbox(task: Task = NOTE_TASK) -> MagicMock:
     sandbox = MagicMock()
     sandbox.commands.run.return_value.stdout = "ws://localhost/devtools/browser/test"
+    sandbox.commands.run.side_effect = lambda command, **_: (
+        SimpleNamespace(stdout=json.dumps(task_digest(task)))
+        if command.endswith(" task-digest")
+        else DEFAULT
+    )
     sandbox.get_host.return_value = "example.invalid"
     sandbox.traffic_access_token = "test-only"
     sandbox.create_snapshot.return_value.snapshot_id = "reset-snapshot"
@@ -133,6 +139,22 @@ def test_vm_and_fork_outlast_episode_deadline(monkeypatch: pytest.MonkeyPatch) -
         assert fork_call.kwargs["timeout"] == root_call.kwargs["timeout"]
         snapshot_name = parent.create_snapshot.call_args.kwargs["name"]
         assert int(snapshot_name.split("-")[-2]) == parent.get_info.return_value.end_at.timestamp()
+
+
+def test_guest_task_mismatch_aborts_without_scoring(monkeypatch: pytest.MonkeyPatch) -> None:
+    sdk = MagicMock()
+    guest_task = NOTE_TASK.model_copy(update={"prompt": "Stale guest task."})
+    sandbox = _sandbox(guest_task)
+    sdk.create.return_value = sandbox
+    monkeypatch.setattr(vms, "_sandbox_class", lambda: sdk)
+    monkeypatch.setattr(vms, "BrowserDriver", MagicMock())
+    with EhrWebEnv([NOTE_TASK], backend=vms.VMBackend(TEMPLATE)) as env:
+        with pytest.raises(BackendUnavailableError, match="guest task does not match"):
+            env.reset(NOTE_TASK.id)
+        with pytest.raises(BackendUnavailableError, match="guest task does not match"):
+            env.score()
+    sandbox.create_snapshot.assert_not_called()
+    sandbox.kill.assert_called_once()
 
 
 def test_vm_rejects_unbundled_task_before_provisioning(monkeypatch: pytest.MonkeyPatch) -> None:

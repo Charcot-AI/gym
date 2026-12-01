@@ -1,6 +1,7 @@
 """Run and control the EHR and Chromium inside a VM."""
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -37,10 +38,16 @@ def bundled_tasks() -> Mapping[str, Task]:
     return {task.id: task for task in tasks}
 
 
+def task_digest(task: Task) -> str:
+    payload = json.dumps(task.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
 def _serve(task_id: str, seed: int, *, headless: bool) -> None:
     from socketserver import BaseRequestHandler, UnixStreamServer
 
     task = bundled_tasks()[task_id]
+    digest = task_digest(task)
     random.seed(seed)
     state = EhrState(task, seed)
 
@@ -53,6 +60,8 @@ def _serve(task_id: str, seed: int, *, headless: bool) -> None:
                 random.seed(fork_seed)
                 state.store.reseed(fork_seed)
                 result: Any = True
+            elif action == "task-digest":
+                result = digest
             else:
                 result = state.snapshot()
             self.request.sendall(json.dumps(result).encode())
@@ -141,6 +150,7 @@ def main() -> None:
     commands.add_parser("ready")
     commands.add_parser("health")
     commands.add_parser("state")
+    commands.add_parser("task-digest")
     reseed = commands.add_parser("reseed")
     reseed.add_argument("seed", type=int)
     args = parser.parse_args()
@@ -150,8 +160,8 @@ def main() -> None:
         sys.stdout.write(f"{_ready()}\n")
     elif args.action == "health":
         _devtools()
-    elif args.action == "state":
-        sys.stdout.write(f"{_control('state')}\n")
+    elif args.action in ("state", "task-digest"):
+        sys.stdout.write(f"{_control(args.action)}\n")
     else:
         _control(f"reseed {args.seed}")
 
