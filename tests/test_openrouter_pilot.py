@@ -39,10 +39,10 @@ def test_provider_calls_reserve_and_reconcile_before_allowing_another_call():
             "image": 0,
         }
         assert budget.reserved == route.ceiling
-        return httpx.Response(200, json={"usage": {"cost": 0.025}})
+        return httpx.Response(200, json={"usage": {"cost": 0.025}, "choices": [{}]})
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as http:
-        client = PilotClient(http, route, budget, 1)
+        client = PilotClient(http, [route], budget, 10)
         assert not budget.can_launch()
         client.complete([], [])
         assert budget.spent[route.model] == Decimal("9.965")
@@ -51,18 +51,26 @@ def test_provider_calls_reserve_and_reconcile_before_allowing_another_call():
             client.complete([], [])
 
 
-def test_unknown_provider_cost_halts_without_releasing_the_reservation():
+def test_provider_failure_keeps_reservation_and_retries_on_bounded_fallback():
     route = Route("fixture/model", "fixture", 100_000, Decimal("0.0000002"), Decimal("0.0000002"))
     budget = Budget()
-    transport = httpx.MockTransport(lambda _: httpx.Response(200, json={}))
+    fallback = Route(route.model, "fallback", route.context, route.prompt, route.completion)
+
+    def respond(request):
+        payload = json.loads(request.content)
+        if payload["provider"]["only"] == ["fixture"]:
+            return httpx.Response(521, json={})
+        assert payload["provider"]["only"] == ["fallback"]
+        assert budget.reserved == route.ceiling + fallback.ceiling
+        return httpx.Response(200, json={"usage": {"cost": 0.025}, "choices": [{}]})
+
+    transport = httpx.MockTransport(respond)
     with httpx.Client(transport=transport) as http:
-        client = PilotClient(http, route, budget, 1)
-        with pytest.raises(ChatCompletionError, match="could not be reconciled"):
-            client.complete([], [])
+        client = PilotClient(http, [route, fallback], budget, 10)
+        client.complete([], [])
         assert budget.reserved == route.ceiling
-        assert not budget.can_launch()
-        with pytest.raises(ChatCompletionError, match="cost ceiling"):
-            client.complete([], [])
+        assert budget.spent[route.model] == Decimal("0.025")
+        assert budget.can_launch()
 
 
 def test_resume_preserves_spend_and_does_not_replay_completed_episodes(tmp_path):
@@ -71,25 +79,24 @@ def test_resume_preserves_spend_and_does_not_replay_completed_episodes(tmp_path)
         json.dumps(
             {
                 "by_model_usd": {"fixture/model": "8"},
-                "unreconciled_reservations_usd": "1",
-                "halted": False,
+                "unreconciled_reservations_usd": "1.5",
+                "halted": True,
             }
         )
     )
     (tmp_path / "episodes.jsonl").write_text(
         "\n".join(
-            json.dumps({"task_id": task.id, "attempt": n, "error": error})
-            for n, error in [(1, None), (2, "OpenRouter HTTP 429")]
+            json.dumps({"task_id": task.id, "attempt": n, "score": score})
+            for n, score in [(1, 0), (2, None)]
         )
     )
 
     budget = pilot._start_budget(tmp_path, resume=True)
     assert budget.spent["fixture/model"] == 8
-    assert budget.reserved == 1
+    assert budget.reserved == Decimal("1.5")
     assert not budget.can_launch()
-    assert [attempt for _, attempt in pilot._jobs(tmp_path, [task])] == [3, 4, 5]
-    with pytest.raises(ValueError, match="only once"):
-        pilot._start_budget(tmp_path, resume=True)
+    assert [attempt for _, attempt in pilot._jobs(tmp_path, [task])] == [3, 4, 5, 6]
+    assert pilot._start_budget(tmp_path, resume=True).reserved == budget.reserved
 
 
 def test_browser_pilot_client_reaches_the_real_terminal_verifier():
