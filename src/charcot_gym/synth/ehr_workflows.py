@@ -11,7 +11,13 @@ from pathlib import Path
 from typing import Any
 
 from charcot_gym.ehr_web.review import CHART_ACTIONS
-from charcot_gym.synth.ehr_web import LOINC_BY_CODE, POLICY, _approval_script, _observation
+from charcot_gym.synth.ehr_web import (
+    LOINC_BY_CODE,
+    POLICY,
+    _approval_script,
+    _observation,
+    _outpatient_encounter,
+)
 from charcot_gym.synth.generator import NAMES
 from charcot_gym.synth.metadata import with_variant_group
 from charcot_gym.terminology import ICD10CM_SYSTEM_URI
@@ -96,7 +102,7 @@ def _episode(
             }
         )
     patient = patients[target]
-    resources = list(patients)
+    resources = [*patients, _outpatient_encounter(patient["id"])]
     name = patient["name"][0]
     selected = [case]
     if hard:

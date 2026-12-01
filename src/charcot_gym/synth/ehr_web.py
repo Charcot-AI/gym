@@ -122,30 +122,7 @@ def _patients_and_chart(
         patients.append(patient)
         entries.append({"resource": patient})
         if patient_index == 0:
-            entries.append(
-                {
-                    "resource": {
-                        "resourceType": "Encounter",
-                        "id": f"encounter-{patient_id}",
-                        "status": "completed",
-                        "class": [
-                            {
-                                "coding": [
-                                    {
-                                        "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
-                                        "code": "AMB",
-                                    }
-                                ]
-                            }
-                        ],
-                        "subject": {"reference": f"Patient/{patient_id}"},
-                        "period": {
-                            "start": "2026-03-08T09:00:00Z",
-                            "end": "2026-03-08T09:30:00Z",
-                        },
-                    }
-                }
-            )
+            entries.append({"resource": _outpatient_encounter(patient_id)})
         entries.extend(_allergy_and_problems(patient_id))
         entries.extend(_medications(patient_id))
         egfr_target = (
@@ -200,6 +177,29 @@ def _patients_and_chart(
     inbox_entries = _inbox(split, task_index, scenario, patients)
     entries.extend({"resource": item} for item in inbox_entries)
     return patients, entries
+
+
+def _outpatient_encounter(patient_id: str) -> dict[str, Any]:
+    return {
+        "resourceType": "Encounter",
+        "id": f"encounter-{patient_id}",
+        "status": "completed",
+        "class": [
+            {
+                "coding": [
+                    {
+                        "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+                        "code": "AMB",
+                    }
+                ]
+            }
+        ],
+        "subject": {"reference": f"Patient/{patient_id}"},
+        "period": {
+            "start": "2026-03-08T09:00:00Z",
+            "end": "2026-03-08T09:30:00Z",
+        },
+    }
 
 
 def _allergy_and_problems(patient_id: str) -> list[dict[str, Any]]:

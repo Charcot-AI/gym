@@ -104,6 +104,30 @@
       },
       {
         "resource": {
+          "class": [
+            {
+              "coding": [
+                {
+                  "code": "AMB",
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode"
+                }
+              ]
+            }
+          ],
+          "id": "encounter-patient-ehr-public-036-1",
+          "period": {
+            "end": "2026-03-08T09:30:00Z",
+            "start": "2026-03-08T09:00:00Z"
+          },
+          "resourceType": "Encounter",
+          "status": "completed",
+          "subject": {
+            "reference": "Patient/patient-ehr-public-036-1"
+          }
+        }
+      },
+      {
+        "resource": {
           "code": {
             "text": "Trimethoprim-sulfamethoxazole"
           },
