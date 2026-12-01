@@ -23,11 +23,10 @@ from charcot_gym.ehr_web.actions import Submit
 from charcot_gym.ehr_web.backends.daytona import TTL_MINUTES, DaytonaBackend
 from charcot_gym.ehr_web.backends.guest import bundled_tasks, task_digest
 from charcot_gym.ehr_web.backends.local import LocalBackend
-from charcot_gym.ehr_web.backends.vm import _TTL_SECONDS, VMBackend
+from charcot_gym.ehr_web.backends.vm import E2B_PRICE_PER_VM_SECOND, _TTL_SECONDS, VMBackend
 from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
 from charcot_gym.ehr_web.oracle import run_oracle
 
-E2B_PRICE = 0.000046
 FORK_COUNT = 8
 STOP_AT_USD = 45
 
@@ -241,7 +240,7 @@ def main():
     price = (
         daytona_price(args.daytona_snapshot)
         if name == "daytona"
-        else E2B_PRICE
+        else E2B_PRICE_PER_VM_SECOND
         if name == "vm"
         else 0.0
     )

@@ -38,7 +38,7 @@ _GUEST_COMMAND = "python -m charcot_gym.ehr_web.backends.guest"
 _STARTUP_MARGIN_SECONDS = 120
 _TTL_SECONDS = ceil(EPISODE_TIMEOUT) + _STARTUP_MARGIN_SECONDS
 _REQUEST_TIMEOUT = 25
-_RATE_PER_HOUR = 0.1656
+E2B_PRICE_PER_VM_SECOND = 0.000046
 _RANDOM = SystemRandom()
 _BUNDLED_TASKS = cache(bundled_tasks)
 
@@ -250,7 +250,7 @@ class VMBackend:
                     sandbox_id,
                     reason,
                     self.vm_seconds,
-                    self.vm_seconds * _RATE_PER_HOUR / 3600,
+                    self.vm_seconds * E2B_PRICE_PER_VM_SECOND,
                 )
                 self._sandbox = None
         if self._checkpoint is not None:

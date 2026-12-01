@@ -51,12 +51,12 @@ def test_ehr_vm_benchmark_reserves_budget_before_provisioning(tmp_path, monkeypa
     script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
     ledger = tmp_path / "budget.jsonl"
     reserve = script["reserve"]
-    reserved = reserve(ledger, "vm", "first", 54, 3, price=script["E2B_PRICE"])
+    reserved = reserve(ledger, "vm", "first", 54, 3, price=script["E2B_PRICE_PER_VM_SECOND"])
     assert reserved == pytest.approx(2.90628)
     entry = json.loads(ledger.read_text())
     assert entry == {"backend": "vm", "run_id": "first", "reserved_usd": reserved}
     with ledger.open("a") as file:
-        print(json.dumps({"reserved_usd": 35}), file=file)
+        print(json.dumps({"reserved_usd": 37}), file=file)
     snapshot = SimpleNamespace(cpu=4, mem=8, disk=10)
     client = SimpleNamespace(snapshot=SimpleNamespace(get={"large": snapshot}.__getitem__))
     monkeypatch.setitem(sys.modules, "daytona", SimpleNamespace(Daytona=lambda: client))
