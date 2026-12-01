@@ -233,6 +233,19 @@ def test_band_ignores_models_without_attempts_on_the_task(tmp_path):
     assert f"- **d0 (1):** `{text_task.id}`" in model_lines(path, [text_task, browser_task])
 
 
+@pytest.mark.parametrize("kind", ["request_error", "invalid_response"])
+def test_cli_provider_errors_are_preserved_on_import(tmp_path, kind):
+    from charcot_gym.runner.evaluation import public_pass_counts  # noqa: PLC0415
+
+    (tmp_path / "summary.json").write_text('{"split": "public", "model": "fixture"}')
+    (tmp_path / "submission.json").write_text('{"availability": "weights"}')
+    (tmp_path / "episodes.jsonl").write_text(
+        json.dumps({"task_id": "task", "attempt": 1, "score": None, "error_kind": kind})
+    )
+    _, counts = public_pass_counts(tmp_path, {"task"})
+    assert counts["task"]["diagnostics"][f"provider_unscored:{kind}"] == 1
+
+
 def test_report_separates_provider_errors_and_truncations_and_retains_metrics(tmp_path):
     from scripts.validation_report import model_lines, record_runs  # noqa: PLC0415
 

@@ -19,7 +19,15 @@ from charcot_gym.runner.metrics import summarize_episodes
 from charcot_gym.task import Task
 
 CALL_METRICS = ("prompt_tokens", "completion_tokens", "malformed_tool_calls")
-PROVIDER_ERRORS = {"http_error", "billing", "timeout", "transport", "response"}
+PROVIDER_ERRORS = {
+    "http_error",
+    "billing",
+    "timeout",
+    "transport",
+    "response",
+    "request_error",
+    "invalid_response",
+}
 
 
 class PublicCounts(TypedDict):
