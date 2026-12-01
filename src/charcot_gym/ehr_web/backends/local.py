@@ -5,6 +5,7 @@ import threading
 import time
 from typing import Any
 
+from charcot_gym.ehr_web.backends import BackendUnavailableError
 from charcot_gym.ehr_web.browser import BrowserConfig, BrowserDriver
 from charcot_gym.ehr_web.state import EhrState
 from charcot_gym.task import Task
@@ -76,7 +77,9 @@ class LocalBackend:
         return self._state.patients()
 
     def check_alive(self) -> None:
-        """Preserve local action error handling."""
+        """Distinguish a lost browser from an invalid action."""
+        if self._driver is None or not self._driver.is_connected():
+            raise BackendUnavailableError("The local EHR browser disconnected.")
 
     def close(self) -> None:
         """Close Chromium before stopping the EHR server."""

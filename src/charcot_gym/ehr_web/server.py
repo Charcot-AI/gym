@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -12,7 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
+from charcot_gym.ehr_web.env import EhrObservation, EhrStepResult, EhrWebConfig, EhrWebEnv
 from charcot_gym.task import Task, load_tasks
 
 
@@ -27,7 +26,7 @@ class SessionManager:
 
     def create(
         self, task_id: str, seed: int, action_mode: str, observation: list[str]
-    ) -> tuple[str, EhrWebEnv, Any]:
+    ) -> tuple[str, EhrWebEnv, EhrObservation]:
         task = self.tasks.get(task_id)
         if task is None:
             raise HTTPException(status_code=404, detail="EHR task not found.")
@@ -66,7 +65,7 @@ class SessionManager:
             executor.submit(env.close).result()
             executor.shutdown()
 
-    def step(self, session_id: str, action: dict[str, Any]) -> Any:
+    def step(self, session_id: str, action: dict[str, Any]) -> EhrStepResult:
         with self.lock:
             env = self.sessions.get(session_id)
             executor = self.executors.get(session_id)
@@ -110,7 +109,7 @@ def create_app(tasks: list[Task] | None = None) -> FastAPI:
         return JSONResponse(
             {
                 "session_id": session_id,
-                "observation": _observation_json(observation),
+                "observation": observation.to_json(),
                 "state": env.state,
             }
         )
@@ -124,7 +123,7 @@ def create_app(tasks: list[Task] | None = None) -> FastAPI:
         result = await run_in_threadpool(manager.step, session_id, action)
         return JSONResponse(
             {
-                "observation": _observation_json(result.observation),
+                "observation": result.observation.to_json(),
                 "reward": result.reward,
                 "done": result.done,
                 "info": result.info,
@@ -156,22 +155,6 @@ def create_app(tasks: list[Task] | None = None) -> FastAPI:
         await run_in_threadpool(manager.close)
 
     return app
-
-
-def _observation_json(observation: Any) -> dict[str, Any]:
-    screenshot = (
-        base64.b64encode(observation.screenshot).decode("ascii")
-        if observation.screenshot is not None
-        else None
-    )
-    return {
-        "goal": observation.goal,
-        "url": observation.url,
-        "screenshot": screenshot,
-        "a11y": observation.a11y,
-        "step_count": observation.step_count,
-        "error": observation.error,
-    }
 
 
 app = create_app()
