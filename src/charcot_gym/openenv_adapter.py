@@ -270,9 +270,7 @@ class EhrOpenEnv(Environment[EhrOpenEnvAction, EhrOpenEnvObservation, EhrOpenEnv
         )
 
     def _observation(self, observation: EhrObservation, *, reward: float) -> EhrOpenEnvObservation:
-        return EhrOpenEnvObservation(
-            **observation.to_json(), done=self._state.done, reward=reward
-        )
+        return EhrOpenEnvObservation(**observation.to_json(), done=self._state.done, reward=reward)
 
 
 class _EhrResetRequest(BaseModel):
