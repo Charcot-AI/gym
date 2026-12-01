@@ -22,6 +22,7 @@ from charcot_gym import (
     oracle_turns,
     terminology_search,
 )
+from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.synth.generator import generate_task_sets
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -233,6 +234,9 @@ def test_every_task_starts_with_an_outpatient_encounter() -> None:
             }
         ]
         assert encounter["subject"]["reference"] == f"Patient/{task.gold['patient_id']}"
+        if task.gold.get("strict_chart"):
+            store = FHIRStore(task.initial_state)
+            assert store.search("Encounter", {"date": "2026-03-08"}) == [encounter]
         document = next(
             (
                 entry["resource"]

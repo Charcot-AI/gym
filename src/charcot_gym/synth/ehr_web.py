@@ -6,7 +6,7 @@ import json
 import random
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from charcot_gym.synth.generator import NAMES
 from charcot_gym.synth.longitudinal import _age_at, _ckd_epi_2021, _creatinine_for_egfr
@@ -122,7 +122,7 @@ def _patients_and_chart(
         patients.append(patient)
         entries.append({"resource": patient})
         if patient_index == 0:
-            entries.append({"resource": _outpatient_encounter(patient_id)})
+            entries.append({"resource": _outpatient_encounter(patient_id, period_field="period")})
         entries.extend(_allergy_and_problems(patient_id))
         entries.extend(_medications(patient_id))
         egfr_target = (
@@ -179,7 +179,9 @@ def _patients_and_chart(
     return patients, entries
 
 
-def _outpatient_encounter(patient_id: str) -> dict[str, Any]:
+def _outpatient_encounter(
+    patient_id: str, *, period_field: Literal["actualPeriod", "period"] = "actualPeriod"
+) -> dict[str, Any]:
     return {
         "resourceType": "Encounter",
         "id": f"encounter-{patient_id}",
@@ -195,7 +197,7 @@ def _outpatient_encounter(patient_id: str) -> dict[str, Any]:
             }
         ],
         "subject": {"reference": f"Patient/{patient_id}"},
-        "period": {
+        period_field: {
             "start": "2026-03-08T09:00:00Z",
             "end": "2026-03-08T09:30:00Z",
         },
