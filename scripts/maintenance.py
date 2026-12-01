@@ -769,9 +769,8 @@ def _load_quality() -> Any:
 
 
 def _measure_calibration() -> dict[str, dict[str, int | float]]:
-    from charcot_gym import ClinicalEnv, Submit, oracle_answer, oracle_turns
     from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
-    from charcot_gym.ehr_web.oracle import run_oracle
+    from scripts.validation_report import replay_controls
 
     quality = _load_quality()
     families: dict[str, list[Task]] = {}
@@ -785,24 +784,9 @@ def _measure_calibration() -> dict[str, dict[str, int | float]]:
         oracle_scores = []
         negative_scores = []
         for task in tasks:
-            if task.modality == "browser":
-                try:
-                    oracle_scores.append(run_oracle(browser, task.id).value)
-                    browser.reset(task.id)
-                    negative_scores.append(browser.step({"type": "submit"}).reward)
-                finally:
-                    browser.close()
-            else:
-                env = ClinicalEnv([task])
-                env.reset(task.id, seed=task.seed)
-                for turn in oracle_turns(task):
-                    for action in turn:
-                        env.step(action)
-                env.step(Submit(answer=oracle_answer(task)))
-                oracle_scores.append(env.score().value)
-                env.reset(task.id, seed=task.seed)
-                env.step(Submit())
-                negative_scores.append(env.score().value)
+            oracle, empty = replay_controls(task, browser)
+            oracle_scores.append(oracle.value)
+            negative_scores.append(empty.value)
         negative_scores.extend(
             baseline.score(task)
             for baseline in quality.BASELINES
