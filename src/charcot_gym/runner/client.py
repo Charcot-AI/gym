@@ -10,6 +10,8 @@ from typing import Any, Protocol
 
 import httpx
 
+from charcot_gym.runner.defaults import REQUEST_TIMEOUT, STANDARD_MAX_OUTPUT
+
 
 @dataclass(frozen=True)
 class ModelConfig:
@@ -19,8 +21,8 @@ class ModelConfig:
     base_url: str = "https://openrouter.ai/api/v1"
     api_key_env: str = "OPENROUTER_API_KEY"
     temperature: float = 0.0
-    max_tokens: int = 2048
-    timeout: float = 60.0
+    max_tokens: int = STANDARD_MAX_OUTPUT
+    timeout: float = REQUEST_TIMEOUT
     retries: int = 3
     retry_backoff_s: float = 0.5
     price_table: dict[str, dict[str, float]] = field(default_factory=dict)

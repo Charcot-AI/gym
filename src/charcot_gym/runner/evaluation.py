@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, NotRequired, TypedDict
 
 from charcot_gym.runner.client import ChatClient, ModelConfig
+from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.runner.episode import EpisodeResult, run_episode
 from charcot_gym.runner.metrics import summarize_episodes
 from charcot_gym.task import Task
@@ -124,7 +125,7 @@ def evaluate(  # noqa: PLR0913
     submitted: str | None = None,
     availability: str = "unreleased",
     client: ChatClient | None = None,
-    episode_timeout_s: float = 600.0,
+    episode_timeout_s: float = EPISODE_TIMEOUT,
     keep_episodes: bool = False,
 ) -> dict[str, Any]:
     """Run attempts until exhausted or the observed cost cap is reached."""

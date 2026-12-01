@@ -17,6 +17,7 @@ from charcot_gym.runner.client import (
     ModelConfig,
     OpenAIChatClient,
 )
+from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.task import Task
 from charcot_gym.verifier import Score
 
@@ -61,7 +62,7 @@ def run_episode(
     *,
     client: ChatClient | None = None,
     attempt: int = 1,
-    episode_timeout_s: float = 600.0,
+    episode_timeout_s: float = EPISODE_TIMEOUT,
 ) -> EpisodeResult:
     """Run one isolated task, scoring termination separately from API errors."""
     if episode_timeout_s <= 0:
