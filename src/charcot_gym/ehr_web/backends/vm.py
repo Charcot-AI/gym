@@ -8,6 +8,7 @@ import os
 import re
 import shlex
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import suppress
 from datetime import UTC, datetime
 from functools import cache
@@ -89,7 +90,7 @@ class VMBackend:
                 ["serve", task.id, str(seed), *([] if config.headless else ["--headed"])],
                 background=True,
             )
-            self._attach(restore=False).close()
+            self._attach(self._guest(["ready"]), restore=False).close()
             if json.loads(self._guest(["task-digest"])) != task_digest(task):
                 raise BackendUnavailableError("The E2B guest task does not match the host task.")
             assert self._sandbox is not None
@@ -106,7 +107,7 @@ class VMBackend:
                 name=name, request_timeout=_REQUEST_TIMEOUT
             ).snapshot_id
             self._fork_point = self._checkpoint
-            self._driver = self._attach(restore=True)
+            self._driver = self._attach(self._guest(["ready"]), restore=True)
         except BaseException as error:
             self._cleanup("reset-failed")
             if isinstance(error, BackendUnavailableError):
@@ -122,28 +123,41 @@ class VMBackend:
             raise ValueError("fork count must be between 1 and 20")
         if self._sandbox is None or self._fork_point is None or self._config is None:
             raise RuntimeError("Only an environment that called reset() can fork.")
-        children: list[tuple[VMBackend, BrowserDriver, int]] = []
+        checkpoint = self._fork_point
         seeds = _RANDOM.sample(range(2**53), n)
+        children = [VMBackend(self.template, run_id=self.run_id) for _ in seeds]
+        completed: dict[int, tuple[VMBackend, BrowserDriver, int]] = {}
+
+        def prepare(child: VMBackend, seed: int) -> str:
+            child._config = self._config
+            child._patients = self._patients
+            child._create(checkpoint)
+            child._guest(["reseed", str(seed)])
+            return child._guest(["ready"])
+
         try:
-            for seed in seeds:
-                child = VMBackend(self.template, run_id=self.run_id)
-                child._config = self._config
-                child._patients = self._patients
+            with ThreadPoolExecutor(max_workers=min(n, 8)) as pool:
+                pending = {}
                 try:
-                    child._create(self._fork_point)
-                    child._guest(["reseed", str(seed)])
-                    child._driver = child._attach(restore=True)
+                    for index, (child, seed) in enumerate(zip(children, seeds, strict=True)):
+                        pending[pool.submit(prepare, child, seed)] = index
+                    for future in as_completed(pending):
+                        index = pending[future]
+                        child = children[index]
+                        driver = child._attach(future.result(), restore=True)
+                        child._driver = driver
+                        completed[index] = (child, driver, seeds[index])
                 except BaseException:
-                    child._cleanup("fork-failed")
+                    for future in pending:
+                        future.cancel()
                     raise
-                children.append((child, child._driver, seed))
         except BaseException as error:
-            for child, _, _ in children:
+            for child in children:
                 child._cleanup("fork-failed")
             if isinstance(error, Exception):
                 raise BackendUnavailableError("The E2B EHR episode could not fork.") from error
             raise
-        return children
+        return [completed[index] for index in range(n)]
 
     def snapshot(self) -> dict[str, Any]:
         """Read the live FHIR state through the authenticated guest control channel."""
@@ -217,9 +231,9 @@ class VMBackend:
         ).stdout
         return stdout
 
-    def _attach(self, *, restore: bool) -> BrowserDriver:
+    def _attach(self, ready: str, *, restore: bool) -> BrowserDriver:
         assert self._sandbox is not None and self._config is not None
-        path = urlsplit(self._guest(["ready"]).strip()).path
+        path = urlsplit(ready.strip()).path
         token = self._sandbox.traffic_access_token
         if not token or not path.startswith("/devtools/browser/"):
             raise RuntimeError("The VM did not provide private CDP access.")

@@ -232,6 +232,7 @@ def main():
         "--workers", type=int, nargs="+", choices=WEBSOCKET_WORKERS, default=WEBSOCKET_WORKERS
     )
     parser.add_argument("--fork-groups", type=positive, default=3)
+    parser.add_argument("--fork-only", action="store_true", help="measure only the VM fork groups")
     parser.add_argument("--ledger", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
@@ -246,6 +247,8 @@ def main():
         args.output.write_text(json.dumps(result, indent=2) + "\n")
         return result["orphan_count"] != 0
     paid = name != "local"
+    if args.fork_only and not paid:
+        parser.error("--fork-only requires a VM backend")
     if paid and args.ledger is None:
         parser.error("--ledger is required for a paid backend")
     if name == "daytona" and not args.daytona_snapshot:
@@ -273,12 +276,13 @@ def main():
         "load": [],
     }
     run = Run(name, run_id, args.daytona_snapshot, price)
+    worker_counts = () if args.fork_only else args.workers
     if paid:
         result["reserved_usd"] = reserve(
-            args.ledger, run, len(jobs) * len(args.workers), args.fork_groups
+            args.ledger, run, len(jobs) * len(worker_counts), args.fork_groups
         )
     try:
-        for workers in args.workers:
+        for workers in worker_counts:
             sample = run_load(run, jobs, workers)
             result["load"].append(sample)
             print(f"{workers} workers: {sample['episodes_per_min']:.2f} episodes/min", flush=True)

@@ -20,10 +20,13 @@ GPU, or real patient data is involved.
   inside submit, including retrieval of the authoritative FHIR chart.
 - **Fork** measures a call returning eight ready CDP connections, excluding
   parent reset, chart equality checks, and cleanup. Each fork is made
-  immediately after reset. E2B uses its reset checkpoint; Daytona's native fork
-  clones the live source. Daytona is a benchmark-only instance backend, not a
-  new `backend=` string or a substitute for the existing reset-state
-  `EhrWebEnv.fork()` contract.
+  immediately after reset. E2B boots, reseeds, and waits for up to eight
+  children concurrently from its reset checkpoint, then attaches each ready
+  browser on the calling thread. A separate three-group run with `--fork-only`
+  measured the parallel implementation; the episode results are from the
+  full run. Daytona's native fork clones the live source. Daytona is a
+  benchmark-only instance backend, not a new `backend=` string or a
+  substitute for the existing reset-state `EhrWebEnv.fork()` contract.
 - **Episodes/min** includes teardown and the tail of the same 18-episode
   workload at each concurrency. Latencies use nearest-rank percentiles.
 - **VM seconds** sum client-observed elapsed time from allocation request
@@ -51,7 +54,7 @@ and 10 GiB disk.
 | Backend | Fork of 8, p50 / p95 | Orphans after sweep | Estimated run spend |
 | --- | ---: | ---: | ---: |
 | Local | Not applicable | 0 | $0 VM-only |
-| E2B | 35.643 / 36.406 s (3 groups) | 0 VMs, 0 checkpoints | $0.10271 |
+| E2B | 14.370 / 14.512 s parallel; 35.643 / 36.406 s sequential (3 groups each) | 0 VMs, 0 checkpoints | $0.02651 fork-only; $0.10271 prior full run |
 | Daytona | Not measured | No VM or image snapshot created | $0.00 observed VM usage |
 
 E2B used 2,232.89 measured VM-seconds: 1,533.84 for episodes and 699.04 for
