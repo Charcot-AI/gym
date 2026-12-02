@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import os
 from collections.abc import Awaitable, Callable, Iterable
 from contextlib import suppress
 from contextvars import ContextVar
 from functools import partial
 from importlib.metadata import version
-from typing import Annotated, Any, Literal, TypeVar
+from typing import Annotated, Any, ClassVar, Literal, TypeVar
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect, status
+from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute, APIWebSocketRoute
 from openenv.core.env_server import (
     Action,
@@ -425,15 +427,55 @@ class _EhrOpenEnvServer(HTTPEnvServer):
             self._update_session_activity(session_id)
 
 
+class _OpenEnvTokenMiddleware:
+    _session_http_paths: ClassVar[frozenset[str]] = frozenset(
+        {"/mcp", "/reset", "/score", "/state", "/step"}
+    )
+
+    def __init__(self, app: ASGIApp, *, token: str) -> None:
+        self.app = app
+        self.token = token.encode("utf-8")
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        path = scope.get("path", "").rstrip("/")
+        if scope["type"] == "http" and (
+            path in self._session_http_paths or path.startswith(("/sessions/", "/state/"))
+        ):
+            if not self._authorized(scope):
+                response = JSONResponse({"detail": "Unauthorized"}, status_code=401)
+                await response(scope, receive, send)
+                return
+        elif scope["type"] == "websocket" and path == "/ws" and not self._authorized(scope):
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        await self.app(scope, receive, send)
+
+    def _authorized(self, scope: Scope) -> bool:
+        authorization = next(
+            (value for key, value in scope.get("headers", []) if key.lower() == b"authorization"),
+            None,
+        )
+        if authorization is None:
+            return False
+        scheme, separator, supplied = authorization.partition(b" ")
+        return (
+            bool(separator)
+            and scheme.lower() == b"bearer"
+            and hmac.compare_digest(supplied, self.token)
+        )
+
+
 def create_app(
     tasks: Iterable[Task] | None = None,
     *,
     environment: str | None = None,
     backend: str | None = None,
+    token: str | None = None,
 ) -> FastAPI:
     """Serve OpenEnv reset, step, state, and schema for public tasks."""
     task_list = tuple(load_tasks() if tasks is None else tasks)
     environment = environment or os.environ.get("CHARCOT_OPENENV_ENV", "clinical")
+    auth_token = token if token is not None else os.environ.get("CHARCOT_OPENENV_TOKEN")
     max_sessions = int(os.environ.get("CHARCOT_OPENENV_MAX_SESSIONS", "8"))
     if environment == "clinical":
         server: HTTPEnvServer = HTTPEnvServer(
@@ -444,11 +486,13 @@ def create_app(
         )
         state_cls = OpenEnvState
     elif environment == "ehr-web":
-        backend = backend or os.environ.get("CHARCOT_EHR_BACKEND", "local")
-        if backend not in {"local", "vm"}:
+        ehr_backend = backend or os.environ.get("CHARCOT_EHR_BACKEND", "local")
+        if ehr_backend not in {"local", "vm"}:
             raise ValueError("backend must be 'local' or 'vm'")
+        if ehr_backend == "vm" and not auth_token:
+            raise ValueError("CHARCOT_OPENENV_TOKEN is required when the EHR backend is vm.")
         server = _EhrOpenEnvServer(
-            partial(EhrOpenEnv, task_list, backend=backend),
+            partial(EhrOpenEnv, task_list, backend=ehr_backend),
             EhrOpenEnvAction,
             EhrOpenEnvObservation,
             concurrency_config=ConcurrencyConfig(
@@ -459,6 +503,8 @@ def create_app(
     else:
         raise ValueError("environment must be 'clinical' or 'ehr-web'")
     app = FastAPI(title="Charcot Gym OpenEnv")
+    if auth_token:
+        app.add_middleware(_OpenEnvTokenMiddleware, token=auth_token)
     server.register_routes(app, mode=ServerMode.PRODUCTION)
 
     # OpenEnv 0.3.0 publishes the base State schema and cannot take a state class.

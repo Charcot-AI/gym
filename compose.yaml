@@ -13,6 +13,7 @@ services:
     environment:
       - CHARCOT_OPENENV_MAX_SESSIONS
       - CHARCOT_OPENENV_ENV
+      - CHARCOT_OPENENV_TOKEN
       - CHARCOT_EHR_BACKEND
       - CHARCOT_EHR_VM_TEMPLATE
       - E2B_API_KEY

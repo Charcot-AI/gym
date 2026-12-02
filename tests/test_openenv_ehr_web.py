@@ -4,18 +4,22 @@ import os
 from importlib import import_module
 from threading import Event
 from types import SimpleNamespace
+from typing import Any
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 from test_ehr_web_browser import _require_browser
 
+from charcot_gym.ehr_web.actions import Click, Fill
 from charcot_gym.ehr_web.backends import BackendUnavailableError, vm
 from charcot_gym.ehr_web.backends.guest import bundled_tasks
 from charcot_gym.ehr_web.backends.local import LocalBackend
-from charcot_gym.ehr_web.browser import BrowserDriver
+from charcot_gym.ehr_web.browser import BrowserConfig, BrowserDriver
 from charcot_gym.ehr_web.env import EhrObservation, EhrWebEnv
 from charcot_gym.ehr_web.oracle import oracle_plan
+from charcot_gym.ehr_web.state import EhrState
 from charcot_gym.task import Task
 
 pytest.importorskip("openenv")
@@ -23,6 +27,7 @@ adapter = import_module("charcot_gym.openenv_adapter")
 
 TASKS = bundled_tasks()
 NOTE_TASK = next(task for task in TASKS.values() if task.metadata["scenario"] == "note_sign")
+AUTH_TOKEN = "test-openenv-token"
 
 
 def exchange(socket, kind, **data):
@@ -63,9 +68,228 @@ def client() -> TestClient:
         yield client
 
 
+class _FakeDriver:
+    def __init__(self, backend: "_FakeBackend") -> None:
+        self.backend = backend
+        self.title = "Progress note"
+        self.text = ""
+        self.note: dict[str, Any] | None = None
+
+    def url(self) -> str:
+        return "http://127.0.0.1:8000/schedule"
+
+    def screenshot(self) -> bytes:
+        return b"\x89PNG\r\n\x1a\n"
+
+    def accessibility_text(self) -> str:
+        return "Synthetic EHR schedule"
+
+    def execute(self, action: Any) -> None:
+        if isinstance(action, Fill):
+            if action.testid == "note-title":
+                self.title = action.text
+            elif action.testid == "note-text":
+                self.text = action.text
+            return
+        if not isinstance(action, Click):
+            return
+        state = self.backend.state
+        task = self.backend.task
+        if state is None or task is None:
+            raise RuntimeError("fake backend is not initialized")
+        if action.testid == "note-create":
+            self.note = state.draft_note(str(task.gold["patient_id"]), self.title, self.text)
+        elif action.testid == "note-request-approval" and self.note is not None:
+            state.request_approval(
+                "sign-note",
+                f"DocumentReference/{self.note['id']}",
+                "Approve this note.",
+            )
+        elif action.testid == "note-sign" and self.note is not None:
+            state.sign_note(str(self.note["id"]))
+
+
+class _FakeBackend:
+    def __init__(self, instances: list["_FakeBackend"]) -> None:
+        self.state: EhrState | None = None
+        self.task: Task | None = None
+        instances.append(self)
+
+    def reset(self, task: Task, seed: int, config: BrowserConfig) -> _FakeDriver:
+        del config
+        self.task = task
+        self.state = EhrState(task, seed)
+        return _FakeDriver(self)
+
+    def snapshot(self) -> dict[str, Any]:
+        if self.state is None:
+            raise RuntimeError("fake backend is not initialized")
+        return self.state.snapshot()
+
+    def patients(self) -> list[dict[str, Any]]:
+        if self.state is None:
+            raise RuntimeError("fake backend is not initialized")
+        return self.state.patients()
+
+    def check_alive(self) -> None:
+        return None
+
+    def close(self) -> None:
+        return None
+
+
+def install_fake_backend(monkeypatch: pytest.MonkeyPatch, instances: list[_FakeBackend]) -> None:
+    ehr_web_env = adapter.EhrWebEnv
+
+    def create_ehr_web_env(tasks, *, backend):
+        del backend
+        return ehr_web_env(tasks, backend=_FakeBackend(instances))
+
+    monkeypatch.setattr(adapter, "EhrWebEnv", create_ehr_web_env)
+
+
+@pytest.fixture
+def token_client(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("CHARCOT_OPENENV_TOKEN", raising=False)
+    monkeypatch.delenv("CHARCOT_EHR_BACKEND", raising=False)
+    monkeypatch.setenv("CHARCOT_OPENENV_TOKEN", AUTH_TOKEN)
+    backends: list[_FakeBackend] = []
+    install_fake_backend(monkeypatch, backends)
+    app = adapter.create_app(TASKS.values(), environment="ehr-web", backend="local")
+    with TestClient(app) as client:
+        yield client, backends
+
+
 @pytest.fixture(scope="module")
 def local_browser() -> None:
     _require_browser()
+
+
+def test_vm_backend_requires_token_from_argument_or_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("CHARCOT_OPENENV_TOKEN", raising=False)
+    monkeypatch.delenv("CHARCOT_EHR_BACKEND", raising=False)
+    message = "CHARCOT_OPENENV_TOKEN is required when the EHR backend is vm."
+    with pytest.raises(ValueError) as error:
+        adapter.create_app(TASKS.values(), environment="ehr-web", backend="vm")
+    assert str(error.value) == message
+
+    monkeypatch.setenv("CHARCOT_EHR_BACKEND", "vm")
+    with pytest.raises(ValueError) as error:
+        adapter.create_app(TASKS.values(), environment="ehr-web")
+    assert str(error.value) == message
+
+    monkeypatch.setenv("CHARCOT_OPENENV_TOKEN", AUTH_TOKEN)
+    assert adapter.create_app(TASKS.values(), environment="ehr-web").title == (
+        "Charcot Gym OpenEnv"
+    )
+
+
+def test_token_argument_overrides_environment_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CHARCOT_OPENENV_TOKEN", "environment-token")
+    backends: list[_FakeBackend] = []
+    install_fake_backend(monkeypatch, backends)
+    app = adapter.create_app(
+        TASKS.values(), environment="ehr-web", backend="local", token="argument-token"
+    )
+    with TestClient(app) as client:
+        assert (
+            client.post(
+                "/reset",
+                json={"task_id": NOTE_TASK.id},
+                headers={"Authorization": "Bearer environment-token"},
+            ).status_code
+            == 401
+        )
+        reset = client.post(
+            "/reset",
+            json={"task_id": NOTE_TASK.id},
+            headers={"Authorization": "Bearer argument-token"},
+        )
+        assert reset.status_code == 200
+        assert (
+            client.delete(
+                f"/sessions/{reset.json()['session_id']}",
+                headers={"Authorization": "Bearer argument-token"},
+            ).status_code
+            == 204
+        )
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("post", "/reset"),
+        ("post", "/step"),
+        ("get", "/state/session"),
+        ("post", "/score"),
+        ("delete", "/sessions/session"),
+        ("post", "/mcp"),
+    ],
+)
+def test_session_http_routes_require_token(token_client, method: str, path: str) -> None:
+    client, _ = token_client
+    response = getattr(client, method)(path)
+    assert response.status_code == 401
+
+
+def test_http_auth_allows_oracle_episode_and_keeps_metadata_public(token_client) -> None:
+    client, _ = token_client
+    headers = {"Authorization": f"Bearer {AUTH_TOKEN}"}
+    assert client.post("/reset", json={"task_id": NOTE_TASK.id}).status_code == 401
+    assert (
+        client.post(
+            "/reset",
+            json={"task_id": NOTE_TASK.id},
+            headers={"Authorization": "Bearer wrong-token"},
+        ).status_code
+        == 401
+    )
+    for path in ("/health", "/metadata", "/schema"):
+        assert client.get(path).status_code == 200
+
+    reset = client.post("/reset", json={"task_id": NOTE_TASK.id}, headers=headers)
+    assert reset.status_code == 200
+    episode = {"session_id": reset.json()["session_id"]}
+    try:
+        assert_reset(reset.json(), NOTE_TASK)
+        for action in oracle_plan(NOTE_TASK):
+            response = client.post(
+                "/step",
+                json=episode | {"action": {"call": action.model_dump(mode="json")}},
+                headers=headers,
+            )
+            assert response.status_code == 200, response.text
+        assert client.post("/score", json=episode, headers=headers).json() == {"reward": 1.0}
+    finally:
+        response = client.delete(f"/sessions/{episode['session_id']}", headers=headers)
+        assert response.status_code == 204
+
+
+@pytest.mark.parametrize("authorization", [None, "Bearer wrong-token"])
+def test_websocket_rejects_unauthenticated_handshake_before_session(
+    token_client, authorization: str | None
+) -> None:
+    client, backends = token_client
+    headers = {} if authorization is None else {"Authorization": authorization}
+    with (
+        pytest.raises(WebSocketDisconnect) as error,
+        client.websocket_connect("/ws", headers=headers),
+    ):
+        pytest.fail("unauthenticated WebSocket was accepted")
+    assert error.value.code == 1008
+    assert backends == []
+
+
+def test_authenticated_websocket_runs_oracle_episode(token_client) -> None:
+    client, _ = token_client
+    with client.websocket_connect(
+        "/ws", headers={"Authorization": f"Bearer {AUTH_TOKEN}"}
+    ) as socket:
+        assert_reset(observation(socket, "reset", task_id=NOTE_TASK.id), NOTE_TASK)
+        assert_oracle(lambda action: observation(socket, "step", call=action), NOTE_TASK)
+        assert exchange(socket, "state")["data"]["reward"] == 1.0
 
 
 @pytest.mark.usefixtures("local_browser")
