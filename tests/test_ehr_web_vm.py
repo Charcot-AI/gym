@@ -13,6 +13,7 @@ from uuid import uuid4
 import pytest
 
 from charcot_gym.ehr_web.backends import BackendUnavailableError
+from charcot_gym.ehr_web.backends import local as locals_
 from charcot_gym.ehr_web.backends import vm as vms
 from charcot_gym.ehr_web.backends.guest import bundled_tasks, task_digest
 from charcot_gym.ehr_web.backends.local import LocalBackend
@@ -66,6 +67,16 @@ def test_infrastructure_failure_is_unscored_and_closes() -> None:
     with pytest.raises(BackendUnavailableError, match="VM disconnected"):
         env.score()
     assert backend.close.call_count == 2
+
+
+def test_local_startup_failure_is_unscored(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(locals_, "BrowserDriver", MagicMock(side_effect=OSError("no chromium")))
+    env = EhrWebEnv([NOTE_TASK], config=EhrWebConfig(observation=()))
+    with pytest.raises(BackendUnavailableError, match="could not start"):
+        env.reset(NOTE_TASK.id)
+    with pytest.raises(BackendUnavailableError):
+        env.score()
+    assert env._backend._server_thread is None
 
 
 def _sandbox(task: Task = NOTE_TASK) -> MagicMock:

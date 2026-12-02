@@ -63,8 +63,10 @@ class LocalBackend:
                 raise RuntimeError("The local EHR web server did not start.")
             self._driver = BrowserDriver(f"http://{host}:{port}", config)
             self.cold_start_seconds = self._driver.cold_start_seconds
-        except BaseException:
+        except BaseException as error:
             self.close()
+            if isinstance(error, Exception):
+                raise BackendUnavailableError("The local EHR episode could not start.") from error
             raise
         return self._driver
 
