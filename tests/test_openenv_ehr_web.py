@@ -234,6 +234,29 @@ def test_session_http_routes_require_token(token_client, method: str, path: str)
     assert response.status_code == 401
 
 
+def test_token_middleware_requires_auth_for_unknown_path(token_client) -> None:
+    client, _ = token_client
+    response = client.get("/not-a-route")
+    assert response.status_code == 401
+
+
+def test_root_path_does_not_bypass_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CHARCOT_OPENENV_TOKEN", raising=False)
+    monkeypatch.setenv("CHARCOT_OPENENV_TOKEN", AUTH_TOKEN)
+    backends: list[_FakeBackend] = []
+    install_fake_backend(monkeypatch, backends)
+    app = adapter.create_app(TASKS.values(), environment="ehr-web", backend="local")
+    headers = {"Authorization": f"Bearer {AUTH_TOKEN}"}
+    with TestClient(app, root_path="/gym") as client:
+        assert client.post("/gym/reset", json={"task_id": NOTE_TASK.id}).status_code == 401
+        reset = client.post("/gym/reset", json={"task_id": NOTE_TASK.id}, headers=headers)
+        assert reset.status_code == 200
+        session_id = reset.json()["session_id"]
+        assert (
+            client.delete(f"/gym/sessions/{session_id}", headers=headers).status_code == 204
+        )
+
+
 def test_http_auth_allows_oracle_episode_and_keeps_metadata_public(token_client) -> None:
     client, _ = token_client
     headers = {"Authorization": f"Bearer {AUTH_TOKEN}"}
@@ -246,7 +269,15 @@ def test_http_auth_allows_oracle_episode_and_keeps_metadata_public(token_client)
         ).status_code
         == 401
     )
-    for path in ("/health", "/metadata", "/schema"):
+    for path in (
+        "/health",
+        "/metadata",
+        "/schema",
+        "/openapi.json",
+        "/docs",
+        "/docs/oauth2-redirect",
+        "/redoc",
+    ):
         assert client.get(path).status_code == 200
 
     reset = client.post("/reset", json={"task_id": NOTE_TASK.id}, headers=headers)

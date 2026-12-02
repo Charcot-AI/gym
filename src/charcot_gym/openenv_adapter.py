@@ -428,8 +428,16 @@ class _EhrOpenEnvServer(HTTPEnvServer):
 
 
 class _OpenEnvTokenMiddleware:
-    _session_http_paths: ClassVar[frozenset[str]] = frozenset(
-        {"/mcp", "/reset", "/score", "/state", "/step"}
+    _public_http_paths: ClassVar[frozenset[str]] = frozenset(
+        {
+            "/docs",
+            "/docs/oauth2-redirect",
+            "/health",
+            "/metadata",
+            "/openapi.json",
+            "/redoc",
+            "/schema",
+        }
     )
 
     def __init__(self, app: ASGIApp, *, token: str) -> None:
@@ -437,20 +445,33 @@ class _OpenEnvTokenMiddleware:
         self.token = token.encode("utf-8")
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        path = scope.get("path", "").rstrip("/")
-        if scope["type"] == "http" and (
-            path in self._session_http_paths or path.startswith(("/sessions/", "/state/"))
-        ):
-            if not self._authorized(scope):
-                response = JSONResponse({"detail": "Unauthorized"}, status_code=401)
-                await response(scope, receive, send)
+        if scope["type"] in {"http", "websocket"}:
+            path = self._route_path(scope).rstrip("/") or "/"
+            is_public_http_path = (
+                scope["type"] == "http" and path in self._public_http_paths
+            )
+            if not is_public_http_path and not self._authorized(scope):
+                if scope["type"] == "http":
+                    response = JSONResponse(
+                        {"detail": "Unauthorized"},
+                        status_code=401,
+                    )
+                    await response(scope, receive, send)
+                else:
+                    await send({"type": "websocket.close", "code": 1008})
                 return
-        elif (
-            scope["type"] == "websocket" and path in {"/mcp", "/ws"} and not self._authorized(scope)
-        ):
-            await send({"type": "websocket.close", "code": 1008})
-            return
         await self.app(scope, receive, send)
+
+    @staticmethod
+    def _route_path(scope: Scope) -> str:
+        path = scope.get("path", "")
+        root_path = scope.get("root_path", "")
+        if root_path and path.startswith(root_path):
+            if path == root_path:
+                return ""
+            if path[len(root_path)] == "/":
+                return path[len(root_path) :]
+        return path
 
     def _authorized(self, scope: Scope) -> bool:
         authorization = next(
