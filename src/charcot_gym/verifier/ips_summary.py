@@ -374,7 +374,7 @@ def _accepted(value: Any, accepted: Any) -> bool:
 
 
 def _adherence_matches(resource: Mapping[str, Any], accepted: str) -> bool:
-    return accepted in _adherence_codes(resource)
+    return _adherence_codes(resource) == {accepted}
 
 
 def _adherence_codes(resource: Mapping[str, Any]) -> set[str]:
@@ -384,10 +384,11 @@ def _adherence_codes(resource: Mapping[str, Any]) -> set[str]:
 
 
 def _is_allergy_absence(resource: Mapping[str, Any]) -> bool:
-    return any(
+    codings = _identity_codings(resource)
+    return bool(codings) and all(
         (coding.get("system"), coding.get("code")) == ("http://snomed.info/sct", "716186003")
         or coding.get("system") == _ABSENT_UNKNOWN_SYSTEM_URI
-        for coding in _identity_codings(resource)
+        for coding in codings
     )
 
 
