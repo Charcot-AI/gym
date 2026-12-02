@@ -10,7 +10,7 @@ from contextlib import suppress
 from contextvars import ContextVar
 from functools import partial
 from importlib.metadata import version
-from typing import Annotated, Any, ClassVar, Literal, TypeVar
+from typing import Annotated, Any, ClassVar, Literal, TypeVar, cast
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect, status
@@ -464,8 +464,8 @@ class _OpenEnvTokenMiddleware:
 
     @staticmethod
     def _route_path(scope: Scope) -> str:
-        path = scope.get("path", "")
-        root_path = scope.get("root_path", "")
+        path = cast(str, scope.get("path", ""))
+        root_path = cast(str, scope.get("root_path", ""))
         if root_path and path.startswith(root_path):
             if path == root_path:
                 return ""
