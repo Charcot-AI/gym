@@ -20,6 +20,7 @@ class LocalBackend:
         self._uvicorn: Any = None
         self._server_thread: threading.Thread | None = None
         self._server_socket: socket.socket | None = None
+        self.cold_start_seconds = 0.0
 
     def reset(self, task: Task, seed: int, config: BrowserConfig) -> BrowserDriver:
         """Serve the task state on an ephemeral loopback port."""
@@ -61,6 +62,7 @@ class LocalBackend:
             if not self._uvicorn.started:
                 raise RuntimeError("The local EHR web server did not start.")
             self._driver = BrowserDriver(f"http://{host}:{port}", config)
+            self.cold_start_seconds = self._driver.cold_start_seconds
         except BaseException:
             self.close()
             raise

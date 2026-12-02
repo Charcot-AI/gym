@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from contextlib import suppress
 from dataclasses import dataclass
 from io import BytesIO
@@ -95,6 +96,7 @@ class BrowserDriver:
         self.config = config
         self.base_url = base_url.rstrip("/")
         self.origin = _origin(self.base_url)
+        started = time.perf_counter()
         playwright = _PLAYWRIGHT.acquire()
         self._remote = cdp_url is not None
         self._closed = False
@@ -104,6 +106,7 @@ class BrowserDriver:
                 self._browser = playwright.chromium.launch(
                     headless=config.headless, args=CHROMIUM_RENDER_ARGS
                 )
+                self.cold_start_seconds = time.perf_counter() - started
                 self._context = self._browser.new_context(
                     viewport=viewport, device_scale_factor=1, reduced_motion="reduce"
                 )
