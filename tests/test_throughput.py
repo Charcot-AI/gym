@@ -12,6 +12,31 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.mark.parametrize("alias", ["same", "symlink", "hardlink"])
+def test_ehr_vm_benchmark_preserves_ledger_when_output_aliases_it(
+    alias, tmp_path, monkeypatch, capsys
+) -> None:
+    ledger = tmp_path / "budget.jsonl"
+    original = '{"reserved_usd": 1}\n'
+    ledger.write_text(original)
+    output = ledger if alias == "same" else tmp_path / "output.json"
+    if alias == "symlink":
+        output.symlink_to(ledger)
+    elif alias == "hardlink":
+        output.hardlink_to(ledger)
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["throughput_ehr_vm.py", "vm", "--ledger", str(ledger), "--output", str(output)],
+    )
+    with pytest.raises(SystemExit) as error:
+        runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"), run_name="__main__")
+    assert error.value.code == 2
+    assert "--ledger and --output must refer to different files" in capsys.readouterr().err
+    assert ledger.read_text() == original
+
+
 def test_ehr_vm_benchmark_keeps_original_workload(monkeypatch) -> None:
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
@@ -59,7 +84,7 @@ def test_ehr_vm_benchmark_reserves_budget_before_provisioning(tmp_path, monkeypa
     script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
     ledger = tmp_path / "budget.jsonl"
     reserve = script["reserve"]
-    run = script["Run"]("vm", "first", None, script["E2B_PRICE_PER_VM_SECOND"])
+    run = script["Run"]("vm", "first", None, script["e2b_price_per_vm_second"](2, 4096))
     reserved = reserve(ledger, run, 54, 3)
     assert reserved == pytest.approx(2.90628)
     entry = json.loads(ledger.read_text())
@@ -76,6 +101,77 @@ def test_ehr_vm_benchmark_reserves_budget_before_provisioning(tmp_path, monkeypa
     with pytest.raises(RuntimeError, match="Budget stop"):
         reserve(ledger, run, 54, 3)
     assert ledger.read_text() == previous
+
+
+def test_ehr_vm_benchmark_prices_the_selected_e2b_build(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
+    tag = "sha256-" + "a" * 64
+    template = f"ehr:{tag}"
+    build = SimpleNamespace(cpu_count=4, memory_mb=6144)
+
+    def list_builds(name, *, tags):
+        assert name == "ehr"
+        if tags == ["public-tag"]:
+            raise PermissionError("builds are not visible to this project")
+        return SimpleNamespace(next_items=lambda: [build] if tags == [tag] else [])
+
+    monkeypatch.setitem(
+        sys.modules, "e2b", SimpleNamespace(Template=SimpleNamespace(list_builds=list_builds))
+    )
+    price = script["e2b_price"](template, (2, 4096))
+    run = script["Run"]("vm", "large", None, price, e2b_template=template)
+    assert run.new_backend().template == template
+    assert script["reserve"](tmp_path / "budget.jsonl", run, 54, 3) == pytest.approx(5.24394)
+    with pytest.raises(RuntimeError, match="Could not resolve the E2B template build"):
+        script["e2b_price"]("ehr:missing-tag")
+    assert script["e2b_price"]("ehr:public-tag", (8, 8192)) == pytest.approx(0.000148)
+    assert "pricing 8 vCPU and 8192 MiB" in capsys.readouterr().err
+
+
+def test_ehr_vm_benchmark_measures_cleaned_up_failed_fork_children(monkeypatch) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
+    run = script["Run"]("vm", "failed-fork", None, 0.000046)
+    run.record_usage(SimpleNamespace(vm_seconds=5.0, failed_fork_vm_seconds=12.0))
+    assert run.vm_seconds == 17.0
+
+
+def test_ehr_vm_fork_only_uses_short_reservation(tmp_path, monkeypatch) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
+    main = script["main"]
+    ledger = tmp_path / "ledger.jsonl"
+    report = tmp_path / "report.json"
+
+    def run_forks(run, _task, count):
+        assert run.new_backend()._ttl_seconds == 120
+        assert count == 3
+        return {}
+
+    monkeypatch.setitem(main.__globals__, "run_forks", run_forks)
+    monkeypatch.setitem(main.__globals__, "e2b_price", lambda *_: 0.000046)
+    monkeypatch.setitem(main.__globals__, "sweep", lambda *_: {"orphan_count": 0})
+    monkeypatch.setitem(
+        main.__globals__, "signal", SimpleNamespace(SIGTERM=15, signal=lambda *_: None)
+    )
+    monkeypatch.setenv("CHARCOT_EHR_VM_TEMPLATE", "ehr:sha256-" + "a" * 64)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "throughput_ehr_vm.py",
+            "vm",
+            "--fork-only",
+            "--ledger",
+            str(ledger),
+            "--output",
+            str(report),
+        ],
+    )
+    assert main() is False
+    assert json.loads(ledger.read_text())["reserved_usd"] == pytest.approx(0.22356)
+    assert json.loads(report.read_text())["load"] == []
 
 
 @pytest.mark.parametrize("workers", [4, 8])

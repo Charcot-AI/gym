@@ -8,6 +8,7 @@ import os
 import re
 import shlex
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import suppress
 from datetime import UTC, datetime
 from functools import cache
@@ -38,9 +39,15 @@ _GUEST_COMMAND = "python -m charcot_gym.ehr_web.backends.guest"
 _STARTUP_MARGIN_SECONDS = 120
 _TTL_SECONDS = ceil(EPISODE_TIMEOUT) + _STARTUP_MARGIN_SECONDS
 _REQUEST_TIMEOUT = 25
-E2B_PRICE_PER_VM_SECOND = 0.000046
 _RANDOM = SystemRandom()
 _BUNDLED_TASKS = cache(bundled_tasks)
+
+
+def e2b_price_per_vm_second(vcpus: int, memory_mib: int) -> float:
+    return vcpus * 0.000014 + (memory_mib / 1024) * 0.0000045
+
+
+E2B_PRICE_PER_VM_SECOND = e2b_price_per_vm_second(2, 4096)
 
 
 def _sandbox_class() -> type[Sandbox]:
@@ -61,9 +68,16 @@ def _sweep_query() -> SandboxQuery:
 class VMBackend:
     """Own a disposable E2B microVM and its reset checkpoint."""
 
-    def __init__(self, template: str | None = None, *, run_id: str | None = None) -> None:
+    def __init__(
+        self,
+        template: str | None = None,
+        *,
+        run_id: str | None = None,
+        ttl_seconds: int = _TTL_SECONDS,
+    ) -> None:
         self.template = template
         self.run_id = run_id
+        self._ttl_seconds = ttl_seconds
         self._sandbox: Sandbox | None = None
         self._checkpoint: str | None = None
         self._fork_point: str | None = None
@@ -73,6 +87,7 @@ class VMBackend:
         self._started_at: float | None = None
         self.cold_start_seconds = 0.0
         self.vm_seconds = 0.0
+        self.failed_fork_vm_seconds = 0.0
 
     def reset(self, task: Task, seed: int, config: BrowserConfig) -> BrowserDriver:
         """Open the bundled synthetic task and checkpoint its initialized chart and browser."""
@@ -89,7 +104,7 @@ class VMBackend:
                 ["serve", task.id, str(seed), *([] if config.headless else ["--headed"])],
                 background=True,
             )
-            self._attach(restore=False).close()
+            self._attach(self._guest(["ready"]), restore=False).close()
             if json.loads(self._guest(["task-digest"])) != task_digest(task):
                 raise BackendUnavailableError("The E2B guest task does not match the host task.")
             assert self._sandbox is not None
@@ -106,7 +121,7 @@ class VMBackend:
                 name=name, request_timeout=_REQUEST_TIMEOUT
             ).snapshot_id
             self._fork_point = self._checkpoint
-            self._driver = self._attach(restore=True)
+            self._driver = self._attach(self._guest(["ready"]), restore=True)
         except BaseException as error:
             self._cleanup("reset-failed")
             if isinstance(error, BackendUnavailableError):
@@ -122,28 +137,45 @@ class VMBackend:
             raise ValueError("fork count must be between 1 and 20")
         if self._sandbox is None or self._fork_point is None or self._config is None:
             raise RuntimeError("Only an environment that called reset() can fork.")
-        children: list[tuple[VMBackend, BrowserDriver, int]] = []
+        checkpoint = self._fork_point
         seeds = _RANDOM.sample(range(2**53), n)
+        children = [
+            VMBackend(self.template, run_id=self.run_id, ttl_seconds=self._ttl_seconds)
+            for _ in seeds
+        ]
+        completed: dict[int, tuple[VMBackend, BrowserDriver, int]] = {}
+
+        def prepare(child: VMBackend, seed: int) -> str:
+            child._config = self._config
+            child._patients = self._patients
+            child._create(checkpoint)
+            child._guest(["reseed", str(seed)])
+            return child._guest(["ready"])
+
         try:
-            for seed in seeds:
-                child = VMBackend(self.template, run_id=self.run_id)
-                child._config = self._config
-                child._patients = self._patients
+            with ThreadPoolExecutor(max_workers=min(n, 8)) as pool:
+                pending = {}
                 try:
-                    child._create(self._fork_point)
-                    child._guest(["reseed", str(seed)])
-                    child._driver = child._attach(restore=True)
+                    for index, (child, seed) in enumerate(zip(children, seeds, strict=True)):
+                        pending[pool.submit(prepare, child, seed)] = index
+                    for future in as_completed(pending):
+                        index = pending[future]
+                        child = children[index]
+                        driver = child._attach(future.result(), restore=True)
+                        child._driver = driver
+                        completed[index] = (child, driver, seeds[index])
                 except BaseException:
-                    child._cleanup("fork-failed")
+                    for future in pending:
+                        future.cancel()
                     raise
-                children.append((child, child._driver, seed))
         except BaseException as error:
-            for child, _, _ in children:
+            for child in children:
                 child._cleanup("fork-failed")
+                self.failed_fork_vm_seconds += child.vm_seconds
             if isinstance(error, Exception):
                 raise BackendUnavailableError("The E2B EHR episode could not fork.") from error
             raise
-        return children
+        return [completed[index] for index in range(n)]
 
     def snapshot(self) -> dict[str, Any]:
         """Read the live FHIR state through the authenticated guest control channel."""
@@ -179,7 +211,7 @@ class VMBackend:
             metadata["charcot-run"] = self.run_id
         self._sandbox = _sandbox_class().create(
             template=reference,
-            timeout=_TTL_SECONDS,
+            timeout=self._ttl_seconds,
             metadata=metadata,
             allow_internet_access=False,
             network={
@@ -217,9 +249,9 @@ class VMBackend:
         ).stdout
         return stdout
 
-    def _attach(self, *, restore: bool) -> BrowserDriver:
+    def _attach(self, ready: str, *, restore: bool) -> BrowserDriver:
         assert self._sandbox is not None and self._config is not None
-        path = urlsplit(self._guest(["ready"]).strip()).path
+        path = urlsplit(ready.strip()).path
         token = self._sandbox.traffic_access_token
         if not token or not path.startswith("/devtools/browser/"):
             raise RuntimeError("The VM did not provide private CDP access.")

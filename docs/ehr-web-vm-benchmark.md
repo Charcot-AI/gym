@@ -20,10 +20,13 @@ GPU, or real patient data is involved.
   inside submit, including retrieval of the authoritative FHIR chart.
 - **Fork** measures a call returning eight ready CDP connections, excluding
   parent reset, chart equality checks, and cleanup. Each fork is made
-  immediately after reset. E2B uses its reset checkpoint; Daytona's native fork
-  clones the live source. Daytona is a benchmark-only instance backend, not a
-  new `backend=` string or a substitute for the existing reset-state
-  `EhrWebEnv.fork()` contract.
+  immediately after reset. E2B boots, reseeds, and waits for up to eight
+  children concurrently from its reset checkpoint, then attaches each ready
+  browser on the calling thread. A separate three-group run with `--fork-only`
+  measured the parallel implementation; the episode results are from the
+  full run. Daytona's native fork clones the live source. Daytona is a
+  benchmark-only instance backend, not a new `backend=` string or a
+  substitute for the existing reset-state `EhrWebEnv.fork()` contract.
 - **Episodes/min** includes teardown and the tail of the same 18-episode
   workload at each concurrency. Latencies use nearest-rank percentiles.
 - **VM seconds** sum client-observed elapsed time from allocation request
@@ -51,15 +54,19 @@ and 10 GiB disk.
 | Backend | Fork of 8, p50 / p95 | Orphans after sweep | Estimated run spend |
 | --- | ---: | ---: | ---: |
 | Local | Not applicable | 0 | $0 VM-only |
-| E2B | 35.643 / 36.406 s (3 groups) | 0 VMs, 0 checkpoints | $0.10271 |
+| E2B | 14.370 / 14.512 s parallel; 35.643 / 36.406 s sequential (3 groups each) | 0 VMs, 0 checkpoints | $0.02651 fork-only; $0.10271 prior full run |
 | Daytona | Not measured | No VM or image snapshot created | $0.00 observed VM usage |
 
-E2B used 2,232.89 measured VM-seconds: 1,533.84 for episodes and 699.04 for
-fork experiments. All 24 fork children matched their group's initial FHIR
-chart. The two E2B runs cost an estimated $0.20532 together. Each reserved
-$2.90628; Daytona provisioning attempts reserved $4.00, for $9.81256 total
-reserved. The spend figures are usage estimates, not an invoice. No billing
-settings were changed.
+The full E2B run shown above used 2,232.89 measured VM-seconds: 1,533.84 for
+episodes and 699.04 for sequential forks. The parallel fork-only run used
+576.24 VM-seconds. In both runs, all 24 fork children matched their group's
+initial FHIR chart. The two runs shown cost an estimated $0.12922 together
+and reserved $3.12984 in total ($2.90628 full run + $0.22356 fork-only).
+E2B `--fork-only` gives each parent and child a 120 s TTL and reserves
+another 60 s per VM for teardown. Including the earlier full run, fork
+diagnosis, live isolation test, and $4.00 for Daytona provisioning attempts,
+total ledger reservations were $10.25968. Spend figures are usage estimates,
+not an invoice. No billing settings were changed.
 
 For this workload, local was faster even though E2B provisioned a VM in under
 a second at p50. End-to-end E2B reset and browser actions took substantially
@@ -124,7 +131,14 @@ uv run --no-sync python scripts/throughput_ehr_vm.py local \
 export CHARCOT_EHR_VM_TEMPLATE=l76wracejiu9sjishfmn:sha256-27ae8a44ccace6a6c0b7116bd41ffd753fe5c510fae63514249be313e9669f17
 .venv/bin/python scripts/throughput_ehr_vm.py vm \
   --ledger "$BENCHMARK_LEDGER" --output "$HOME/ehr-vm-e2b.json"
+
+.venv/bin/python scripts/throughput_ehr_vm.py vm --fork-only --fork-groups 3 \
+  --ledger "$BENCHMARK_LEDGER" --output "$HOME/ehr-vm-e2b-fork-only.json"
 ```
+
+For an E2B template whose build metadata is not available to your project,
+pass its actual `--vcpu` count and `--memory` in MiB so the budget estimate
+uses the correct resources. When metadata is available, it takes precedence.
 
 Once the Daytona organization has access to a Linux VM runner, build from
 the same Dockerfile and wheel context as E2B. Set `DAYTONA_TARGET` to the

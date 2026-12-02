@@ -8,6 +8,7 @@ import json
 import os
 import platform
 import signal
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import dataclass, field
@@ -24,11 +25,17 @@ from charcot_gym.ehr_web.actions import Submit
 from charcot_gym.ehr_web.backends.daytona import TTL_MINUTES, DaytonaBackend
 from charcot_gym.ehr_web.backends.guest import bundled_tasks, task_digest
 from charcot_gym.ehr_web.backends.local import LocalBackend
-from charcot_gym.ehr_web.backends.vm import _TTL_SECONDS, E2B_PRICE_PER_VM_SECOND, VMBackend
+from charcot_gym.ehr_web.backends.vm import (
+    _TEMPLATE_PATTERN,
+    _TTL_SECONDS,
+    VMBackend,
+    e2b_price_per_vm_second,
+)
 from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
 from charcot_gym.ehr_web.oracle import run_oracle
 
 FORK_COUNT = 8
+E2B_FORK_ONLY_TTL_SECONDS = 120
 STOP_AT_USD = 45
 BENCHMARK_TASK_IDS = tuple(f"ehr-web-public-{number:03d}" for number in range(1, 10))
 
@@ -48,6 +55,8 @@ class Run:
     run_id: str
     daytona_snapshot: str | None
     price: float
+    e2b_template: str | None = field(default=None, kw_only=True)
+    e2b_ttl_seconds: int = field(default=_TTL_SECONDS, kw_only=True)
     vm_seconds: float = 0.0
     _lock: Lock = field(default_factory=Lock)
 
@@ -55,12 +64,18 @@ class Run:
         if self.name == "local":
             return LocalBackend()
         if self.name == "vm":
-            return VMBackend(run_id=self.run_id)
+            return VMBackend(
+                self.e2b_template, run_id=self.run_id, ttl_seconds=self.e2b_ttl_seconds
+            )
         return DaytonaBackend(self.daytona_snapshot, run_id=self.run_id)
 
     def record_usage(self, *backends):
         with self._lock:
-            self.vm_seconds += sum(getattr(backend, "vm_seconds", 0.0) for backend in backends)
+            self.vm_seconds += sum(
+                getattr(backend, "vm_seconds", 0.0)
+                + getattr(backend, "failed_fork_vm_seconds", 0.0)
+                for backend in backends
+            )
 
 
 class TimedEnv(EhrWebEnv):
@@ -192,13 +207,37 @@ def daytona_price(snapshot_name: str) -> float:
     return (snapshot.cpu * 0.0504 + snapshot.mem * 0.0162 + snapshot.disk * 0.000108) / 3600
 
 
+def e2b_price(template: str, sizing: tuple[int, int] | None = None) -> float:
+    from e2b import Template
+
+    name, _, tag = template.rpartition(":")
+    try:
+        builds = Template.list_builds(name, tags=[tag]).next_items()
+        if len(builds) != 1:
+            raise RuntimeError(f"Expected one E2B build for tag {tag}, found {len(builds)}")
+    except Exception as error:
+        if sizing is None:
+            raise RuntimeError(
+                f"Could not resolve the E2B template build: {template}. "
+                "Supply --vcpu and --memory to price this template explicitly."
+            ) from error
+        print(
+            f"E2B template sizing unavailable; pricing {sizing[0]} vCPU and {sizing[1]} MiB "
+            "from the command line.",
+            file=sys.stderr,
+        )
+        return e2b_price_per_vm_second(*sizing)
+    (build,) = builds
+    return e2b_price_per_vm_second(build.cpu_count, build.memory_mb)
+
+
 def benchmark_tasks():
     tasks = bundled_tasks()
     return [tasks[task_id] for task_id in BENCHMARK_TASK_IDS]
 
 
 def reserve(ledger, run, episodes, fork_groups):
-    ttl = _TTL_SECONDS if run.name == "vm" else TTL_MINUTES * 60
+    ttl = run.e2b_ttl_seconds if run.name == "vm" else TTL_MINUTES * 60
     estimate = (episodes + fork_groups * (FORK_COUNT + 1)) * (ttl + 60) * run.price
     with ledger.open("a+", encoding="utf-8") as file:
         fcntl.flock(file, fcntl.LOCK_EX)
@@ -225,6 +264,15 @@ def stop_run(_signum, _frame):
     raise KeyboardInterrupt
 
 
+def same_path(first: Path, second: Path) -> bool:
+    if first.resolve() == second.resolve():
+        return True
+    try:
+        return first.samefile(second)
+    except FileNotFoundError:
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("backend", choices=("local", "vm", "daytona"))
@@ -232,6 +280,11 @@ def main():
         "--workers", type=int, nargs="+", choices=WEBSOCKET_WORKERS, default=WEBSOCKET_WORKERS
     )
     parser.add_argument("--fork-groups", type=positive, default=3)
+    parser.add_argument("--fork-only", action="store_true", help="measure only the VM fork groups")
+    parser.add_argument("--vcpu", type=positive, help="E2B vCPUs if build metadata is unavailable")
+    parser.add_argument(
+        "--memory", type=positive, help="E2B memory in MiB if build metadata is unavailable"
+    )
     parser.add_argument("--ledger", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
@@ -239,6 +292,8 @@ def main():
     )
     parser.add_argument("--sweep-run", help="only sweep this completed run ID")
     args = parser.parse_args()
+    if args.ledger is not None and same_path(args.ledger, args.output):
+        parser.error("--ledger and --output must refer to different files")
     name = args.backend
     signal.signal(signal.SIGTERM, stop_run)
     if args.sweep_run:
@@ -246,14 +301,22 @@ def main():
         args.output.write_text(json.dumps(result, indent=2) + "\n")
         return result["orphan_count"] != 0
     paid = name != "local"
+    if args.fork_only and not paid:
+        parser.error("--fork-only requires a VM backend")
     if paid and args.ledger is None:
         parser.error("--ledger is required for a paid backend")
     if name == "daytona" and not args.daytona_snapshot:
         parser.error("--daytona-snapshot or CHARCOT_EHR_DAYTONA_SNAPSHOT is required")
+    e2b_template = os.environ.get("CHARCOT_EHR_VM_TEMPLATE", "")
+    if name == "vm" and not _TEMPLATE_PATTERN.fullmatch(e2b_template):
+        parser.error("Set CHARCOT_EHR_VM_TEMPLATE to the digest-tagged E2B template.")
+    if (args.vcpu is None) != (args.memory is None):
+        parser.error("--vcpu and --memory must be supplied together")
+    sizing = (args.vcpu, args.memory) if args.vcpu is not None else None
     price = (
         daytona_price(args.daytona_snapshot)
         if name == "daytona"
-        else E2B_PRICE_PER_VM_SECOND
+        else e2b_price(e2b_template, sizing)
         if name == "vm"
         else 0.0
     )
@@ -266,19 +329,25 @@ def main():
         "hardware": hardware(),
         "versions": {"python": platform.python_version(), "playwright": version("playwright")},
         "tasks": {task.id: task_digest(task) for task in tasks},
-        "template": os.environ.get("CHARCOT_EHR_VM_TEMPLATE")
-        if name == "vm"
-        else args.daytona_snapshot,
+        "template": e2b_template if name == "vm" else args.daytona_snapshot,
         "price_usd_per_vm_second": price if paid else None,
         "load": [],
     }
-    run = Run(name, run_id, args.daytona_snapshot, price)
+    run = Run(
+        name,
+        run_id,
+        args.daytona_snapshot,
+        price,
+        e2b_template=e2b_template or None,
+        e2b_ttl_seconds=E2B_FORK_ONLY_TTL_SECONDS if args.fork_only else _TTL_SECONDS,
+    )
+    worker_counts = () if args.fork_only else args.workers
     if paid:
         result["reserved_usd"] = reserve(
-            args.ledger, run, len(jobs) * len(args.workers), args.fork_groups
+            args.ledger, run, len(jobs) * len(worker_counts), args.fork_groups
         )
     try:
-        for workers in args.workers:
+        for workers in worker_counts:
             sample = run_load(run, jobs, workers)
             result["load"].append(sample)
             print(f"{workers} workers: {sample['episodes_per_min']:.2f} episodes/min", flush=True)

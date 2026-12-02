@@ -5,6 +5,7 @@ import json
 import os
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
+from threading import Barrier, Event, get_ident
 from types import SimpleNamespace
 from unittest.mock import DEFAULT, MagicMock
 from uuid import uuid4
@@ -141,6 +142,84 @@ def test_vm_and_fork_outlast_episode_deadline(monkeypatch: pytest.MonkeyPatch) -
         assert fork_call.kwargs["timeout"] == root_call.kwargs["timeout"]
         snapshot_name = parent.create_snapshot.call_args.kwargs["name"]
         assert int(snapshot_name.split("-")[-2]) == parent.get_info.return_value.end_at.timestamp()
+
+
+@pytest.mark.parametrize("failure", [None, "reseed", "attach"])
+def test_vm_fork_prepares_children_concurrently_and_cleans_up(
+    monkeypatch: pytest.MonkeyPatch, failure: str | None
+) -> None:
+    sdk = MagicMock()
+    parent = _sandbox()
+    children = [_sandbox() for _ in range(3)]
+    available = iter(children)
+    barrier = Barrier(len(children))
+    second_attached = Event()
+    caller = get_ident()
+    drivers = []
+
+    def guest(sandbox):
+        def run(command, **_):
+            if " reseed " in command:
+                seed = command.split()[-1]
+                if failure is None and seed == "1":
+                    assert second_attached.wait(5)
+                if failure == "reseed" and seed == "2":
+                    raise RuntimeError("reseed failed")
+                sandbox.traffic_access_token = seed
+            return DEFAULT
+
+        return run
+
+    for sandbox in children:
+        sandbox.commands.run.side_effect = guest(sandbox)
+
+    def create(*, template, **_):
+        if template == TEMPLATE:
+            return parent
+        assert template == "reset-snapshot"
+        sandbox = next(available)
+        barrier.wait(5)
+        return sandbox
+
+    def attach(*_, cdp_headers, **__):
+        assert get_ident() == caller
+        seed = cdp_headers["e2b-traffic-access-token"]
+        if seed == "2":
+            if failure == "attach":
+                raise RuntimeError("attach failed")
+            second_attached.set()
+        driver = MagicMock()
+        if seed != "test-only":
+            drivers.append(driver)
+        return driver
+
+    sdk.create.side_effect = create
+    monkeypatch.setattr(vms, "_sandbox_class", lambda: sdk)
+    monkeypatch.setattr(vms, "BrowserDriver", attach)
+    monkeypatch.setattr(vms._RANDOM, "sample", lambda *_: [1, 2, 3])
+    with ExitStack() as stack:
+        backend = vms.VMBackend(TEMPLATE, ttl_seconds=120)
+        stack.callback(backend.close)
+        backend.reset(NOTE_TASK, 0, vms.BrowserConfig())
+        if failure:
+            with pytest.raises(BackendUnavailableError, match="could not fork") as error:
+                backend.fork(3)
+            assert str(error.value.__cause__) == f"{failure} failed"
+            assert backend.failed_fork_vm_seconds > 0
+            for driver in drivers:
+                driver.close.assert_called_once()
+        else:
+            forks = backend.fork(3)
+            assert [seed for _, _, seed in forks] == [1, 2, 3]
+            assert backend.failed_fork_vm_seconds == 0
+            assert [child._sandbox.traffic_access_token for child, _, _ in forks] == ["1", "2", "3"]
+            for child, _, _ in forks:
+                child.close()
+        for sandbox in children:
+            sandbox.kill.assert_called_once()
+        assert [call.kwargs["timeout"] for call in sdk.create.call_args_list] == [120] * 4
+        parent.kill.assert_not_called()
+        sdk.delete_snapshot.assert_not_called()
 
 
 def test_guest_task_mismatch_aborts_without_scoring(monkeypatch: pytest.MonkeyPatch) -> None:
