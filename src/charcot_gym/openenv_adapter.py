@@ -445,7 +445,9 @@ class _OpenEnvTokenMiddleware:
                 response = JSONResponse({"detail": "Unauthorized"}, status_code=401)
                 await response(scope, receive, send)
                 return
-        elif scope["type"] == "websocket" and path == "/ws" and not self._authorized(scope):
+        elif (
+            scope["type"] == "websocket" and path in {"/mcp", "/ws"} and not self._authorized(scope)
+        ):
             await send({"type": "websocket.close", "code": 1008})
             return
         await self.app(scope, receive, send)

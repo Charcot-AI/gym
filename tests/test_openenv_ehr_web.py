@@ -292,6 +292,26 @@ def test_authenticated_websocket_runs_oracle_episode(token_client) -> None:
         assert exchange(socket, "state")["data"]["reward"] == 1.0
 
 
+@pytest.mark.parametrize("authorization", [None, "Bearer wrong-token"])
+def test_mcp_websocket_rejects_unauthenticated_handshake(
+    token_client, authorization: str | None
+) -> None:
+    client, _ = token_client
+    headers = {} if authorization is None else {"Authorization": authorization}
+    with (
+        pytest.raises(WebSocketDisconnect) as error,
+        client.websocket_connect("/mcp", headers=headers),
+    ):
+        pytest.fail("unauthenticated MCP WebSocket was accepted")
+    assert error.value.code == 1008
+
+
+def test_authenticated_mcp_websocket_connects(token_client) -> None:
+    client, _ = token_client
+    with client.websocket_connect("/mcp", headers={"Authorization": f"Bearer {AUTH_TOKEN}"}):
+        pass
+
+
 @pytest.mark.usefixtures("local_browser")
 @pytest.mark.parametrize("task_id", sorted(TASKS))
 @pytest.mark.parametrize("transport", ["ws", "http"])
