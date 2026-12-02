@@ -8,6 +8,7 @@ import json
 import os
 import platform
 import signal
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import dataclass, field
@@ -202,14 +203,27 @@ def daytona_price(snapshot_name: str) -> float:
     return (snapshot.cpu * 0.0504 + snapshot.mem * 0.0162 + snapshot.disk * 0.000108) / 3600
 
 
-def e2b_price(template: str) -> float:
+def e2b_price(template: str, sizing: tuple[int, int] | None = None) -> float:
     from e2b import Template
 
     name, _, tag = template.rpartition(":")
-    builds = Template.list_builds(name, tags=[tag]).next_items()
-    if len(builds) != 1:
-        raise RuntimeError(f"Could not resolve the E2B template build: {template}")
-    build = builds[0]
+    try:
+        builds = Template.list_builds(name, tags=[tag]).next_items()
+        if len(builds) != 1:
+            raise RuntimeError(f"Expected one E2B build for tag {tag}, found {len(builds)}")
+    except Exception as error:
+        if sizing is None:
+            raise RuntimeError(
+                f"Could not resolve the E2B template build: {template}. "
+                "Supply --vcpu and --memory to price this template explicitly."
+            ) from error
+        print(
+            f"E2B template sizing unavailable; pricing {sizing[0]} vCPU and {sizing[1]} MiB "
+            "from the command line.",
+            file=sys.stderr,
+        )
+        return e2b_price_per_vm_second(*sizing)
+    (build,) = builds
     return e2b_price_per_vm_second(build.cpu_count, build.memory_mb)
 
 
@@ -263,6 +277,10 @@ def main():
     )
     parser.add_argument("--fork-groups", type=positive, default=3)
     parser.add_argument("--fork-only", action="store_true", help="measure only the VM fork groups")
+    parser.add_argument("--vcpu", type=positive, help="E2B vCPUs if build metadata is unavailable")
+    parser.add_argument(
+        "--memory", type=positive, help="E2B memory in MiB if build metadata is unavailable"
+    )
     parser.add_argument("--ledger", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
@@ -288,10 +306,13 @@ def main():
     e2b_template = os.environ.get("CHARCOT_EHR_VM_TEMPLATE", "")
     if name == "vm" and not _TEMPLATE_PATTERN.fullmatch(e2b_template):
         parser.error("Set CHARCOT_EHR_VM_TEMPLATE to the digest-tagged E2B template.")
+    if (args.vcpu is None) != (args.memory is None):
+        parser.error("--vcpu and --memory must be supplied together")
+    sizing = (args.vcpu, args.memory) if args.vcpu is not None else None
     price = (
         daytona_price(args.daytona_snapshot)
         if name == "daytona"
-        else e2b_price(e2b_template)
+        else e2b_price(e2b_template, sizing)
         if name == "vm"
         else 0.0
     )

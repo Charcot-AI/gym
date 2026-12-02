@@ -103,7 +103,7 @@ def test_ehr_vm_benchmark_reserves_budget_before_provisioning(tmp_path, monkeypa
     assert ledger.read_text() == previous
 
 
-def test_ehr_vm_benchmark_prices_the_selected_e2b_build(tmp_path, monkeypatch) -> None:
+def test_ehr_vm_benchmark_prices_the_selected_e2b_build(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
     tag = "sha256-" + "a" * 64
@@ -112,17 +112,21 @@ def test_ehr_vm_benchmark_prices_the_selected_e2b_build(tmp_path, monkeypatch) -
 
     def list_builds(name, *, tags):
         assert name == "ehr"
+        if tags == ["public-tag"]:
+            raise PermissionError("builds are not visible to this project")
         return SimpleNamespace(next_items=lambda: [build] if tags == [tag] else [])
 
     monkeypatch.setitem(
         sys.modules, "e2b", SimpleNamespace(Template=SimpleNamespace(list_builds=list_builds))
     )
-    price = script["e2b_price"](template)
+    price = script["e2b_price"](template, (2, 4096))
     run = script["Run"]("vm", "large", None, price, e2b_template=template)
     assert run.new_backend().template == template
     assert script["reserve"](tmp_path / "budget.jsonl", run, 54, 3) == pytest.approx(5.24394)
     with pytest.raises(RuntimeError, match="Could not resolve the E2B template build"):
         script["e2b_price"]("ehr:missing-tag")
+    assert script["e2b_price"]("ehr:public-tag", (8, 8192)) == pytest.approx(0.000148)
+    assert "pricing 8 vCPU and 8192 MiB" in capsys.readouterr().err
 
 
 def test_ehr_vm_benchmark_measures_cleaned_up_failed_fork_children(monkeypatch) -> None:

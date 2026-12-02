@@ -133,6 +133,10 @@ export CHARCOT_EHR_VM_TEMPLATE=l76wracejiu9sjishfmn:sha256-27ae8a44ccace6a6c0b71
   --ledger "$BENCHMARK_LEDGER" --output "$HOME/ehr-vm-e2b.json"
 ```
 
+For an E2B template whose build metadata is not available to your project,
+pass its actual `--vcpu` count and `--memory` in MiB so the budget estimate
+uses the correct resources. When metadata is available, it takes precedence.
+
 Once the Daytona organization has access to a Linux VM runner, build from
 the same Dockerfile and wheel context as E2B. Set `DAYTONA_TARGET` to the
 enabled region and `EHR_VM_IMAGE_TAG` to a private GHCR package/tag.
