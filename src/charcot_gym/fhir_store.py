@@ -14,6 +14,7 @@ SUPPORTED_TYPES = {
     "Observation",
     "Condition",
     "Encounter",
+    "Appointment",
     "DocumentReference",
     "Organization",
     "Coverage",
@@ -41,6 +42,7 @@ REQUIRED_FIELDS = {
     "Observation": ("status", "code", "subject"),
     "Condition": ("subject", "code"),
     "Encounter": ("status", "class"),
+    "Appointment": ("status", "participant"),
     "DocumentReference": ("status", "content"),
     "Organization": (),
     "Coverage": ("status", "beneficiary", "payor"),
@@ -174,6 +176,10 @@ class FHIRStore:
             self._resources[key] = resource
         for resource in self._resources.values():
             self._validate(resource)
+
+    def reseed(self, seed: int) -> None:
+        """Change the namespace for future IDs without changing existing resources."""
+        self._seed = seed
 
     def snapshot(self) -> dict[str, Any]:
         """Return a detached FHIR collection bundle."""

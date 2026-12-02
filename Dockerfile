@@ -21,9 +21,10 @@ RUN apt-get update \
 USER gym
 CMD ["uvicorn", "charcot_gym.ehr_web.server:app", "--host", "0.0.0.0", "--port", "8000"]
 
-FROM base AS openenv
+FROM ehr-web AS openenv
 
-RUN pip install --no-cache-dir '.[openenv]' \
+USER root
+RUN pip install --no-cache-dir '.[openenv,ehr-web-vm]' \
     && env -u CHARCOT_GYM_MANIFEST charcot-gym manifest > "$CHARCOT_GYM_MANIFEST"
 
 USER gym

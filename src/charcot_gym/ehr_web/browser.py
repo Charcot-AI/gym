@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import time
 from contextlib import suppress
 from dataclasses import dataclass
 from io import BytesIO
-from typing import Any, Literal
+from threading import local
+from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urljoin, urlparse
 
 from PIL import Image
@@ -26,6 +28,18 @@ from charcot_gym.ehr_web.actions import (
     Wait,
 )
 
+if TYPE_CHECKING:
+    from playwright.sync_api import Playwright
+
+CHROMIUM_RENDER_ARGS = [
+    "--font-render-hinting=none",
+    "--disable-lcd-text",
+    "--disable-font-subpixel-positioning",
+    "--force-color-profile=srgb",
+    "--hide-scrollbars",
+    "--disable-smooth-scrolling",
+]
+
 
 @dataclass(frozen=True)
 class BrowserConfig:
@@ -36,13 +50,44 @@ class BrowserConfig:
     headless: bool = True
 
 
+class _PlaywrightThread(local):
+    runtime: Playwright | None = None
+    leases: int = 0
+
+    def acquire(self) -> Playwright:
+        if self.runtime is None:
+            from playwright.sync_api import sync_playwright
+
+            self.runtime = sync_playwright().start()
+        self.leases += 1
+        return self.runtime
+
+    def release(self) -> None:
+        self.leases -= 1
+        if self.leases == 0 and self.runtime is not None:
+            runtime, self.runtime = self.runtime, None
+            runtime.stop()
+
+
+# Playwright's synchronous dispatcher permits one runtime per thread.
+_PLAYWRIGHT = _PlaywrightThread()
+
+
 class BrowserDriver:
     """Operate one isolated Chromium context."""
 
-    def __init__(self, base_url: str, config: BrowserConfig) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        config: BrowserConfig,
+        *,
+        cdp_url: str | None = None,
+        cdp_headers: dict[str, str] | None = None,
+        restore: bool = False,
+    ) -> None:
         try:
             from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
-            from playwright.sync_api import sync_playwright
+            from playwright.sync_api import ViewportSize
         except ImportError as error:
             raise RuntimeError(
                 "Install the ehr-web extra and Playwright Chromium to use EhrWebEnv."
@@ -51,26 +96,40 @@ class BrowserDriver:
         self.config = config
         self.base_url = base_url.rstrip("/")
         self.origin = _origin(self.base_url)
-        self._playwright = sync_playwright().start()
-        self._browser = self._playwright.chromium.launch(
-            headless=config.headless,
-            args=[
-                "--font-render-hinting=none",
-                "--disable-lcd-text",
-                "--disable-font-subpixel-positioning",
-                "--force-color-profile=srgb",
-                "--hide-scrollbars",
-                "--disable-smooth-scrolling",
-            ],
-        )
-        self._context = self._browser.new_context(
-            viewport={"width": config.viewport_width, "height": config.viewport_height},
-            device_scale_factor=1,
-            reduced_motion="reduce",
-        )
-        self.page = self._context.new_page()
-        self.page.goto(f"{self.base_url}/schedule", wait_until="load")
-        self.settle()
+        started = time.perf_counter()
+        playwright = _PLAYWRIGHT.acquire()
+        self._remote = cdp_url is not None
+        self._closed = False
+        viewport: ViewportSize = {"width": config.viewport_width, "height": config.viewport_height}
+        try:
+            if cdp_url is None:
+                self._browser = playwright.chromium.launch(
+                    headless=config.headless, args=CHROMIUM_RENDER_ARGS
+                )
+                self.cold_start_seconds = time.perf_counter() - started
+                self._context = self._browser.new_context(
+                    viewport=viewport, device_scale_factor=1, reduced_motion="reduce"
+                )
+                self.page = self._context.new_page()
+            else:
+                self._browser = playwright.chromium.connect_over_cdp(
+                    cdp_url, headers=cdp_headers, timeout=15000
+                )
+                self._context = self._browser.contexts[0]
+                self.page = self._context.pages[0]
+                self.page.set_viewport_size(viewport)
+                self.page.emulate_media(reduced_motion="reduce")
+            if not restore:
+                self.page.goto(f"{self.base_url}/schedule", wait_until="load")
+            self.settle()
+        except BaseException:
+            try:
+                if hasattr(self, "_browser"):
+                    with suppress(Exception):
+                        self._browser.close()
+            finally:
+                _PLAYWRIGHT.release()
+            raise
 
     def execute(self, action: Any) -> None:
         if isinstance(action, Screenshot):
@@ -208,9 +267,20 @@ class BrowserDriver:
         )
 
     def close(self) -> None:
-        self._context.close()
-        self._browser.close()
-        self._playwright.stop()
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            if not self._remote:
+                self._context.close()
+        finally:
+            try:
+                self._browser.close()
+            finally:
+                _PLAYWRIGHT.release()
+
+    def is_connected(self) -> bool:
+        return self._browser.is_connected() and not self.page.is_closed()
 
     def _point(self, x: float, y: float) -> tuple[float, float]:
         return (
