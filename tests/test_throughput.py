@@ -137,6 +137,43 @@ def test_ehr_vm_benchmark_measures_cleaned_up_failed_fork_children(monkeypatch) 
     assert run.vm_seconds == 17.0
 
 
+def test_ehr_vm_fork_only_uses_short_reservation(tmp_path, monkeypatch) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
+    main = script["main"]
+    ledger = tmp_path / "ledger.jsonl"
+    report = tmp_path / "report.json"
+
+    def run_forks(run, _task, count):
+        assert run.new_backend()._ttl_seconds == 120
+        assert count == 3
+        return {}
+
+    monkeypatch.setitem(main.__globals__, "run_forks", run_forks)
+    monkeypatch.setitem(main.__globals__, "e2b_price", lambda *_: 0.000046)
+    monkeypatch.setitem(main.__globals__, "sweep", lambda *_: {"orphan_count": 0})
+    monkeypatch.setitem(
+        main.__globals__, "signal", SimpleNamespace(SIGTERM=15, signal=lambda *_: None)
+    )
+    monkeypatch.setenv("CHARCOT_EHR_VM_TEMPLATE", "ehr:sha256-" + "a" * 64)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "throughput_ehr_vm.py",
+            "vm",
+            "--fork-only",
+            "--ledger",
+            str(ledger),
+            "--output",
+            str(report),
+        ],
+    )
+    assert main() is False
+    assert json.loads(ledger.read_text())["reserved_usd"] == pytest.approx(0.22356)
+    assert json.loads(report.read_text())["load"] == []
+
+
 @pytest.mark.parametrize("workers", [4, 8])
 def test_ehr_vm_benchmark_workers_share_pending_episodes(workers, monkeypatch) -> None:
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))

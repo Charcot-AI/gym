@@ -198,7 +198,7 @@ def test_vm_fork_prepares_children_concurrently_and_cleans_up(
     monkeypatch.setattr(vms, "BrowserDriver", attach)
     monkeypatch.setattr(vms._RANDOM, "sample", lambda *_: [1, 2, 3])
     with ExitStack() as stack:
-        backend = vms.VMBackend(TEMPLATE)
+        backend = vms.VMBackend(TEMPLATE, ttl_seconds=120)
         stack.callback(backend.close)
         backend.reset(NOTE_TASK, 0, vms.BrowserConfig())
         if failure:
@@ -217,6 +217,7 @@ def test_vm_fork_prepares_children_concurrently_and_cleans_up(
                 child.close()
         for sandbox in children:
             sandbox.kill.assert_called_once()
+        assert [call.kwargs["timeout"] for call in sdk.create.call_args_list] == [120] * 4
         parent.kill.assert_not_called()
         sdk.delete_snapshot.assert_not_called()
 

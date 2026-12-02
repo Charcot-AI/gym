@@ -35,6 +35,7 @@ from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
 from charcot_gym.ehr_web.oracle import run_oracle
 
 FORK_COUNT = 8
+E2B_FORK_ONLY_TTL_SECONDS = 120
 STOP_AT_USD = 45
 BENCHMARK_TASK_IDS = tuple(f"ehr-web-public-{number:03d}" for number in range(1, 10))
 
@@ -55,6 +56,7 @@ class Run:
     daytona_snapshot: str | None
     price: float
     e2b_template: str | None = field(default=None, kw_only=True)
+    e2b_ttl_seconds: int = field(default=_TTL_SECONDS, kw_only=True)
     vm_seconds: float = 0.0
     _lock: Lock = field(default_factory=Lock)
 
@@ -62,7 +64,9 @@ class Run:
         if self.name == "local":
             return LocalBackend()
         if self.name == "vm":
-            return VMBackend(self.e2b_template, run_id=self.run_id)
+            return VMBackend(
+                self.e2b_template, run_id=self.run_id, ttl_seconds=self.e2b_ttl_seconds
+            )
         return DaytonaBackend(self.daytona_snapshot, run_id=self.run_id)
 
     def record_usage(self, *backends):
@@ -233,7 +237,7 @@ def benchmark_tasks():
 
 
 def reserve(ledger, run, episodes, fork_groups):
-    ttl = _TTL_SECONDS if run.name == "vm" else TTL_MINUTES * 60
+    ttl = run.e2b_ttl_seconds if run.name == "vm" else TTL_MINUTES * 60
     estimate = (episodes + fork_groups * (FORK_COUNT + 1)) * (ttl + 60) * run.price
     with ledger.open("a+", encoding="utf-8") as file:
         fcntl.flock(file, fcntl.LOCK_EX)
@@ -329,7 +333,14 @@ def main():
         "price_usd_per_vm_second": price if paid else None,
         "load": [],
     }
-    run = Run(name, run_id, args.daytona_snapshot, price, e2b_template=e2b_template or None)
+    run = Run(
+        name,
+        run_id,
+        args.daytona_snapshot,
+        price,
+        e2b_template=e2b_template or None,
+        e2b_ttl_seconds=E2B_FORK_ONLY_TTL_SECONDS if args.fork_only else _TTL_SECONDS,
+    )
     worker_counts = () if args.fork_only else args.workers
     if paid:
         result["reserved_usd"] = reserve(

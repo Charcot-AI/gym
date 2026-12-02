@@ -62,11 +62,11 @@ episodes and 699.04 for sequential forks. The parallel fork-only run used
 576.24 VM-seconds. In both runs, all 24 fork children matched their group's
 initial FHIR chart. The two runs shown cost an estimated $0.12922 together
 and reserved $3.12984 in total ($2.90628 full run + $0.22356 fork-only).
-The fork-only reservation capped each VM at 120 s and budgeted an extra
-60 s for teardown. Including the earlier full run, fork diagnosis, live
-isolation test, and $4.00 for Daytona provisioning attempts, total ledger
-reservations were $10.25968. Spend figures are usage estimates, not an invoice.
-No billing settings were changed.
+E2B `--fork-only` gives each parent and child a 120 s TTL and reserves
+another 60 s per VM for teardown. Including the earlier full run, fork
+diagnosis, live isolation test, and $4.00 for Daytona provisioning attempts,
+total ledger reservations were $10.25968. Spend figures are usage estimates,
+not an invoice. No billing settings were changed.
 
 For this workload, local was faster even though E2B provisioned a VM in under
 a second at p50. End-to-end E2B reset and browser actions took substantially
@@ -131,6 +131,9 @@ uv run --no-sync python scripts/throughput_ehr_vm.py local \
 export CHARCOT_EHR_VM_TEMPLATE=l76wracejiu9sjishfmn:sha256-27ae8a44ccace6a6c0b7116bd41ffd753fe5c510fae63514249be313e9669f17
 .venv/bin/python scripts/throughput_ehr_vm.py vm \
   --ledger "$BENCHMARK_LEDGER" --output "$HOME/ehr-vm-e2b.json"
+
+.venv/bin/python scripts/throughput_ehr_vm.py vm --fork-only --fork-groups 3 \
+  --ledger "$BENCHMARK_LEDGER" --output "$HOME/ehr-vm-e2b-fork-only.json"
 ```
 
 For an E2B template whose build metadata is not available to your project,

@@ -68,9 +68,16 @@ def _sweep_query() -> SandboxQuery:
 class VMBackend:
     """Own a disposable E2B microVM and its reset checkpoint."""
 
-    def __init__(self, template: str | None = None, *, run_id: str | None = None) -> None:
+    def __init__(
+        self,
+        template: str | None = None,
+        *,
+        run_id: str | None = None,
+        ttl_seconds: int = _TTL_SECONDS,
+    ) -> None:
         self.template = template
         self.run_id = run_id
+        self._ttl_seconds = ttl_seconds
         self._sandbox: Sandbox | None = None
         self._checkpoint: str | None = None
         self._fork_point: str | None = None
@@ -132,7 +139,10 @@ class VMBackend:
             raise RuntimeError("Only an environment that called reset() can fork.")
         checkpoint = self._fork_point
         seeds = _RANDOM.sample(range(2**53), n)
-        children = [VMBackend(self.template, run_id=self.run_id) for _ in seeds]
+        children = [
+            VMBackend(self.template, run_id=self.run_id, ttl_seconds=self._ttl_seconds)
+            for _ in seeds
+        ]
         completed: dict[int, tuple[VMBackend, BrowserDriver, int]] = {}
 
         def prepare(child: VMBackend, seed: int) -> str:
@@ -201,7 +211,7 @@ class VMBackend:
             metadata["charcot-run"] = self.run_id
         self._sandbox = _sandbox_class().create(
             template=reference,
-            timeout=_TTL_SECONDS,
+            timeout=self._ttl_seconds,
             metadata=metadata,
             allow_internet_access=False,
             network={
