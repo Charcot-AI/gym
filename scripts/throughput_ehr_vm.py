@@ -24,7 +24,12 @@ from charcot_gym.ehr_web.actions import Submit
 from charcot_gym.ehr_web.backends.daytona import TTL_MINUTES, DaytonaBackend
 from charcot_gym.ehr_web.backends.guest import bundled_tasks, task_digest
 from charcot_gym.ehr_web.backends.local import LocalBackend
-from charcot_gym.ehr_web.backends.vm import _TTL_SECONDS, E2B_PRICE_PER_VM_SECOND, VMBackend
+from charcot_gym.ehr_web.backends.vm import (
+    _TEMPLATE_PATTERN,
+    _TTL_SECONDS,
+    VMBackend,
+    e2b_price_per_vm_second,
+)
 from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
 from charcot_gym.ehr_web.oracle import run_oracle
 
@@ -48,6 +53,7 @@ class Run:
     run_id: str
     daytona_snapshot: str | None
     price: float
+    e2b_template: str | None = field(default=None, kw_only=True)
     vm_seconds: float = 0.0
     _lock: Lock = field(default_factory=Lock)
 
@@ -55,7 +61,7 @@ class Run:
         if self.name == "local":
             return LocalBackend()
         if self.name == "vm":
-            return VMBackend(run_id=self.run_id)
+            return VMBackend(self.e2b_template, run_id=self.run_id)
         return DaytonaBackend(self.daytona_snapshot, run_id=self.run_id)
 
     def record_usage(self, *backends):
@@ -192,6 +198,17 @@ def daytona_price(snapshot_name: str) -> float:
     return (snapshot.cpu * 0.0504 + snapshot.mem * 0.0162 + snapshot.disk * 0.000108) / 3600
 
 
+def e2b_price(template: str) -> float:
+    from e2b import Template
+
+    name, _, tag = template.rpartition(":")
+    builds = Template.list_builds(name, tags=[tag]).next_items()
+    if len(builds) != 1:
+        raise RuntimeError(f"Could not resolve the E2B template build: {template}")
+    build = builds[0]
+    return e2b_price_per_vm_second(build.cpu_count, build.memory_mb)
+
+
 def benchmark_tasks():
     tasks = bundled_tasks()
     return [tasks[task_id] for task_id in BENCHMARK_TASK_IDS]
@@ -264,10 +281,13 @@ def main():
         parser.error("--ledger is required for a paid backend")
     if name == "daytona" and not args.daytona_snapshot:
         parser.error("--daytona-snapshot or CHARCOT_EHR_DAYTONA_SNAPSHOT is required")
+    e2b_template = os.environ.get("CHARCOT_EHR_VM_TEMPLATE", "")
+    if name == "vm" and not _TEMPLATE_PATTERN.fullmatch(e2b_template):
+        parser.error("Set CHARCOT_EHR_VM_TEMPLATE to the digest-tagged E2B template.")
     price = (
         daytona_price(args.daytona_snapshot)
         if name == "daytona"
-        else E2B_PRICE_PER_VM_SECOND
+        else e2b_price(e2b_template)
         if name == "vm"
         else 0.0
     )
@@ -280,13 +300,11 @@ def main():
         "hardware": hardware(),
         "versions": {"python": platform.python_version(), "playwright": version("playwright")},
         "tasks": {task.id: task_digest(task) for task in tasks},
-        "template": os.environ.get("CHARCOT_EHR_VM_TEMPLATE")
-        if name == "vm"
-        else args.daytona_snapshot,
+        "template": e2b_template if name == "vm" else args.daytona_snapshot,
         "price_usd_per_vm_second": price if paid else None,
         "load": [],
     }
-    run = Run(name, run_id, args.daytona_snapshot, price)
+    run = Run(name, run_id, args.daytona_snapshot, price, e2b_template=e2b_template or None)
     worker_counts = () if args.fork_only else args.workers
     if paid:
         result["reserved_usd"] = reserve(

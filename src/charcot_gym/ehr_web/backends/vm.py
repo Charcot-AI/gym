@@ -39,9 +39,15 @@ _GUEST_COMMAND = "python -m charcot_gym.ehr_web.backends.guest"
 _STARTUP_MARGIN_SECONDS = 120
 _TTL_SECONDS = ceil(EPISODE_TIMEOUT) + _STARTUP_MARGIN_SECONDS
 _REQUEST_TIMEOUT = 25
-E2B_PRICE_PER_VM_SECOND = 0.000046
 _RANDOM = SystemRandom()
 _BUNDLED_TASKS = cache(bundled_tasks)
+
+
+def e2b_price_per_vm_second(vcpus: int, memory_mib: int) -> float:
+    return vcpus * 0.000014 + (memory_mib / 1024) * 0.0000045
+
+
+E2B_PRICE_PER_VM_SECOND = e2b_price_per_vm_second(2, 4096)
 
 
 def _sandbox_class() -> type[Sandbox]:
