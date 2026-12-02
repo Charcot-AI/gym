@@ -14,7 +14,7 @@ from charcot_gym.terminology import (
     ICD10_SYSTEM_URI,
 )
 from charcot_gym.verifier.contracts import Check, Score
-from charcot_gym.verifier.shared import _list, _mapping, _reference
+from charcot_gym.verifier.shared import _concept_codes, _list, _mapping, _reference
 
 RESOURCE_TYPES = frozenset(
     {
@@ -48,6 +48,8 @@ PATIENT_FIELDS = {
     "DeviceUsage": "patient",
     "FamilyMemberHistory": "patient",
 }
+
+_ABSENT_UNKNOWN_SYSTEM_URI = "http://hl7.org/fhir/uv/ips/CodeSystem/absent-unknown-uv-ips"
 
 
 class IpsSummaryVerifier:
@@ -372,11 +374,21 @@ def _accepted(value: Any, accepted: Any) -> bool:
 
 
 def _adherence_matches(resource: Mapping[str, Any], accepted: str) -> bool:
-    adherence = _mapping(resource.get("adherence"))
-    code = _mapping(adherence.get("code"))
-    return (
-        code.get("system") == "http://hl7.org/fhir/CodeSystem/medication-statement-adherence"
-        and code.get("code") == accepted
+    return _adherence_codes(resource) == {accepted}
+
+
+def _adherence_codes(resource: Mapping[str, Any]) -> set[str]:
+    # R5 types adherence.code as a CodeableConcept with a required binding, so the code
+    # alone carries the meaning; a lone Coding is accepted as the same statement.
+    return _concept_codes(_mapping(resource.get("adherence")).get("code"))
+
+
+def _is_allergy_absence(resource: Mapping[str, Any]) -> bool:
+    codings = _identity_codings(resource)
+    return bool(codings) and all(
+        (coding.get("system"), coding.get("code")) == ("http://snomed.info/sct", "716186003")
+        or coding.get("system") == _ABSENT_UNKNOWN_SYSTEM_URI
+        for coding in codings
     )
 
 
@@ -606,8 +618,11 @@ def _forbidden_matches(item: Mapping[str, Any], resource: Mapping[str, Any]) -> 
             for coding in _identity_codings(resource)
         )
     else:
+        # A global "no known allergies" statement records absence, not an affirmed allergy.
         identity_matches = (
-            item.get("trap") == "T4" and resource.get("resourceType") == "AllergyIntolerance"
+            item.get("trap") == "T4"
+            and resource.get("resourceType") == "AllergyIntolerance"
+            and not _is_allergy_absence(resource)
         )
     if not identity_matches:
         return False
@@ -616,10 +631,10 @@ def _forbidden_matches(item: Mapping[str, Any], resource: Mapping[str, Any]) -> 
         status = _code_values(resource.get("verificationStatus"))
         if not status.intersection(set(condition["verification_status"])):
             return False
-    if "adherence" in condition:
-        code = _mapping(_mapping(resource.get("adherence")).get("code")).get("code")
-        if code not in condition["adherence"]:
-            return False
+    if "adherence" in condition and not _adherence_codes(resource).intersection(
+        condition["adherence"]
+    ):
+        return False
     if condition.get("reaction_present") is True and not _list(resource.get("reaction")):
         return False
     if condition.get("reaction_present") is False and _list(resource.get("reaction")):
