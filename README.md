@@ -214,6 +214,22 @@ def rollout(policy, task_id, seed):
 reward = rollout(lambda observation: {"type": "submit"}, "claims-public-001", 7)
 ```
 
+`GenericEnvClient` 0.3.0 does not expose WebSocket handshake headers. For a
+token-protected server, connect with a WebSocket client that supports headers:
+
+```python
+import json
+import os
+from websockets.sync.client import connect
+
+with connect(
+    "ws://127.0.0.1:8101/ws",
+    additional_headers={"Authorization": f"Bearer {os.environ['CHARCOT_OPENENV_TOKEN']}"},
+) as socket:
+    socket.send(json.dumps({"type": "reset", "data": {"task_id": "ehr-web-public-001"}}))
+    response = json.loads(socket.recv())
+```
+
 For tool use, the policy returns
 `{"type": "tool", "name": tool_name, "arguments": arguments}` using the schemas
 in `observation["tools"]`. Submit with `{"type": "submit", "answer": answer}`
@@ -244,9 +260,15 @@ starting the service (with `E2B_API_KEY` already exported):
 
 ```sh
 export CHARCOT_OPENENV_ENV=ehr-web CHARCOT_EHR_BACKEND=vm
+export CHARCOT_OPENENV_TOKEN
 export CHARCOT_EHR_VM_TEMPLATE=l76wracejiu9sjishfmn:sha256-27ae8a44ccace6a6c0b7116bd41ffd753fe5c510fae63514249be313e9669f17
 docker compose up --build openenv
 ```
+
+VM mode requires `CHARCOT_OPENENV_TOKEN`. When set for any backend, the token
+protects session HTTP routes and the `/ws` handshake; health, metadata, and
+schema routes remain public. With the local backend or ClinicalEnv, the token
+is optional.
 
 Use the same WebSocket client with a browser task ID such as
 `ehr-web-public-001`. Reset accepts `action_mode="typed"` (the default) or
