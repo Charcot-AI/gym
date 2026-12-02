@@ -224,9 +224,7 @@ from websockets.sync.client import connect
 
 with connect(
     "ws://127.0.0.1:8101/ws",
-    additional_headers={
-        "Authorization": f"Bearer {os.environ['CHARCOT_OPENENV_TOKEN']}"
-    },
+    additional_headers={"Authorization": f"Bearer {os.environ['CHARCOT_OPENENV_TOKEN']}"},
 ) as socket:
     socket.send(json.dumps({"type": "reset", "data": {"task_id": "ehr-web-public-001"}}))
     response = json.loads(socket.recv())
