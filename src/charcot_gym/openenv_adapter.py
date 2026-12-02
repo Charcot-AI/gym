@@ -447,14 +447,13 @@ class _OpenEnvTokenMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] in {"http", "websocket"}:
             path = self._route_path(scope).rstrip("/") or "/"
-            is_public_http_path = (
-                scope["type"] == "http" and path in self._public_http_paths
-            )
+            is_public_http_path = scope["type"] == "http" and path in self._public_http_paths
             if not is_public_http_path and not self._authorized(scope):
                 if scope["type"] == "http":
                     response = JSONResponse(
                         {"detail": "Unauthorized"},
                         status_code=401,
+                        headers={"WWW-Authenticate": "Bearer"},
                     )
                     await response(scope, receive, send)
                 else:
