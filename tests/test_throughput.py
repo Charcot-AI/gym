@@ -12,6 +12,29 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.mark.parametrize("alias", ["same", "symlink", "hardlink"])
+def test_ehr_vm_benchmark_preserves_ledger_when_output_aliases_it(
+    alias, tmp_path, monkeypatch, capsys
+) -> None:
+    ledger = tmp_path / "budget.jsonl"
+    original = '{"reserved_usd": 1}\n'
+    ledger.write_text(original)
+    output = ledger if alias == "same" else tmp_path / "output.json"
+    if alias == "symlink":
+        output.symlink_to(ledger)
+    elif alias == "hardlink":
+        output.hardlink_to(ledger)
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    monkeypatch.setattr(
+        sys, "argv", ["throughput_ehr_vm.py", "vm", "--ledger", str(ledger), "--output", str(output)]
+    )
+    with pytest.raises(SystemExit) as error:
+        runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"), run_name="__main__")
+    assert error.value.code == 2
+    assert "--ledger and --output must refer to different files" in capsys.readouterr().err
+    assert ledger.read_text() == original
+
+
 def test_ehr_vm_benchmark_keeps_original_workload(monkeypatch) -> None:
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))

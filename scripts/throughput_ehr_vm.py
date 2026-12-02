@@ -225,6 +225,15 @@ def stop_run(_signum, _frame):
     raise KeyboardInterrupt
 
 
+def same_path(first: Path, second: Path) -> bool:
+    if first.resolve() == second.resolve():
+        return True
+    try:
+        return first.samefile(second)
+    except FileNotFoundError:
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("backend", choices=("local", "vm", "daytona"))
@@ -240,6 +249,8 @@ def main():
     )
     parser.add_argument("--sweep-run", help="only sweep this completed run ID")
     args = parser.parse_args()
+    if args.ledger is not None and same_path(args.ledger, args.output):
+        parser.error("--ledger and --output must refer to different files")
     name = args.backend
     signal.signal(signal.SIGTERM, stop_run)
     if args.sweep_run:
