@@ -125,6 +125,14 @@ def test_ehr_vm_benchmark_prices_the_selected_e2b_build(tmp_path, monkeypatch) -
         script["e2b_price"]("ehr:missing-tag")
 
 
+def test_ehr_vm_benchmark_measures_cleaned_up_failed_fork_children(monkeypatch) -> None:
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    script = runpy.run_path(str(ROOT / "scripts" / "throughput_ehr_vm.py"))
+    run = script["Run"]("vm", "failed-fork", None, 0.000046)
+    run.record_usage(SimpleNamespace(vm_seconds=5.0, failed_fork_vm_seconds=12.0))
+    assert run.vm_seconds == 17.0
+
+
 @pytest.mark.parametrize("workers", [4, 8])
 def test_ehr_vm_benchmark_workers_share_pending_episodes(workers, monkeypatch) -> None:
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))

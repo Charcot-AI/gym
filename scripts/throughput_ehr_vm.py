@@ -66,7 +66,11 @@ class Run:
 
     def record_usage(self, *backends):
         with self._lock:
-            self.vm_seconds += sum(getattr(backend, "vm_seconds", 0.0) for backend in backends)
+            self.vm_seconds += sum(
+                getattr(backend, "vm_seconds", 0.0)
+                + getattr(backend, "failed_fork_vm_seconds", 0.0)
+                for backend in backends
+            )
 
 
 class TimedEnv(EhrWebEnv):

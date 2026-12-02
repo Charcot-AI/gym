@@ -80,6 +80,7 @@ class VMBackend:
         self._started_at: float | None = None
         self.cold_start_seconds = 0.0
         self.vm_seconds = 0.0
+        self.failed_fork_vm_seconds = 0.0
 
     def reset(self, task: Task, seed: int, config: BrowserConfig) -> BrowserDriver:
         """Open the bundled synthetic task and checkpoint its initialized chart and browser."""
@@ -160,6 +161,7 @@ class VMBackend:
         except BaseException as error:
             for child in children:
                 child._cleanup("fork-failed")
+                self.failed_fork_vm_seconds += child.vm_seconds
             if isinstance(error, Exception):
                 raise BackendUnavailableError("The E2B EHR episode could not fork.") from error
             raise

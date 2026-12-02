@@ -205,11 +205,13 @@ def test_vm_fork_prepares_children_concurrently_and_cleans_up(
             with pytest.raises(BackendUnavailableError, match="could not fork") as error:
                 backend.fork(3)
             assert str(error.value.__cause__) == f"{failure} failed"
+            assert backend.failed_fork_vm_seconds > 0
             for driver in drivers:
                 driver.close.assert_called_once()
         else:
             forks = backend.fork(3)
             assert [seed for _, _, seed in forks] == [1, 2, 3]
+            assert backend.failed_fork_vm_seconds == 0
             assert [child._sandbox.traffic_access_token for child, _, _ in forks] == ["1", "2", "3"]
             for child, _, _ in forks:
                 child.close()
