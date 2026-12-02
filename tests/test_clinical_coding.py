@@ -552,6 +552,12 @@ def _with_untyped_diagnosis_code(task: Task) -> list[dict[str, Any]]:
     return [resource]
 
 
+def _with_expected_code_outside_coding(task: Task) -> list[dict[str, Any]]:
+    resource = condition_for(task, "I50.22")
+    resource["code"].update(system="http://hl7.org/fhir/sid/icd-10-cm", code="I50.32")
+    return [resource]
+
+
 def _with_wrong_child_code(task: Task) -> list[dict[str, Any]]:
     resource = condition_for(task, "I50.22")
     _status_strings(resource)
@@ -565,6 +571,7 @@ def _with_wrong_child_code(task: Task) -> list[dict[str, Any]]:
         _with_undocumented_ckd,
         _with_provisional_status,
         _with_untyped_diagnosis_code,
+        _with_expected_code_outside_coding,
         _with_wrong_child_code,
     ],
 )

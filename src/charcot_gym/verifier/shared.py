@@ -37,7 +37,7 @@ def _codings(value: Any) -> list[Mapping[str, Any]]:
             for item in (coding if isinstance(coding, list) else [coding])
             if isinstance(item, Mapping)
         )
-        if "code" in concept:
+        if coding is None and "code" in concept:
             found.append(concept)
     return found
 
