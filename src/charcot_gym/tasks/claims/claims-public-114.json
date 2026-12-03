@@ -289,14 +289,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-009"
-              }
-            ]
-          },
-          "date": "2025-02-10",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-009"
+            }
+          ],
+          "date": "2025-02-10T00:00:00Z",
           "id": "document-p-009",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -331,11 +329,10 @@
             "reference": "Patient/patient-p-009"
           },
           "id": "coverage-public-030",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-northstar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-northstar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -348,7 +345,6 @@
               "value": 27.0
             }
           },
-          "effectiveDateTime": "2025-02-10",
           "encounter": {
             "reference": "Encounter/encounter-p-009"
           },
@@ -358,6 +354,7 @@
               "text": "Insulin injection"
             }
           },
+          "occurenceDateTime": "2025-02-10",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -376,14 +373,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-009"
-              }
-            ]
-          },
-          "date": "2025-02-10",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-009"
+            }
+          ],
+          "date": "2025-02-10T00:00:00Z",
           "id": "visit-note-public-030",
           "language": "en-US",
           "resourceType": "DocumentReference",

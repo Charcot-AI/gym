@@ -389,6 +389,8 @@ def _system_code(value: Any, system: str) -> str | None:
 
 def _has_code(value: Any, code: Any) -> bool:
     if isinstance(value, dict):
+        if "concept" in value:
+            return _has_code(value["concept"], code)
         return any(
             isinstance(item, dict) and item.get("code") == code for item in value.get("coding", [])
         )

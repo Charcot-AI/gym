@@ -159,14 +159,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-009"
-              }
-            ]
-          },
-          "date": "2025-02-10",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-009"
+            }
+          ],
+          "date": "2025-02-10T00:00:00Z",
           "id": "document-p-009",
           "resourceType": "DocumentReference",
           "status": "current",

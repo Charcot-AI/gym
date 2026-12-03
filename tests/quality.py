@@ -1317,7 +1317,7 @@ def _claim_jw_container_unit_integrity(task: Task) -> list[str]:
         administrations = [
             resource
             for resource in _resources(task, "MedicationAdministration")
-            if str(resource.get("effectiveDateTime", "")).split("T", 1)[0] == date_of_service
+            if str(resource.get("occurenceDateTime", "")).split("T", 1)[0] == date_of_service
         ]
         for code in {item_code(item) for item in items}:
             terms = drug_terms.get(code)

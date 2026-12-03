@@ -71,14 +71,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-013"
-              }
-            ]
-          },
-          "date": "2025-03-06",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-013"
+            }
+          ],
+          "date": "2025-03-06T00:00:00Z",
           "id": "document-p-013",
           "resourceType": "DocumentReference",
           "status": "current",

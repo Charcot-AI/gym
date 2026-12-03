@@ -150,8 +150,8 @@ def _task(  # noqa: PLR0913, PLR0917
             "id": document_id,
             "status": "current",
             "subject": {"reference": f"Patient/{patient_id}"},
-            "context": {"encounter": [{"reference": f"Encounter/{encounter_id}"}]},
-            "date": facts.reported,
+            "context": [{"reference": f"Encounter/{encounter_id}"}],
+            "date": f"{facts.reported}T00:00:00Z",
             "content": [
                 {
                     "attachment": {

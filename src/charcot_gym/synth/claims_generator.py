@@ -269,8 +269,9 @@ def _convert_task(  # noqa: PLR0913, PLR0917
                     "resourceType": "Coverage",
                     "id": coverage_id,
                     "status": "active",
+                    "kind": "insurance",
                     "beneficiary": {"reference": f"Patient/{patient_id}"},
-                    "payor": [{"reference": f"Organization/{healthplan_id}"}],
+                    "insurer": {"reference": f"Organization/{healthplan_id}"},
                 }
             },
         ]
@@ -290,7 +291,7 @@ def _convert_task(  # noqa: PLR0913, PLR0917
                         "medication": {"concept": {"text": item["name"]}},
                         "subject": {"reference": f"Patient/{patient_id}"},
                         "encounter": {"reference": f"Encounter/{encounter_id}"},
-                        "effectiveDateTime": service_date,
+                        "occurenceDateTime": service_date,
                         "dosage": {
                             "dose": {"value": float(item["dose"]), "unit": item["dose_unit"]}
                         },
@@ -680,8 +681,8 @@ def _append_visit_note(  # noqa: PLR0913, PLR0917
                 "language": "en-US",
                 "type": {"coding": [{"system": LOINC_SYSTEM_URI, "code": "11506-3"}]},
                 "subject": {"reference": f"Patient/{patient_id}"},
-                "date": service_date,
-                "context": {"encounter": [{"reference": f"Encounter/{encounter_id}"}]},
+                "date": f"{service_date}T00:00:00Z",
+                "context": [{"reference": f"Encounter/{encounter_id}"}],
                 "content": [
                     {
                         "attachment": {

@@ -346,8 +346,8 @@ def _date_search_store() -> FHIRStore:
             "id": "document-date",
             "status": "current",
             "subject": {"reference": f"Patient/{patient_id}"},
-            "date": "2025-01-03",
-            "context": {"encounter": [{"reference": f"Encounter/{encounter_id}"}]},
+            "date": "2025-01-03T00:00:00Z",
+            "context": [{"reference": f"Encounter/{encounter_id}"}],
             "content": [{"attachment": {"contentType": "text/plain"}}],
         },
         {

@@ -45,7 +45,7 @@ REQUIRED_FIELDS = {
     "Appointment": ("status", "participant"),
     "DocumentReference": ("status", "content"),
     "Organization": (),
-    "Coverage": ("status", "beneficiary", "payor"),
+    "Coverage": ("status", "kind", "beneficiary"),
     "MedicationAdministration": ("status", "medication", "subject"),
     "MedicationStatement": ("status", "medication", "subject"),
     "QuestionnaireResponse": ("status", "subject"),
@@ -107,8 +107,7 @@ DATE_FIELDS = {
     "DocumentReference": (("date",),),
     "MedicationAdministration": (
         ("occurenceDateTime",),
-        ("occurrenceDateTime",),
-        ("effectiveDateTime",),
+        ("occurencePeriod", "start"),
     ),
     "ServiceRequest": (("authoredOn",),),
     "MedicationRequest": (("authoredOn",),),
@@ -118,7 +117,7 @@ DATE_FIELDS = {
     "QuestionnaireResponse": (("authored",),),
     "Claim": (("created",),),
     "DeviceUsage": (("dateAsserted",), ("timingDateTime",)),
-    "Procedure": (("performedDateTime",), ("performedPeriod", "start")),
+    "Procedure": (("occurrenceDateTime",), ("occurrencePeriod", "start")),
     "Immunization": (("occurrenceDateTime",),),
     "FamilyMemberHistory": (("date",),),
 }
@@ -337,6 +336,8 @@ class FHIRStore:
                 resource.get("clinicalStatus"), value
             )
         if name == "encounter":
+            if resource_type == "DocumentReference":
+                return _encounter_reference_matches(resource.get("context"), value)
             return _contains_encounter_reference(resource, value)
         if name == "date":
             date_values = value if isinstance(value, list) else [value]

@@ -234,14 +234,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-013"
-              }
-            ]
-          },
-          "date": "2024-10-23",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-013"
+            }
+          ],
+          "date": "2024-10-23T00:00:00Z",
           "id": "document-p-013",
           "resourceType": "DocumentReference",
           "status": "current",

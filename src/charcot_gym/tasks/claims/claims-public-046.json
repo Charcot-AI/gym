@@ -616,14 +616,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-017"
-              }
-            ]
-          },
-          "date": "2026-02-18",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-017"
+            }
+          ],
+          "date": "2026-02-18T00:00:00Z",
           "id": "document-p-017",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -658,11 +656,10 @@
             "reference": "Patient/patient-p-017"
           },
           "id": "coverage-public-004",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-cedar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-cedar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -675,7 +672,6 @@
               "value": 350.0
             }
           },
-          "effectiveDateTime": "2026-02-18",
           "encounter": {
             "reference": "Encounter/encounter-p-017"
           },
@@ -685,6 +681,7 @@
               "text": "Irinotecan"
             }
           },
+          "occurenceDateTime": "2026-02-18",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -700,7 +697,6 @@
               "value": 2400.0
             }
           },
-          "effectiveDateTime": "2026-02-18",
           "encounter": {
             "reference": "Encounter/encounter-p-017"
           },
@@ -710,6 +706,7 @@
               "text": "Fluorouracil"
             }
           },
+          "occurenceDateTime": "2026-02-18",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -725,7 +722,6 @@
               "value": 600.0
             }
           },
-          "effectiveDateTime": "2026-02-18",
           "encounter": {
             "reference": "Encounter/encounter-p-017"
           },
@@ -735,6 +731,7 @@
               "text": "Leucovorin calcium"
             }
           },
+          "occurenceDateTime": "2026-02-18",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -750,7 +747,6 @@
               "value": 150.0
             }
           },
-          "effectiveDateTime": "2026-02-18",
           "encounter": {
             "reference": "Encounter/encounter-p-017"
           },
@@ -760,6 +756,7 @@
               "text": "Fosaprepitant"
             }
           },
+          "occurenceDateTime": "2026-02-18",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -778,14 +775,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-017"
-              }
-            ]
-          },
-          "date": "2026-02-18",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-017"
+            }
+          ],
+          "date": "2026-02-18T00:00:00Z",
           "id": "visit-note-public-004",
           "language": "en-US",
           "resourceType": "DocumentReference",

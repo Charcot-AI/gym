@@ -673,6 +673,7 @@ name = "charcot-gym"
 version = "1.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "fhir-resources" },
     { name = "httpx" },
     { name = "pydantic" },
 ]
@@ -729,6 +730,7 @@ requires-dist = [
     { name = "e2b", marker = "extra == 'ehr-web-vm'", specifier = "==2.67.1" },
     { name = "fastapi", marker = "extra == 'ehr-web'", specifier = ">=0.115" },
     { name = "fastapi", marker = "extra == 'server'", specifier = ">=0.115" },
+    { name = "fhir-resources", specifier = "==8.4.0" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "openenv-core", marker = "extra == 'openenv'", specifier = "==0.3.0" },
     { name = "pillow", marker = "extra == 'ehr-web'", specifier = ">=11" },
@@ -1345,6 +1347,30 @@ server = [
     { name = "uvicorn" },
     { name = "watchfiles" },
     { name = "websockets" },
+]
+
+[[package]]
+name = "fhir-core"
+version = "1.1.13"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/97/95/c654136f5d910ecbc2727ae2fcb50430e10e0cfe743bfdccc8548a0e0e2c/fhir_core-1.1.13.tar.gz", hash = "sha256:8dfab89eddb534859a0e8c8bcfcac241f052d66821b0a761c1fcb35ceb12ea58", size = 41168, upload-time = "2026-11-30T20:14:26.799Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/60/2c/8ee4a9be1c973013fbe896c1f03ded7fc72dc9289acdd069ce1a2628852e/fhir_core-1.1.13-py3-none-any.whl", hash = "sha256:3207e6cfeb51277194d1c4b4ac8d1e9d8303e54d57be75d329d81bca8e15fa32", size = 35634, upload-time = "2026-11-30T20:14:25.442Z" },
+]
+
+[[package]]
+name = "fhir-resources"
+version = "8.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "fhir-core" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/62/7b/46413ec252843564b602d1d0d79bdc7966c37fa191442fd3831f70bea5a0/fhir_resources-8.4.0.tar.gz", hash = "sha256:41d463f3ff6ed36549e00b8c94f368c12ab04051d55ba6d580631a03b8550d75", size = 1625561, upload-time = "2026-11-30T22:24:23.24Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/fa/d5caf2805150864d78af525fc431887077d9f05602e22ac772a0bbcc6cbb/fhir_resources-8.4.0-py2.py3-none-any.whl", hash = "sha256:71db92b4475a4bb382cc810ef099b9af2366a69c1d3ee3484e29be2ef86a387e", size = 2289879, upload-time = "2026-11-30T22:24:20.034Z" },
 ]
 
 [[package]]

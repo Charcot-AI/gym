@@ -457,7 +457,7 @@ def _document(  # noqa: PLR0913
         "status": "current",
         "subject": {"reference": f"Patient/{patient_id}"},
         "date": f"{day.isoformat()}T{time}:00-05:00",
-        "context": {"encounter": [{"reference": f"Encounter/{encounter_id}"}]},
+        "context": [{"reference": f"Encounter/{encounter_id}"}],
         "content": [
             {
                 "attachment": {

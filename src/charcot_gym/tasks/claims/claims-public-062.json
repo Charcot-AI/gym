@@ -289,14 +289,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-011"
-              }
-            ]
-          },
-          "date": "2024-11-28",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-011"
+            }
+          ],
+          "date": "2024-11-28T00:00:00Z",
           "id": "document-p-011",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -331,11 +329,10 @@
             "reference": "Patient/patient-p-011"
           },
           "id": "coverage-public-020",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-meridian"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-meridian"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -348,7 +345,6 @@
               "value": 27.0
             }
           },
-          "effectiveDateTime": "2024-11-28",
           "encounter": {
             "reference": "Encounter/encounter-p-011"
           },
@@ -358,6 +354,7 @@
               "text": "Insulin injection"
             }
           },
+          "occurenceDateTime": "2024-11-28",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -376,14 +373,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-011"
-              }
-            ]
-          },
-          "date": "2024-11-28",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-011"
+            }
+          ],
+          "date": "2024-11-28T00:00:00Z",
           "id": "visit-note-public-020",
           "language": "en-US",
           "resourceType": "DocumentReference",

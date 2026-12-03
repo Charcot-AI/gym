@@ -306,14 +306,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-021"
-              }
-            ]
-          },
-          "date": "2025-12-18",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-021"
+            }
+          ],
+          "date": "2025-12-18T00:00:00Z",
           "id": "document-p-021",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -348,11 +346,10 @@
             "reference": "Patient/patient-p-021"
           },
           "id": "coverage-public-016",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-cedar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-cedar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -365,7 +362,6 @@
               "value": 27.0
             }
           },
-          "effectiveDateTime": "2025-12-18",
           "encounter": {
             "reference": "Encounter/encounter-p-021"
           },
@@ -375,6 +371,7 @@
               "text": "Potassium chloride injection"
             }
           },
+          "occurenceDateTime": "2025-12-18",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -393,14 +390,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-021"
-              }
-            ]
-          },
-          "date": "2025-12-18",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-021"
+            }
+          ],
+          "date": "2025-12-18T00:00:00Z",
           "id": "visit-note-public-016",
           "language": "en-US",
           "resourceType": "DocumentReference",

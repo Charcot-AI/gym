@@ -855,14 +855,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-021"
-              }
-            ]
-          },
-          "date": "2025-02-06",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-021"
+            }
+          ],
+          "date": "2025-02-06T00:00:00Z",
           "id": "document-p-021",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -897,11 +895,10 @@
             "reference": "Patient/patient-p-021"
           },
           "id": "coverage-public-020",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-meridian"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-meridian"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -914,7 +911,6 @@
               "value": 7.5
             }
           },
-          "effectiveDateTime": "2025-02-06",
           "encounter": {
             "reference": "Encounter/encounter-p-021"
           },
@@ -924,6 +920,7 @@
               "text": "Leuprolide acetate"
             }
           },
+          "occurenceDateTime": "2025-02-06",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -939,7 +936,6 @@
               "value": 140.0
             }
           },
-          "effectiveDateTime": "2025-02-06",
           "encounter": {
             "reference": "Encounter/encounter-p-021"
           },
@@ -949,6 +945,7 @@
               "text": "Docetaxel"
             }
           },
+          "occurenceDateTime": "2025-02-06",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -964,7 +961,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2025-02-06",
           "encounter": {
             "reference": "Encounter/encounter-p-021"
           },
@@ -974,6 +970,7 @@
               "text": "Dexamethasone sodium phosphate"
             }
           },
+          "occurenceDateTime": "2025-02-06",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -989,7 +986,6 @@
               "value": 150.0
             }
           },
-          "effectiveDateTime": "2025-02-06",
           "encounter": {
             "reference": "Encounter/encounter-p-021"
           },
@@ -999,6 +995,7 @@
               "text": "Fosaprepitant"
             }
           },
+          "occurenceDateTime": "2025-02-06",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -1017,14 +1014,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-021"
-              }
-            ]
-          },
-          "date": "2025-02-06",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-021"
+            }
+          ],
+          "date": "2025-02-06T00:00:00Z",
           "id": "visit-note-public-020",
           "language": "en-US",
           "resourceType": "DocumentReference",

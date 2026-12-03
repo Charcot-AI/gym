@@ -128,7 +128,7 @@ uv run --no-sync playwright install chromium
 uv run --no-sync python scripts/throughput_ehr_vm.py local \
   --output "$HOME/ehr-vm-local.json"
 
-export CHARCOT_EHR_VM_TEMPLATE=l76wracejiu9sjishfmn:sha256-27ae8a44ccace6a6c0b7116bd41ffd753fe5c510fae63514249be313e9669f17
+export CHARCOT_EHR_VM_TEMPLATE=l76wracejiu9sjishfmn:sha256-14d0fc1ff726093f414296e472c9d58adb7eecb1dfd663f84617ed07f343ab04
 .venv/bin/python scripts/throughput_ehr_vm.py vm \
   --ledger "$BENCHMARK_LEDGER" --output "$HOME/ehr-vm-e2b.json"
 

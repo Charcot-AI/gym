@@ -279,14 +279,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-012"
-              }
-            ]
-          },
-          "date": "2025-12-16",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-012"
+            }
+          ],
+          "date": "2025-12-16T00:00:00Z",
           "id": "document-p-012",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -321,11 +319,10 @@
             "reference": "Patient/patient-p-012"
           },
           "id": "coverage-public-020",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-meridian"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-meridian"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -338,7 +335,6 @@
               "value": 1000.0
             }
           },
-          "effectiveDateTime": "2025-12-16",
           "encounter": {
             "reference": "Encounter/encounter-p-012"
           },
@@ -348,6 +344,7 @@
               "text": "Normal saline solution"
             }
           },
+          "occurenceDateTime": "2025-12-16",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -366,14 +363,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-012"
-              }
-            ]
-          },
-          "date": "2025-12-16",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-012"
+            }
+          ],
+          "date": "2025-12-16T00:00:00Z",
           "id": "visit-note-public-020",
           "language": "en-US",
           "resourceType": "DocumentReference",

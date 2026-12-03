@@ -289,14 +289,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-022"
-              }
-            ]
-          },
-          "date": "2025-09-01",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-022"
+            }
+          ],
+          "date": "2025-09-01T00:00:00Z",
           "id": "document-p-022",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -331,11 +329,10 @@
             "reference": "Patient/patient-p-022"
           },
           "id": "coverage-public-019",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-cedar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-cedar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -348,7 +345,6 @@
               "value": 27.0
             }
           },
-          "effectiveDateTime": "2025-09-01",
           "encounter": {
             "reference": "Encounter/encounter-p-022"
           },
@@ -358,6 +354,7 @@
               "text": "Insulin injection"
             }
           },
+          "occurenceDateTime": "2025-09-01",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -376,14 +373,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-022"
-              }
-            ]
-          },
-          "date": "2025-09-01",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-022"
+            }
+          ],
+          "date": "2025-09-01T00:00:00Z",
           "id": "visit-note-public-019",
           "language": "en-US",
           "resourceType": "DocumentReference",

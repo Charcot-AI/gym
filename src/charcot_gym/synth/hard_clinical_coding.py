@@ -606,7 +606,7 @@ def _task(  # noqa: PLR0913, PLR0917
         "resourceType": "Encounter",
         "id": encounter_id,
         "status": "completed",
-        "class": {"system": V3_ACT_CODE_SYSTEM_URI, "code": "AMB"},
+        "class": [{"coding": [{"system": V3_ACT_CODE_SYSTEM_URI, "code": "AMB"}]}],
         "subject": {"reference": f"Patient/{patient_id}"},
         "actualPeriod": {"start": visit_date.isoformat()},
     }

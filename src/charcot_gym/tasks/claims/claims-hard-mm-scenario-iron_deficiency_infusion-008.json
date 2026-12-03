@@ -382,11 +382,10 @@
             "reference": "Patient/patient-p-008"
           },
           "id": "coverage-public-1008",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-meridian"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-meridian"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -399,7 +398,6 @@
               "value": 200.0
             }
           },
-          "effectiveDateTime": "2024-10-28",
           "encounter": {
             "reference": "Encounter/encounter-p-008"
           },
@@ -409,6 +407,7 @@
               "text": "Iron sucrose"
             }
           },
+          "occurenceDateTime": "2024-10-28",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {

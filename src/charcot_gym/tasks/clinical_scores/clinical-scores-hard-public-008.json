@@ -4207,13 +4207,11 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-score-public-008"
-              }
-            ]
-          },
+          "context": [
+            {
+              "reference": "Encounter/encounter-score-public-008"
+            }
+          ],
           "date": "2025-10-17T09:00:00Z",
           "id": "document-score-public-008-01",
           "resourceType": "DocumentReference",

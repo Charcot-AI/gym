@@ -612,14 +612,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-036"
-              }
-            ]
-          },
-          "date": "2024-08-16",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-036"
+            }
+          ],
+          "date": "2024-08-16T00:00:00Z",
           "id": "document-p-036",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -654,11 +652,10 @@
             "reference": "Patient/patient-p-036"
           },
           "id": "coverage-public-015",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-northstar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-northstar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -671,7 +668,6 @@
               "value": 130.0
             }
           },
-          "effectiveDateTime": "2024-08-16",
           "encounter": {
             "reference": "Encounter/encounter-p-036"
           },
@@ -681,6 +677,7 @@
               "text": "Oxaliplatin"
             }
           },
+          "occurenceDateTime": "2024-08-16",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -696,7 +693,6 @@
               "value": 2400.0
             }
           },
-          "effectiveDateTime": "2024-08-16",
           "encounter": {
             "reference": "Encounter/encounter-p-036"
           },
@@ -706,6 +702,7 @@
               "text": "Fluorouracil"
             }
           },
+          "occurenceDateTime": "2024-08-16",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -721,7 +718,6 @@
               "value": 600.0
             }
           },
-          "effectiveDateTime": "2024-08-16",
           "encounter": {
             "reference": "Encounter/encounter-p-036"
           },
@@ -731,6 +727,7 @@
               "text": "Leucovorin calcium"
             }
           },
+          "occurenceDateTime": "2024-08-16",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -746,7 +743,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2024-08-16",
           "encounter": {
             "reference": "Encounter/encounter-p-036"
           },
@@ -756,6 +752,7 @@
               "text": "Ondansetron hydrochloride"
             }
           },
+          "occurenceDateTime": "2024-08-16",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -774,14 +771,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-036"
-              }
-            ]
-          },
-          "date": "2024-08-16",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-036"
+            }
+          ],
+          "date": "2024-08-16T00:00:00Z",
           "id": "visit-note-public-015",
           "language": "en-US",
           "resourceType": "DocumentReference",

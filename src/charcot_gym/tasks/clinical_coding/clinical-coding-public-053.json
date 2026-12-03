@@ -125,14 +125,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-011"
-              }
-            ]
-          },
-          "date": "2024-11-28",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-011"
+            }
+          ],
+          "date": "2024-11-28T00:00:00Z",
           "id": "document-p-011",
           "resourceType": "DocumentReference",
           "status": "current",

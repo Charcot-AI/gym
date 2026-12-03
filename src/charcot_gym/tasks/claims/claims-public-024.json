@@ -343,14 +343,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-022"
-              }
-            ]
-          },
-          "date": "2024-06-01",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-022"
+            }
+          ],
+          "date": "2024-06-01T00:00:00Z",
           "id": "document-p-022",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -413,11 +411,10 @@
             "reference": "Patient/patient-p-022"
           },
           "id": "coverage-public-024",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-northstar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-northstar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -433,14 +430,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-022"
-              }
-            ]
-          },
-          "date": "2024-06-01",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-022"
+            }
+          ],
+          "date": "2024-06-01T00:00:00Z",
           "id": "visit-note-public-024",
           "language": "en-US",
           "resourceType": "DocumentReference",

@@ -306,14 +306,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-041"
-              }
-            ]
-          },
-          "date": "2024-04-24",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-041"
+            }
+          ],
+          "date": "2024-04-24T00:00:00Z",
           "id": "document-p-041",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -348,11 +346,10 @@
             "reference": "Patient/patient-p-041"
           },
           "id": "coverage-public-019",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-cedar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-cedar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -365,7 +362,6 @@
               "value": 1000.0
             }
           },
-          "effectiveDateTime": "2024-04-24",
           "encounter": {
             "reference": "Encounter/encounter-p-041"
           },
@@ -375,6 +371,7 @@
               "text": "Normal saline solution"
             }
           },
+          "occurenceDateTime": "2024-04-24",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -393,14 +390,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-041"
-              }
-            ]
-          },
-          "date": "2024-04-24",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-041"
+            }
+          ],
+          "date": "2024-04-24T00:00:00Z",
           "id": "visit-note-public-019",
           "language": "en-US",
           "resourceType": "DocumentReference",

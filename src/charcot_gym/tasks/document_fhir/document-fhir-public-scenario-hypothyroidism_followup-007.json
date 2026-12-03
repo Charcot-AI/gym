@@ -135,14 +135,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-007"
-              }
-            ]
-          },
-          "date": "2024-10-03",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-007"
+            }
+          ],
+          "date": "2024-10-03T00:00:00Z",
           "id": "document-p-007",
           "resourceType": "DocumentReference",
           "status": "current",

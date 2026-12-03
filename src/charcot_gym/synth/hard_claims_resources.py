@@ -260,8 +260,9 @@ def _coverage_resource(resource_id: str, patient_id: str, plan_id: str) -> dict[
         "resourceType": "Coverage",
         "id": resource_id,
         "status": "active",
+        "kind": "insurance",
         "beneficiary": {"reference": f"Patient/{patient_id}"},
-        "payor": [{"reference": f"Organization/{plan_id}"}],
+        "insurer": {"reference": f"Organization/{plan_id}"},
         "period": {"start": "2020-01-01", "end": "2027-12-31"},
     }
 
@@ -291,8 +292,8 @@ def _document(
         "status": "current",
         "description": title,
         "subject": {"reference": f"Patient/{patient_id}"},
-        "date": service_date.isoformat(),
-        "context": {"encounter": [{"reference": f"Encounter/{encounter_id}"}]},
+        "date": f"{service_date.isoformat()}T00:00:00Z",
+        "context": [{"reference": f"Encounter/{encounter_id}"}],
         "content": [
             {
                 "attachment": {
@@ -322,7 +323,7 @@ def _medication_administration(
         "medication": {"concept": {"text": item["name"]}},
         "subject": {"reference": f"Patient/{patient_id}"},
         "encounter": {"reference": f"Encounter/{encounter_id}"},
-        "effectiveDateTime": service_date.isoformat(),
+        "occurenceDateTime": service_date.isoformat(),
         "dosage": {"dose": {"value": float(item["dose"]), "unit": item["dose_unit"]}},
     }
 

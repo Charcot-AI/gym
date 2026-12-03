@@ -327,22 +327,26 @@ def _ips_summary_resources(task: Task) -> list[dict[str, Any]]:
             )
         elif kind == "medication":
             dosage_text = " ".join(str(term) for term in attributes.get("dose_must_contain", []))
+            dosage: dict[str, Any] = {}
+            if dosage_text:
+                dosage["text"] = dosage_text
+            if attributes.get("as_needed"):
+                dosage["asNeeded"] = True
             resources.append(
                 {
                     "resourceType": "MedicationStatement",
                     "status": "recorded",
                     "medication": {"concept": {"text": label}},
                     "subject": patient,
-                    "dosage": [
-                        {
-                            "text": dosage_text,
-                            **({"asNeeded": True} if attributes.get("as_needed") else {}),
-                        }
-                    ],
+                    **({"dosage": [dosage]} if dosage else {}),
                     "adherence": {
                         "code": {
-                            "system": "http://hl7.org/fhir/CodeSystem/medication-statement-adherence",
-                            "code": _first_value(attributes.get("adherence"), "taking"),
+                            "coding": [
+                                {
+                                    "system": "http://hl7.org/fhir/CodeSystem/medication-statement-adherence",
+                                    "code": _first_value(attributes.get("adherence"), "taking"),
+                                }
+                            ],
                         }
                     },
                 }
@@ -372,7 +376,15 @@ def _ips_summary_resources(task: Task) -> list[dict[str, Any]]:
                 {
                     "resourceType": "AllergyIntolerance",
                     "patient": patient,
-                    "code": {"coding": [{"system": system, "code": code, "display": label}]},
+                    "code": {
+                        "coding": [
+                            {
+                                "system": system,
+                                "code": code,
+                                **({"display": label} if label else {}),
+                            }
+                        ]
+                    },
                 }
             )
         elif kind == "device":
@@ -390,8 +402,8 @@ def _ips_summary_resources(task: Task) -> list[dict[str, Any]]:
                     {
                         "resourceType": "Device",
                         "id": device_id,
-                        "type": {"text": label},
-                        "name": [{"value": label, "type": {"text": "user-friendly-name"}}],
+                        "type": [{"text": label}],
+                        "name": [{"value": label, "type": "user-friendly-name"}],
                     },
                     {
                         "resourceType": "DeviceUsage",
@@ -408,7 +420,7 @@ def _ips_summary_resources(task: Task) -> list[dict[str, Any]]:
                     "status": "completed",
                     "subject": patient,
                     "code": {"text": label},
-                    "performedDateTime": task.metadata.get("encounter_date", "2026-01-01"),
+                    "occurrenceDateTime": task.metadata.get("encounter_date", "2026-01-01"),
                 }
             )
         elif kind == "immunization":
@@ -420,7 +432,7 @@ def _ips_summary_resources(task: Task) -> list[dict[str, Any]]:
                     "patient": patient,
                     "vaccineCode": {"text": label},
                     "occurrenceDateTime": task.metadata.get("encounter_date", "2026-01-01"),
-                    "protocolApplied": [{"doseNumberPositiveInt": count}],
+                    "protocolApplied": [{"doseNumber": str(count)}],
                 }
             )
     return resources

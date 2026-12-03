@@ -55,7 +55,7 @@ def _prepare_lab_task(task: dict[str, Any]) -> None:
                 "patient_id": resource.get("subject", {})
                 .get("reference", "")
                 .removeprefix("Patient/"),
-                "received_at": resource["date"],
+                "received_at": resource["date"].split("T", 1)[0],
                 "source": source,
                 "title": resource.get("description", "Laboratory report"),
                 "content": text,
@@ -101,9 +101,7 @@ def _prepare_claims_task(task: dict[str, Any]) -> None:
         resource = entry["resource"]
         kind = resource.get("resourceType")
         if kind == "Coverage":
-            plan_id = (
-                resource.get("payor", [{}])[0].get("reference", "").removeprefix("Organization/")
-            )
+            plan_id = resource.get("insurer", {}).get("reference", "").removeprefix("Organization/")
             portal["eligibility"][resource["id"]] = {
                 "plan_name": orgs.get(plan_id, plan_id),
                 "active_dates": resource.get("period", {}),
@@ -190,7 +188,7 @@ def _prepare_claims_task(task: dict[str, Any]) -> None:
                     {
                         "document_id": resource["id"],
                         "patient_id": patient_id,
-                        "received_at": resource["date"],
+                        "received_at": resource["date"].split("T", 1)[0],
                         "source": source,
                         "title": title,
                         "content": text,
@@ -295,7 +293,7 @@ def _current_units(entries: list[dict[str, Any]], patient_id: str) -> int:
         if (
             resource.get("resourceType") == "MedicationAdministration"
             and resource.get("subject", {}).get("reference") == f"Patient/{patient_id}"
-            and resource.get("effectiveDateTime")
+            and resource.get("occurenceDateTime")
         ):
             return int(resource.get("dosage", {}).get("dose", {}).get("value", 1))
     return 1

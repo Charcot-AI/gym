@@ -367,7 +367,7 @@ def test_hard_claim_regimens_conditions_doses_units_vials_and_links_are_derivabl
         administrations = {
             item["medication"]["concept"]["text"]: item
             for item in resources(task, "MedicationAdministration")
-            if item["effectiveDateTime"] == claim["created"]
+            if item["occurenceDateTime"] == claim["created"]
         }
         _, mar = document(task, "Pharmacy/MAR record")
         assert f"Mosteller BSA: {bsa:.3f} m²" in mar
@@ -470,7 +470,7 @@ def test_hard_claim_regimens_conditions_doses_units_vials_and_links_are_derivabl
         for forbidden in task.gold["forbidden_items"]:
             assert any(
                 item["resourceType"] == "MedicationAdministration"
-                and item["effectiveDateTime"] == forbidden["servicedDate"]
+                and item["occurenceDateTime"] == forbidden["servicedDate"]
                 for item in chart
             )
             assert any(
@@ -516,7 +516,7 @@ def test_hard_claim_msp_inputs_determine_order_and_age() -> None:
             for item in resources(task, "Coverage")
             if f"Coverage/{item['id']}" == claim["insurance"][0]["coverage"]["reference"]
         )
-        primary_plan = primary_coverage["payor"][0]["reference"]
+        primary_plan = primary_coverage["insurer"]["reference"]
         is_northstar = primary_plan.endswith(
             ("healthplan-northstar", "healthplan-northstar-select")
         )

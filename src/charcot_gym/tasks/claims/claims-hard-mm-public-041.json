@@ -4223,11 +4223,10 @@
             "reference": "Patient/patient-hard-claims-public-020"
           },
           "id": "coverage-employer-public-020",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-northstar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-northstar"
+          },
+          "kind": "insurance",
           "period": {
             "end": "2027-12-31",
             "start": "2020-01-01"
@@ -4242,11 +4241,10 @@
             "reference": "Patient/patient-hard-claims-public-020"
           },
           "id": "coverage-medicare-public-020",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-medicare"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-medicare"
+          },
+          "kind": "insurance",
           "period": {
             "end": "2027-12-31",
             "start": "2020-01-01"
@@ -4288,14 +4286,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-hard-claims-public-020"
-              }
-            ]
-          },
-          "date": "2026-04-30",
+          "context": [
+            {
+              "reference": "Encounter/encounter-hard-claims-public-020"
+            }
+          ],
+          "date": "2026-04-30T00:00:00Z",
           "description": "Clinic billing SOP",
           "id": "clinic-billing-sop-public-020",
           "resourceType": "DocumentReference",
@@ -4313,7 +4309,6 @@
               "value": 165.0
             }
           },
-          "effectiveDateTime": "2026-04-30",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-020"
           },
@@ -4323,6 +4318,7 @@
               "text": "Docetaxel"
             }
           },
+          "occurenceDateTime": "2026-04-30",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -4338,7 +4334,6 @@
               "value": 165.0
             }
           },
-          "effectiveDateTime": "2026-04-09",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-020"
           },
@@ -4348,6 +4343,7 @@
               "text": "Docetaxel"
             }
           },
+          "occurenceDateTime": "2026-04-09",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -4363,7 +4359,6 @@
               "value": 1320.0
             }
           },
-          "effectiveDateTime": "2026-04-30",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-020"
           },
@@ -4373,6 +4368,7 @@
               "text": "Cyclophosphamide"
             }
           },
+          "occurenceDateTime": "2026-04-30",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -4388,7 +4384,6 @@
               "value": 1320.0
             }
           },
-          "effectiveDateTime": "2026-04-09",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-020"
           },
@@ -4398,6 +4393,7 @@
               "text": "Cyclophosphamide"
             }
           },
+          "occurenceDateTime": "2026-04-09",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -4413,7 +4409,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2026-04-30",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-020"
           },
@@ -4423,6 +4418,7 @@
               "text": "Ondansetron"
             }
           },
+          "occurenceDateTime": "2026-04-30",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -4438,7 +4434,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2026-04-09",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-020"
           },
@@ -4448,6 +4443,7 @@
               "text": "Ondansetron"
             }
           },
+          "occurenceDateTime": "2026-04-09",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {

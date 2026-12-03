@@ -196,7 +196,7 @@ class _Chart:
             ],
         }
         if days_ago == 0:
-            resource["context"] = {"encounter": [{"reference": f"Encounter/{self.encounter_id}"}]}
+            resource["context"] = [{"reference": f"Encounter/{self.encounter_id}"}]
         self.resources.append(resource)
         reference = f"DocumentReference/{resource['id']}"
         offset = sum(len(part) + 1 for part in header)
