@@ -280,7 +280,7 @@ starting the service (with `E2B_API_KEY` already exported):
 ```sh
 export CHARCOT_OPENENV_ENV=ehr-web CHARCOT_EHR_BACKEND=vm
 export CHARCOT_OPENENV_TOKEN
-export CHARCOT_EHR_VM_TEMPLATE=l76wracejiu9sjishfmn:sha256-27ae8a44ccace6a6c0b7116bd41ffd753fe5c510fae63514249be313e9669f17
+export CHARCOT_EHR_VM_TEMPLATE=l76wracejiu9sjishfmn:sha256-14d0fc1ff726093f414296e472c9d58adb7eecb1dfd663f84617ed07f343ab04
 docker compose up --build openenv
 ```
 
