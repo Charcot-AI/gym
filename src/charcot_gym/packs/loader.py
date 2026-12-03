@@ -5,7 +5,7 @@ from copy import deepcopy
 from datetime import datetime
 from importlib.resources import files
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -154,19 +154,28 @@ class Pack:
     def store(self, family: str, store: FHIRStore, *, subject: str) -> PatientStore:
         """Expose the family capabilities for an already-authorized patient."""
         config = self.family(family)
-        _, initial = self._pathways[config.pathway]
         return PatientStore(
             store,
             subject=subject,
             readable=config.readable,
             writable=config.writable,
-            shared_resources=(
-                *self._spec.terminology,
-                *self._spec.activities,
-                *(pathway.plan for pathway in self._spec.pathways),
-                *self._artifacts.values(),
-                *(entry["resource"] for entry in initial.bundle["entry"]),
-            ),
+            shared_resources=self._shared_resources(config),
+        )
+
+    def open_store(self, family: str, bundle: dict[str, Any], *, seed: int = 0) -> FHIRStore:
+        """Reopen a collection bundle with the family's local reference context."""
+        return FHIRStore(
+            bundle, seed=seed, shared_resources=self._shared_resources(self.family(family))
+        )
+
+    def _shared_resources(self, config: FamilySpec) -> Iterable[FhirResource]:
+        _, initial = self._pathways[config.pathway]
+        return (
+            *self._spec.terminology,
+            *self._spec.activities,
+            *(pathway.plan for pathway in self._spec.pathways),
+            *self._artifacts.values(),
+            *(entry["resource"] for entry in initial.bundle["entry"]),
         )
 
     def actor_context(

@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from charcot_gym.fhir_validation import FHIRValidationError, ReferenceCheck, require_valid_resource
 
@@ -184,10 +185,49 @@ def _reject_read_only_artifact(resource_type: object) -> None:
         )
 
 
+class SharedReferences:
+    """Index trusted pack references without adding them to a store's readable state."""
+
+    def __init__(self, resources: Iterable[dict[str, Any]]) -> None:
+        self.ids: set[tuple[str, str]] = set()
+        self._urls: set[tuple[str, str]] = set()
+        for resource in resources:
+            kind, resource_id = resource.get("resourceType"), resource.get("id")
+            if not isinstance(kind, str):
+                continue
+            if kind in SHARED_REFERENCE_TYPES | CANONICAL_REFERENCE_TYPES and isinstance(
+                resource_id, str
+            ):
+                self.ids.add((kind, resource_id))
+            if kind in CANONICAL_REFERENCE_TYPES and isinstance(url := resource.get("url"), str):
+                self._urls.add((kind, url))
+                if isinstance(version := resource.get("version"), str):
+                    self._urls.add((kind, f"{url}|{version}"))
+
+    def resolves_canonical(self, store: FHIRStore, reference: str, targets: frozenset[str]) -> bool:
+        """Match only local canonical URLs, with an exact version when supplied."""
+        url, has_version, version = reference.partition("|")
+        return any(
+            (kind, reference) in self._urls
+            or any(
+                resource.get("url") == url
+                and (not has_version or resource.get("version") == version)
+                for resource in store.search(kind)
+            )
+            for kind in targets
+        )
+
+
 class FHIRStore:
     """Store isolated resource copies and validate local resource references."""
 
-    def __init__(self, bundle: dict[str, Any], seed: int = 0) -> None:
+    def __init__(
+        self,
+        bundle: dict[str, Any],
+        seed: int = 0,
+        *,
+        shared_resources: Iterable[dict[str, Any]] | None = None,
+    ) -> None:
         if bundle.get("resourceType") != "Bundle":
             raise ValueError("FHIR store must be seeded with a Bundle")
         self._seed = seed
@@ -211,8 +251,9 @@ class FHIRStore:
             if key in self._resources:
                 raise ValueError(f"duplicate resource: {resource_type}/{resource_id}")
             self._resources[key] = resource
+        shared = SharedReferences(shared_resources) if shared_resources is not None else None
         for resource in self._resources.values():
-            self._validate(resource)
+            self._validate(resource, shared=shared)
 
     def reseed(self, seed: int) -> None:
         """Change the namespace for future IDs without changing existing resources."""
@@ -341,7 +382,11 @@ class FHIRStore:
                 return resource_id
 
     def _validate(
-        self, resource: dict[str, Any], *, check_reference: ReferenceCheck | None = None
+        self,
+        resource: dict[str, Any],
+        *,
+        check_reference: ReferenceCheck | None = None,
+        shared: SharedReferences | None = None,
     ) -> None:
         resource_type = resource.get("resourceType")
         if resource_type not in SUPPORTED_TYPES:
@@ -361,9 +406,11 @@ class FHIRStore:
             raise ValueError("Observation requires a value[x] field")
         if resource_type in {"Observation", "Condition"} and not _has_code(resource.get("code")):
             raise ValueError(f"{resource_type}.code must contain a coding")
-        self._validate_references(resource, check_reference)
+        self._validate_references(resource, check_reference, shared)
 
-    def _validate_references(self, value: Any, check_reference: ReferenceCheck | None) -> None:
+    def _validate_references(
+        self, value: Any, check_reference: ReferenceCheck | None, shared: SharedReferences | None
+    ) -> None:
         if isinstance(value, dict):
             reference = value.get("reference")
             if reference is not None:
@@ -371,16 +418,27 @@ class FHIRStore:
                     if check_reference is not None:
                         check_reference(reference, None)
                     else:
-                        match = REFERENCE_PATTERN.fullmatch(reference)
-                        if match is None or (match.group(1), match.group(2)) not in self._resources:
+                        if not self._resolves_reference(reference, shared):
                             raise ValueError(f"reference does not resolve: {reference}")
                 elif not isinstance(reference, dict):
                     raise ValueError("FHIR reference must be a string")
             for nested in value.values():
-                self._validate_references(nested, check_reference)
+                self._validate_references(nested, check_reference, shared)
         elif isinstance(value, list):
             for nested in value:
-                self._validate_references(nested, check_reference)
+                self._validate_references(nested, check_reference, shared)
+
+    def _resolves_reference(self, reference: str, shared: SharedReferences | None) -> bool:
+        if match := REFERENCE_PATTERN.fullmatch(reference):
+            key = (match.group(1), match.group(2))
+            return key in self._resources or (
+                shared is not None and key[0] in SHARED_REFERENCE_TYPES and key in shared.ids
+            )
+        return (
+            shared is not None
+            and bool(urlsplit(reference).scheme)
+            and shared.resolves_canonical(self, reference, CANONICAL_REFERENCE_TYPES)
+        )
 
     @staticmethod
     def _matches_param(resource_type: str, resource: dict[str, Any], name: str, value: Any) -> bool:

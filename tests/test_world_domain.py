@@ -340,6 +340,44 @@ def test_resolving_pack_only_shared_references_allow_patient_writes(reference):
     assert store.create(candidate)["resourceType"] == "Observation"
 
 
+def test_snapshot_reopens_with_pack_only_and_bundle_canonical_references():
+    pack = outpatient_oncology()
+    bundle = _raw_store(pack).snapshot()
+    bundle["entry"].append(
+        {
+            "resource": {
+                "resourceType": "ConceptMap",
+                "id": "local-map",
+                "url": "https://example.org/maps/local",
+                "status": "active",
+            }
+        }
+    )
+    raw = FHIRStore(bundle)
+    store = pack.store(FAMILY, raw, subject=SUBJECT)
+    sample = raw.read("Observation", "simulation-1")
+    for reference in (
+        "InsurancePlan/outpatient-plan",
+        "https://charcot.ai/gym/Questionnaire/oncology-evidence|1",
+        "https://example.org/maps/local",
+    ):
+        created = store.create(
+            sample
+            | {
+                "extension": [
+                    {"url": "https://example.org/link", "valueReference": {"reference": reference}}
+                ]
+            }
+        )
+        assert created["resourceType"] == "Observation"
+    snapshot = raw.snapshot()
+    with pytest.raises(ValueError, match="reference does not resolve"):
+        FHIRStore(snapshot)
+    reopened = pack.open_store(FAMILY, snapshot)
+    assert reopened.snapshot() == snapshot
+    assert reopened.search("InsurancePlan") == []
+
+
 @pytest.mark.parametrize(
     "reference",
     [

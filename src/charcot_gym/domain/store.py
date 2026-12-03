@@ -11,6 +11,7 @@ from charcot_gym.fhir_store import (
     REFERENCE_PATTERN,
     SHARED_REFERENCE_TYPES,
     FHIRStore,
+    SharedReferences,
 )
 from charcot_gym.fhir_validation import FHIRValidationError
 
@@ -37,20 +38,7 @@ class PatientStore:
         self._subject = subject
         self._readable = readable
         self._writable = writable
-        self._shared_ids: set[tuple[str, str]] = set()
-        self._canonical_urls: set[tuple[str, str]] = set()
-        for resource in shared_resources:
-            kind, resource_id = resource.get("resourceType"), resource.get("id")
-            if not isinstance(kind, str):
-                continue
-            if kind in SHARED_REFERENCE_TYPES | CANONICAL_REFERENCE_TYPES and isinstance(
-                resource_id, str
-            ):
-                self._shared_ids.add((kind, resource_id))
-            if kind in CANONICAL_REFERENCE_TYPES and isinstance(url := resource.get("url"), str):
-                self._canonical_urls.add((kind, url))
-                if isinstance(version := resource.get("version"), str):
-                    self._canonical_urls.add((kind, f"{url}|{version}"))
+        self._shared = SharedReferences(shared_resources)
 
     @property
     def subject(self) -> str:
@@ -135,7 +123,7 @@ class PatientStore:
             kind, resource_id = match.groups()
             shared = SHARED_REFERENCE_TYPES if canonical_targets is None else targets
             if kind in shared:
-                if (kind, resource_id) in self._shared_ids:
+                if (kind, resource_id) in self._shared.ids:
                     return
                 try:
                     self._store.read(kind, resource_id)
@@ -149,18 +137,8 @@ class PatientStore:
                     return
                 if self.read(kind, resource_id)["resourceType"] != "OperationOutcome":
                     return
-        elif urlsplit(reference).scheme and self._resolves_canonical(reference, targets):
+        elif urlsplit(reference).scheme and self._shared.resolves_canonical(
+            self._store, reference, targets
+        ):
             return
         raise _ReferenceScopeError
-
-    def _resolves_canonical(self, reference: str, targets: frozenset[str]) -> bool:
-        url, has_version, version = reference.partition("|")
-        return any(
-            (kind, reference) in self._canonical_urls
-            or any(
-                resource.get("url") == url
-                and (not has_version or resource.get("version") == version)
-                for resource in self._store.search(kind)
-            )
-            for kind in targets
-        )
