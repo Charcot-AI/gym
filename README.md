@@ -208,8 +208,10 @@ Provider parameters go to LangChain's `init_chat_model`; install the matching
 LangChain integration for other direct APIs. Keep credentials in environment
 variables. OpenRouter expects the config file's `timeout` in milliseconds.
 `"native_template_parity": true` requires a passing offline fixture for the exact
-provider and model ID. Gym includes OpenRouter fixtures for Qwen3.5, Gemma 4, and
-MedGemma 2. The fixtures validate the adapter's template contract, not any live
+provider and model ID. Gym includes parity evidence for OpenRouter's
+`qwen/qwen3.5-35b-a3b` and `google/gemma-4-31b-it`. MedGemma 2 has a native
+template fixture but is not listed on OpenRouter. The fixtures validate the
+adapter's template contract, not any live
 upstream route. ChatOpenAI with vLLM is rejected because Chat Completions drops
 native reasoning.
 

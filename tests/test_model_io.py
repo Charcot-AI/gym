@@ -45,7 +45,11 @@ def test_unknown_provider_fails_at_load() -> None:
         load_model(config_for("unknown"))
 
 
-@pytest.mark.parametrize("reference", FIXTURE["models"], ids=lambda ref: ref["model"])
+@pytest.mark.parametrize(
+    "reference",
+    [ref for ref in FIXTURE["models"] if "provider" in ref],
+    ids=lambda ref: ref["model"],
+)
 def test_passing_native_fixture_is_accepted_at_load(
     reference: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -70,7 +74,12 @@ def test_vllm_native_parity_is_rejected_at_load(base_url_key: str) -> None:
 
 @pytest.mark.parametrize(
     ("provider", "model"),
-    [("openrouter", "unknown"), ("anthropic", FIXTURE["models"][0]["model"])],
+    [
+        ("openrouter", "unknown"),
+        ("openrouter", "Qwen/Qwen3.5-35B-A3B"),
+        ("openrouter", "google/medgemma-2-26b-a4b-it"),
+        ("anthropic", FIXTURE["models"][0]["model"]),
+    ],
 )
 def test_missing_native_template_evidence_fails_at_load(provider: str, model: str) -> None:
     config = config_for(provider, model)
@@ -99,17 +108,18 @@ def test_fixture_that_loses_reasoning_fails_at_load(monkeypatch: pytest.MonkeyPa
         load_model(config)
 
 
-@pytest.mark.parametrize("reference", FIXTURE["models"], ids=lambda ref: ref["model"])
+@pytest.mark.parametrize("reference", FIXTURE["models"], ids=lambda ref: ref["hf_model"])
 def test_openrouter_round_trips_reference_conversation(reference: dict[str, str]) -> None:
     requests: list[dict[str, Any]] = []
+    model = reference.get("model", reference["hf_model"])
 
     def respond(request: httpx.Request) -> httpx.Response:
         requests.append(json.loads(request.content))
-        return httpx.Response(200, json=completion(reference["model"]))
+        return httpx.Response(200, json=completion(model))
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as http:
         sdk = OpenRouter(api_key="synthetic-key", client=http, server_url="https://example.invalid")
-        config = config_for("openrouter", reference["model"], client=sdk)
+        config = config_for("openrouter", model, client=sdk)
         bound = bind_model(load_model(config), FIXTURE["tools"], config)
         user = HumanMessage(content=FIXTURE["user"]["content"])
         reply = bound.invoke([user])
@@ -136,7 +146,7 @@ def test_openrouter_round_trips_reference_conversation(reference: dict[str, str]
     assert requests[0]["tools"] == FIXTURE["tools"]
     sent_assistant = requests[1]["messages"][1]
     sent_tool = requests[1]["messages"][2]
-    assert sent_assistant == completion(reference["model"])["choices"][0]["message"]
+    assert sent_assistant == completion(model)["choices"][0]["message"]
     assert sent_tool == {
         "role": "tool",
         "tool_call_id": tool_result.tool_call_id,

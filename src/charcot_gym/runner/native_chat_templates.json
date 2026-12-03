@@ -50,7 +50,8 @@
   "models": [
     {
       "provider": "openrouter",
-      "model": "Qwen/Qwen3.5-35B-A3B",
+      "model": "qwen/qwen3.5-35b-a3b",
+      "hf_model": "Qwen/Qwen3.5-35B-A3B",
       "revision": "2508b2437e382c605eb0fc52b83f5545960f6b4a",
       "native_tool_call": "<tool_call>\n<function=lookup>\n<parameter=record>\nS1\n</parameter>\n</function>\n</tool_call>",
       "template_sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
@@ -59,7 +60,8 @@
     },
     {
       "provider": "openrouter",
-      "model": "google/gemma-4-31B-it",
+      "model": "google/gemma-4-31b-it",
+      "hf_model": "google/gemma-4-31B-it",
       "revision": "842da3794eaa0b77d5f08bae87a17459d91ff475",
       "native_tool_call": "<|tool_call>call:lookup{record:<|\"|>S1<|\"|>}<tool_call|>",
       "template_sha256": "ae53464bf3be25802b3a5b37def7fd89667067d7577049b3b2d74c4d8de4c6d4",
@@ -67,8 +69,7 @@
       "native_round_trip": "<bos><|turn>system\n<|think|>\n<|tool>declaration:lookup{description:<|\"|>Look up a synthetic record.<|\"|>,parameters:{properties:{record:{type:<|\"|>STRING<|\"|>}},required:[<|\"|>record<|\"|>],type:<|\"|>OBJECT<|\"|>}}<tool|><turn|>\n<|turn>user\nLook up synthetic record S1.<turn|>\n<|turn>model\n<|channel>thought\nI should look up S1.\n<channel|><|tool_call>call:lookup{record:<|\"|>S1<|\"|>}<tool_call|><|tool_response>response:lookup{value:<|\"|>{\"record\":\"S1\",\"found\":true}<|\"|>}<tool_response|>Checking S1.<turn|>\n<|channel>thought\n"
     },
     {
-      "provider": "openrouter",
-      "model": "google/medgemma-2-26B-A4B-it",
+      "hf_model": "google/medgemma-2-26B-A4B-it",
       "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
       "native_tool_call": "<|tool_call>call:lookup{record:<|\"|>S1<|\"|>}<tool_call|>",
       "template_sha256": "ae53464bf3be25802b3a5b37def7fd89667067d7577049b3b2d74c4d8de4c6d4",

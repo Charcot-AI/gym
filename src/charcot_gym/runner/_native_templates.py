@@ -37,7 +37,9 @@ def openrouter_completion(model: str, assistant: dict[str, Any]) -> dict[str, An
 @cache
 def require_parity_evidence(provider: str, model: str) -> None:
     fixture = read_fixtures()
-    evidence = {(ref["provider"], ref["model"]): ref for ref in fixture["models"]}
+    evidence = {
+        (ref["provider"], ref["model"]): ref for ref in fixture["models"] if "provider" in ref
+    }
     reference = evidence.get((provider, model))
     if provider != "openrouter" or reference is None:
         raise ValueError(f"No recorded native template evidence for {provider}/{model}")
