@@ -269,6 +269,37 @@ def test_non_object_tool_submit_answers_are_scored_as_empty(answer: Any) -> None
     assert malformed.score.value == empty.score.value
 
 
+@pytest.mark.parametrize("mixed", [False, True])
+def test_invalid_tool_calls_get_error_results_and_allow_another_turn(mixed: bool) -> None:
+    requests: list[dict[str, Any]] = []
+    calls = [
+        {"id": "bad", "type": "function", "function": {"name": "submit", "arguments": "not json"}},
+    ]
+    if mixed:
+        calls.append(
+            {"id": "good", "type": "function", "function": {"name": "unknown", "arguments": "{}"}}
+        )
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        message = {"role": "assistant", "content": "{}"}
+        if len(requests) == 1:
+            message["tool_calls"] = calls
+        return httpx.Response(200, json={"choices": [{"message": message}]})
+
+    config, model = transport_model(httpx.MockTransport(respond))
+    result = run_episode(task_for("claims"), config, model=model)
+    assert result.status == "scored"
+    assert result.turns == 2
+    assert result.tool_calls == len(calls)
+    assert result.usage["malformed_tool_calls"] == 1
+    replay = requests[1]["messages"]
+    assert {call["id"] for call in replay[1]["tool_calls"]} == {call["id"] for call in calls}
+    tool_results = {msg["tool_call_id"]: json.loads(msg["content"]) for msg in replay[2:]}
+    assert set(tool_results) == {call["id"] for call in calls}
+    assert tool_results["bad"] == {"error": "Tool arguments must be a valid JSON object."}
+
+
 def test_http_timeout_marks_episode_errored_and_continues(tmp_path: Path) -> None:
     transport = HangOnceTransport()
     config, model = transport_model(transport)

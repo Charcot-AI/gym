@@ -188,7 +188,8 @@ def run_episode(
                     + output_tokens * price.get("output_per_million", 0.0)
                 ) / 1_000_000
             tool_calls = response.tool_calls
-            tool_call_count += len(tool_calls)
+            invalid_tool_calls = response.invalid_tool_calls
+            tool_call_count += len(tool_calls) + len(invalid_tool_calls)
             if time.monotonic() >= deadline:
                 raise EpisodeDeadlineError("episode deadline exceeded")
             history.append(response)
@@ -200,8 +201,13 @@ def run_episode(
             reasoning = [block for block in response.content_blocks if block["type"] == "reasoning"]
             if reasoning:
                 assistant["reasoning"] = reasoning
+            if invalid_tool_calls:
+                assistant["invalid_tool_calls"] = invalid_tool_calls
+                usage["malformed_tool_calls"] = usage.get("malformed_tool_calls", 0) + len(
+                    invalid_tool_calls
+                )
             messages.append(assistant)
-            if not tool_calls:
+            if not tool_calls and not invalid_tool_calls:
                 content = response.content if isinstance(response.content, str) else response.text
                 answer: dict[str, Any] | None = None
                 if isinstance(content, str):
@@ -212,6 +218,13 @@ def run_episode(
                         answer = {"response": content}
                 result = env.step(Submit(answer=answer))
                 break
+            for invalid_call in invalid_tool_calls:
+                invalid_id = invalid_call.get("id") or ""
+                error_content = json.dumps({"error": "Tool arguments must be a valid JSON object."})
+                messages.append(
+                    {"role": "tool", "tool_call_id": invalid_id, "content": error_content}
+                )
+                history.append(ToolMessage(content=error_content, tool_call_id=invalid_id))
             for call in tool_calls:
                 name = call["name"]
                 arguments = call["args"]
