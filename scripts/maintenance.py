@@ -13,9 +13,10 @@ import sys
 import tokenize
 from collections import Counter, defaultdict
 from collections.abc import Sequence
-from math import ceil
+from datetime import datetime
+from math import ceil, isfinite
 from pathlib import Path
-from statistics import fmean, median
+from statistics import fmean, median, quantiles
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -155,6 +156,13 @@ def main() -> int:
     report_parser.add_argument("--report-only", action="store_true")
     report_parser.add_argument("--record-run", action="append", type=Path, default=[])
     subparsers.add_parser("calibrate")
+    pack_calibration = subparsers.add_parser("calibrate-pack")
+    pack_calibration.add_argument("--pack", type=Path, required=True)
+    pack_calibration.add_argument("--family", required=True)
+    pack_calibration.add_argument("--targets", type=Path, required=True)
+    pack_calibration.add_argument("--clock", type=datetime.fromisoformat, required=True)
+    pack_calibration.add_argument("--at", type=datetime.fromisoformat, required=True)
+    pack_calibration.add_argument("--samples", type=int, default=100)
     subparsers.add_parser("screenshots")
     bands_parser = subparsers.add_parser("bands")
     bands_parser.add_argument("--results", type=Path)
@@ -181,6 +189,13 @@ def main() -> int:
         return quality_report(check=args.check, report_only=args.report_only)
     if args.command == "calibrate":
         print(json.dumps(_measure_calibration(), indent=2, sort_keys=True))
+        return 0
+    if args.command == "calibrate-pack":
+        try:
+            report = _pack_calibration(args)
+        except (OSError, ValueError) as error:
+            pack_calibration.error(str(error))
+        print(json.dumps(report, indent=2, sort_keys=True, allow_nan=False))
         return 0
     if args.command == "screenshots":
         return regenerate_ehr_web_screenshots()
@@ -846,6 +861,99 @@ def _load_quality() -> Any:
     sys.modules[spec.name] = quality
     spec.loader.exec_module(quality)
     return quality
+
+
+def _pack_calibration(args: argparse.Namespace) -> dict[str, Any]:
+    from charcot_gym.packs.loader import Pack, PackSpec
+    from charcot_gym.world.physiology import UCUM
+
+    if args.samples < 1:
+        raise ValueError("--samples must be positive")
+    spec = PackSpec.model_validate_json(args.pack.read_bytes())
+    pack = Pack(spec)
+    family = pack.family(args.family)
+    initial_observations = {
+        entry["resource"]["id"]
+        for pathway in spec.pathways
+        if pathway.plan["url"] + "|" + pathway.plan["version"] == family.pathway
+        for entry in pathway.initial_state.bundle["entry"]
+        if entry["resource"]["resourceType"] == "Observation"
+    }
+    targets = json.loads(args.targets.read_bytes())
+    if not isinstance(targets, dict) or (targets.get("pack"), targets.get("version")) != (
+        pack.id,
+        pack.version,
+    ):
+        raise ValueError("Target pack ID and version must match the selected pack")
+    measurements = targets.get("measurements")
+    if not isinstance(measurements, list) or not measurements:
+        raise ValueError("Expected at least one target measurement")
+    expected: dict[tuple[str, str, str], list[float]] = {}
+    for measurement in measurements:
+        if not isinstance(measurement, dict):
+            raise ValueError("Expected a target measurement object")
+        system, code, unit = (measurement.get(key) for key in ("system", "code", "ucum"))
+        values = measurement.get("values")
+        if (
+            not all(isinstance(value, str) and value for value in (system, code, unit))
+            or not isinstance(values, list)
+            or not values
+            or not all(type(value) in (int, float) and isfinite(value) for value in values)
+        ):
+            raise ValueError("Target measurements need a coding, UCUM unit, and finite values")
+        key = (system, code, unit)
+        if key in expected:
+            raise ValueError("Duplicate target measurement")
+        expected[key] = values
+
+    simulated: dict[tuple[str, str, str], list[float]] = defaultdict(list)
+    for seed in range(args.samples):
+        bundle = pack.world(args.family, seed=seed, clock=args.clock, at=args.at).bundle
+        for entry in bundle["entry"]:
+            resource = entry["resource"]
+            quantity = resource.get("valueQuantity", {})
+            if (
+                resource["resourceType"] != "Observation"
+                or resource["id"] in initial_observations
+                or quantity.get("system") != UCUM
+            ):
+                continue
+            keys = {
+                (coding["system"], coding["code"], quantity["code"])
+                for coding in resource["code"]["coding"]
+            }
+            for key in keys & expected.keys():
+                simulated[key].append(quantity["value"])
+
+    def summarize(values: list[float]) -> dict[str, Any]:
+        if not values:
+            return {"count": 0, "mean": None, "interval": None}
+        cutpoints = quantiles(values, n=20, method="inclusive") if len(values) > 1 else values * 19
+        return {
+            "count": len(values),
+            "mean": fmean(values),
+            "interval": [cutpoints[0], cutpoints[-1]],
+        }
+
+    return {
+        "pack": pack.id,
+        "version": pack.version,
+        "family": args.family,
+        "clock": args.clock.isoformat(),
+        "at": args.at.isoformat(),
+        "seeds": args.samples,
+        "interval": "empirical p05-p95",
+        "measurements": [
+            {
+                "system": system,
+                "code": code,
+                "ucum": unit,
+                "simulated": summarize(simulated[(system, code, unit)]),
+                "target": summarize(values),
+            }
+            for (system, code, unit), values in sorted(expected.items())
+        ],
+    }
 
 
 def _measure_calibration() -> dict[str, dict[str, int | float]]:

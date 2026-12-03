@@ -22,8 +22,11 @@ from charcot_gym.grading.matchers import (
     SubsumedBy,
     ValueSet,
     Verdict,
+    abstain,
+    brier,
     empty,
     exists,
+    log_loss,
 )
 from charcot_gym.grading.registry import GraderRegistry, SpecBuilder
 from charcot_gym.grading.results import Check, Score
@@ -81,9 +84,12 @@ __all__ = [
     "SubsumedBy",
     "ValueSet",
     "Verdict",
+    "abstain",
+    "brier",
     "compile_selector",
     "empty",
     "exists",
+    "log_loss",
     "normalize_events",
     "select",
 ]

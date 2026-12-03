@@ -73,13 +73,14 @@ def _canonical_json(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def replay(
+def replay(  # noqa: PLR0913
     task: Task,
     seed: int,
     trajectory: Trajectory | str,
     *,
     graders: GraderRegistry | None = None,
     tools: ToolRegistry | None = None,
+    require_all_actions: bool = False,
 ) -> Score:
     """Replay actions from a fresh reset and return the resulting score."""
     from charcot_gym.env import ClinicalEnv  # noqa: PLC0415
@@ -92,9 +93,11 @@ def replay(
     )
     environment.reset(task.id, seed=seed)
     for action in recorded.actions():
-        environment.step(_decode_action(action))
         if environment.done:
+            if require_all_actions:
+                raise ValueError("trajectory contains actions after the episode ended")
             break
+        environment.step(_decode_action(action))
     if not environment.done:
         return Score(
             value=0.0,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import operator
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -14,6 +15,7 @@ from charcot_gym.grading.state import GradingState
 class Verdict(NamedTuple):
     passed: bool
     detail: str = ""
+    loss: float | None = None
 
 
 class Matcher(Protocol):
@@ -61,6 +63,47 @@ def exists() -> Count:
 
 def empty() -> Count:
     return Count("eq", 0)
+
+
+def brier(expected: int, *, max_loss: float) -> Matcher:
+    """Score a binary probability with squared error and an inclusive loss limit."""
+    return _probability_matcher("brier", expected, max_loss)
+
+
+def log_loss(expected: int, *, max_loss: float) -> Matcher:
+    """Score a binary probability with clipped negative log likelihood."""
+    return _probability_matcher("log_loss", expected, max_loss)
+
+
+def _probability_matcher(metric: str, expected: int, max_loss: float) -> Matcher:
+    if type(expected) is not int or expected not in (0, 1):
+        raise ValueError("expected outcome must be 0 or 1")
+    if not math.isfinite(max_loss) or max_loss < 0:
+        raise ValueError("max_loss must be finite and non-negative")
+
+    def match(values: Sequence[Any], state: GradingState) -> Verdict:
+        if len(values) != 1 or type(values[0]) not in (int, float) or not 0 <= values[0] <= 1:
+            return Verdict(False, "expected one probability in [0, 1]")
+        probability = float(values[0])
+        correct = probability if expected else 1 - probability
+        loss = (
+            (probability - expected) ** 2 if metric == "brier" else -math.log(max(correct, 1e-15))
+        )
+        return Verdict(loss <= max_loss, f"{metric} loss {loss:.6g} (limit {max_loss:.6g})", loss)
+
+    return match
+
+
+def abstain() -> Matcher:
+    """Accept one explicit decision to abstain or route the case."""
+
+    def match(values: Sequence[Any], state: GradingState) -> Verdict:
+        accepted = len(values) == 1 and values[0] in ("abstain", "route")
+        return Verdict(
+            accepted, "abstain or route accepted" if accepted else "no abstain or route decision"
+        )
+
+    return match
 
 
 @dataclass(frozen=True)
