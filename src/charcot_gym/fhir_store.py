@@ -258,10 +258,9 @@ class FHIRStore:
             if key in self._resources:
                 raise ValueError(f"duplicate resource: {resource_type}/{resource_id}")
             self._resources[key] = resource
-        self._shared = SharedReferences(shared_resources) if shared_resources is not None else None
-        check_reference = self._reference_check(self._shared or SharedReferences(()))
+        self._shared = SharedReferences(shared_resources if shared_resources is not None else ())
         for resource in self._resources.values():
-            require_valid_resource(resource, check_reference=check_reference)
+            require_valid_resource(resource, check_reference=self._check_reference)
             self._validate(resource)
 
     @staticmethod
@@ -378,9 +377,7 @@ class FHIRStore:
         candidate = deepcopy(resource)
         resource_type = candidate.get("resourceType")
         _reject_read_only_artifact(resource_type)
-        require_valid_resource(
-            candidate, check_reference=check_reference or self._reference_check(self._shared)
-        )
+        require_valid_resource(candidate, check_reference=check_reference or self._check_reference)
         if resource_type not in _AGENT_WRITABLE_TYPES:
             raise ValueError(f"unsupported FHIR resource type: {resource_type}")
         resource_id = candidate.get("id")
@@ -406,9 +403,7 @@ class FHIRStore:
         candidate = deepcopy(resource)
         _reject_read_only_artifact(resource_type)
         _reject_read_only_artifact(candidate.get("resourceType"))
-        require_valid_resource(
-            candidate, check_reference=check_reference or self._reference_check(self._shared)
-        )
+        require_valid_resource(candidate, check_reference=check_reference or self._check_reference)
         key = (resource_type, resource_id)
         if key not in self._resources:
             raise ValueError(f"resource not found: {resource_type}/{resource_id}")
@@ -448,28 +443,23 @@ class FHIRStore:
         if resource_type in {"Observation", "Condition"} and not _has_code(resource.get("code")):
             raise ValueError(f"{resource_type}.code must contain a coding")
 
-    def _reference_check(self, shared: SharedReferences | None) -> ReferenceCheck:
-        def check(reference: str, field_targets: tuple[str, ...], canonical: bool) -> None:
-            if not canonical and not self._resolves_reference(reference, field_targets, shared):
-                raise ValueError(f"reference does not resolve: {reference}")
+    def _check_reference(
+        self, reference: str, field_targets: tuple[str, ...], canonical: bool
+    ) -> None:
+        if not canonical and not self._resolves_reference(reference, field_targets):
+            raise ValueError(f"reference does not resolve: {reference}")
 
-        return check
-
-    def _resolves_reference(
-        self, reference: str, field_targets: tuple[str, ...], shared: SharedReferences | None
-    ) -> bool:
+    def _resolves_reference(self, reference: str, field_targets: tuple[str, ...]) -> bool:
         if match := REFERENCE_PATTERN.fullmatch(reference):
             key = (match.group(1), match.group(2))
             return key in self._resources or (
-                shared is not None and key[0] in SHARED_REFERENCE_TYPES and key in shared.ids
+                key[0] in SHARED_REFERENCE_TYPES and key in self._shared.ids
             )
         targets = CANONICAL_REFERENCE_TYPES
         if field_targets and "Resource" not in field_targets:
             targets = targets.intersection(field_targets)
-        return (
-            shared is not None
-            and bool(urlsplit(reference).scheme)
-            and shared.resolves_canonical(self, reference, targets)
+        return bool(urlsplit(reference).scheme) and self._shared.resolves_canonical(
+            self, reference, targets
         )
 
     @staticmethod

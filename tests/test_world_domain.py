@@ -392,9 +392,13 @@ def test_snapshot_reopens_with_bundle_canonical_reference_without_pack_context()
             {"url": "https://example.org/link", "valueReference": {"reference": canonical}}
         ]
     }
-    assert store.create(sample)["resourceType"] == "Observation"
+    created = store.create(sample)
+    assert created["resourceType"] == "Observation"
     snapshot = raw.snapshot()
-    assert FHIRStore(snapshot).snapshot() == snapshot
+    reopened = FHIRStore(snapshot)
+    assert reopened.snapshot() == snapshot
+    assert reopened.update("Observation", created["id"], created) == created
+    assert reopened.create(sample)["resourceType"] == "Observation"
 
 
 def test_snapshot_reopens_with_pack_only_and_bundle_canonical_references():
