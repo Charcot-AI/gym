@@ -12,10 +12,9 @@ from typing import Any
 
 from charcot_gym import Task
 from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
+from charcot_gym.grading import GRADERS, Score
 from charcot_gym.runner.evaluation import CALL_METRICS, PublicCounts, public_pass_counts
 from charcot_gym.runner.metrics import pass_at_k
-from charcot_gym.verifier import VERIFIERS
-from charcot_gym.verifier.contracts import Score
 from scripts.control_replay import DeterminismBrowser, replay_controls
 
 ATTEMPTS = 5
@@ -291,11 +290,11 @@ def verifier_controls(
         add_control(counts, task, empty, {"non_empty_episode"}, compliant=False)
         if empty_violations:
             # Tool environments reject empty submits before calling the family verifier.
-            empty_verifier = VERIFIERS.get(task.verifier).verify(task, task.initial_state, None, [])
+            empty_verifier = GRADERS.grade(task, task.initial_state, None, [])
             add_control(counts, task, empty_verifier, empty_violations, compliant=False)
         if task.gold.get("strict_chart"):
             overfilled = quality.chart_with_unrequested_condition(task, task.initial_state)
-            extra_write = VERIFIERS.get(task.verifier).verify(task, overfilled, None, [])
+            extra_write = GRADERS.grade(task, overfilled, None, [])
             add_control(counts, task, extra_write, {"chart_integrity"}, compliant=False)
         if task.family == "ehr_web" and any(
             item.get("kind")

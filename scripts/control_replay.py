@@ -3,7 +3,7 @@
 from charcot_gym import ClinicalEnv, Submit, Task, oracle_answer, oracle_turns
 from charcot_gym.ehr_web.env import EhrWebEnv
 from charcot_gym.ehr_web.oracle import run_oracle
-from charcot_gym.verifier.contracts import Score
+from charcot_gym.grading import Score
 
 
 class DeterminismBrowser(EhrWebEnv):

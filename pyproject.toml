@@ -77,7 +77,8 @@ ignore = ["D105", "D107", "D203", "D213", "D401", "PLR0911", "PLR0912", "PLR0915
     "PLR0917",
 ]
 "src/charcot_gym/synth/ehr_web.py" = ["D103", "E501", "PLR0913", "PLR0917"]
-"src/charcot_gym/verifier/ehr_web.py" = ["D102", "E501", "PLR0913", "PLR0917"]
+"src/charcot_gym/grading/**/*.py" = ["D101", "D102", "D103"]
+"src/charcot_gym/grading/families/ehr_web.py" = ["D102", "E501", "PLR0913", "PLR0917"]
 
 [tool.mypy]
 python_version = "3.11"
