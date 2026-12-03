@@ -7,6 +7,20 @@ from fhir.resources.resource import Resource
 from pydantic import ValidationError
 
 
+class FHIRValidationError(ValueError):
+    """A rejected write and its FHIR OperationOutcome."""
+
+    def __init__(self, issues: list[dict[str, Any]]) -> None:
+        self.outcome = {"resourceType": "OperationOutcome", "issue": issues}
+        super().__init__("OperationOutcome: " + "; ".join(issue["diagnostics"] for issue in issues))
+
+
+def require_valid_resource(resource: dict[str, Any]) -> None:
+    """Reject a resource that does not match its R5 structure."""
+    if issues := validate_resource(resource):
+        raise FHIRValidationError(issues)
+
+
 def validate_resource(resource: dict[str, Any]) -> list[dict[str, Any]]:
     """Return structural validation issues without changing the resource."""
     resource_type = resource.get("resourceType")
@@ -33,7 +47,7 @@ def validate_resource(resource: dict[str, Any]) -> list[dict[str, Any]]:
                 "list_type",
                 "too_short",
                 "too_long",
-            }
+            } or issue["msg"].startswith("Value error, Any of one field value is expected")
             message = "unknown element" if kind == "extra_forbidden" else issue["msg"]
             issues.append(_issue(path, "structure" if is_structure else "invalid", message))
         return issues

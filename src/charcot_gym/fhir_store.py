@@ -9,6 +9,8 @@ from copy import deepcopy
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
+from charcot_gym.fhir_validation import require_valid_resource
+
 SUPPORTED_TYPES = {
     "Patient",
     "Observation",
@@ -243,17 +245,18 @@ class FHIRStore:
     def create(self, resource: dict[str, Any]) -> dict[str, Any]:
         """Validate and store a copy with a deterministic id."""
         candidate = deepcopy(resource)
+        require_valid_resource(candidate)
         resource_type = candidate.get("resourceType")
         if resource_type not in SUPPORTED_TYPES:
             raise ValueError(f"unsupported FHIR resource type: {resource_type}")
         resource_id = candidate.get("id")
+        self._validate(candidate)
         if resource_type == "Device" and isinstance(resource_id, str) and resource_id:
             if (resource_type, resource_id) in self._resources:
                 raise ValueError(f"duplicate resource: {resource_type}/{resource_id}")
         else:
             resource_id = self._next_id(str(resource_type))
         candidate["id"] = resource_id
-        self._validate(candidate)
         self._resources[(str(resource_type), candidate["id"])] = candidate
         return deepcopy(candidate)
 
@@ -261,10 +264,11 @@ class FHIRStore:
         self, resource_type: str, resource_id: str, resource: dict[str, Any]
     ) -> dict[str, Any]:
         """Replace a resource after type, shape, and reference validation."""
+        candidate = deepcopy(resource)
+        require_valid_resource(candidate)
         key = (resource_type, resource_id)
         if key not in self._resources:
             raise ValueError(f"resource not found: {resource_type}/{resource_id}")
-        candidate = deepcopy(resource)
         if candidate.get("resourceType") != resource_type:
             raise ValueError("resourceType does not match the target")
         candidate["id"] = resource_id

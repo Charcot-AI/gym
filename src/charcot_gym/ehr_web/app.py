@@ -8,10 +8,11 @@ from typing import Any
 from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from charcot_gym.ehr_web.review import CHART_ACTIONS
 from charcot_gym.ehr_web.state import EhrError, EhrState
+from charcot_gym.fhir_validation import FHIRValidationError
 from charcot_gym.synth.ehr_web import LOINC_BY_CODE, ORDERABLE_CODES
 from charcot_gym.task import Task
 
@@ -29,6 +30,10 @@ def create_ehr_app(state: EhrState, task: Task | None = None) -> FastAPI:
             _page(state, "EHR", _element("p", str(error), "error-message", "Error")),
             status_code=400,
         )
+
+    @app.exception_handler(FHIRValidationError)
+    async def handle_fhir_error(_request: Request, error: FHIRValidationError) -> JSONResponse:
+        return JSONResponse(error.outcome, status_code=400, media_type="application/fhir+json")
 
     @app.get("/assets/fonts/dejavu.ttf")
     async def font() -> Response:
