@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 import pytest
@@ -117,6 +118,33 @@ def test_update_rejects_unknown_resource_type() -> None:
     outcome = result.observation.result["operationOutcome"]
     assert outcome["resourceType"] == "OperationOutcome"
     assert outcome["issue"][0]["expression"] == ["resourceType"]
+
+
+def test_create_rejects_encoded_reference_but_accepts_literal_text() -> None:
+    task = next(task for task in TASKS if task.id == "smoke-weight")
+    env = ClinicalEnv([task])
+    env.reset(task.id)
+    assert env._store is not None
+    before = env._store.snapshot()
+    subject = {"reference": f"Patient/{task.gold['patient_id']}"}
+    encoded = json.dumps(subject)
+    resource = {
+        "resourceType": "Observation",
+        "status": "final",
+        "code": {"coding": [{"code": "example"}]},
+        "valueString": encoded,
+    }
+    rejected = env.step(
+        ToolCall(name="fhir_create", arguments={"resource": resource | {"subject": encoded}})
+    )
+    (issue,) = rejected.observation.result["operationOutcome"]["issue"]
+    assert issue["code"] == "invalid"
+    assert issue["expression"] == ["Observation.subject"]
+    assert env._store.snapshot() == before
+    accepted = env.step(
+        ToolCall(name="fhir_create", arguments={"resource": resource | {"subject": subject}})
+    )
+    assert accepted.observation.result["resource"]["valueString"] == encoded
 
 
 def test_invalid_browser_write_renders_operation_outcome(monkeypatch: pytest.MonkeyPatch) -> None:

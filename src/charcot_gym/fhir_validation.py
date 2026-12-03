@@ -4,7 +4,7 @@ from typing import Any
 
 from fhir.resources import get_fhir_model_class
 from fhir.resources.resource import Resource
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 
 class FHIRValidationError(ValueError):
@@ -33,7 +33,7 @@ def validate_resource(resource: dict[str, Any]) -> list[dict[str, Any]]:
     if not issubclass(model, Resource):
         return [_issue("resourceType", "structure", f"unknown resource type {resource_type!r}")]
     try:
-        model.model_validate(resource)
+        parsed = model.model_validate(resource)
     except ValidationError as error:
         issues = []
         for issue in error.errors(include_url=False, include_context=False, include_input=False):
@@ -51,6 +51,28 @@ def validate_resource(resource: dict[str, Any]) -> list[dict[str, Any]]:
             message = "unknown element" if kind == "extra_forbidden" else issue["msg"]
             issues.append(_issue(path, "structure" if is_structure else "invalid", message))
         return issues
+    return _encoded_complex_issues(resource, parsed, resource_type)
+
+
+def _encoded_complex_issues(value: Any, parsed: Any, path: str) -> list[dict[str, Any]]:
+    if isinstance(parsed, BaseModel):
+        if isinstance(value, (str, bytes)):
+            return [_issue(path, "invalid", "expected a FHIR object, not encoded JSON")]
+        if isinstance(value, dict):
+            issues = []
+            for name, field in type(parsed).model_fields.items():
+                key = field.alias or name
+                if key in value:
+                    issues.extend(
+                        _encoded_complex_issues(value[key], getattr(parsed, name), f"{path}.{key}")
+                    )
+            return issues
+    elif isinstance(value, list) and isinstance(parsed, list):
+        return [
+            issue
+            for index, (item, parsed_item) in enumerate(zip(value, parsed, strict=False))
+            for issue in _encoded_complex_issues(item, parsed_item, f"{path}[{index}]")
+        ]
     return []
 
 
