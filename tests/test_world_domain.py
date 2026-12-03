@@ -371,6 +371,32 @@ def test_resolving_pack_only_shared_references_allow_patient_writes(reference):
     assert store.create(candidate)["resourceType"] == "Observation"
 
 
+def test_snapshot_reopens_with_bundle_canonical_reference_without_pack_context():
+    pack = outpatient_oncology()
+    bundle = _raw_store(pack).snapshot()
+    canonical = "https://example.org/maps/local"
+    bundle["entry"].append(
+        {
+            "resource": {
+                "resourceType": "ConceptMap",
+                "id": "local-map",
+                "url": canonical,
+                "status": "active",
+            }
+        }
+    )
+    raw = FHIRStore(bundle)
+    store = pack.store(FAMILY, raw, subject=SUBJECT)
+    sample = raw.read("Observation", "simulation-1") | {
+        "extension": [
+            {"url": "https://example.org/link", "valueReference": {"reference": canonical}}
+        ]
+    }
+    assert store.create(sample)["resourceType"] == "Observation"
+    snapshot = raw.snapshot()
+    assert FHIRStore(snapshot).snapshot() == snapshot
+
+
 def test_snapshot_reopens_with_pack_only_and_bundle_canonical_references():
     pack = outpatient_oncology()
     bundle = _raw_store(pack).snapshot()

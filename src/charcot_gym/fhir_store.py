@@ -258,7 +258,7 @@ class FHIRStore:
             if key in self._resources:
                 raise ValueError(f"duplicate resource: {resource_type}/{resource_id}")
             self._resources[key] = resource
-        shared = SharedReferences(shared_resources) if shared_resources is not None else None
+        shared = SharedReferences(shared_resources if shared_resources is not None else ())
         for resource in self._resources.values():
             require_valid_resource(resource, check_reference=self._reference_check(shared))
             self._validate(resource)
