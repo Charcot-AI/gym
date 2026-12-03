@@ -341,6 +341,7 @@ def test_evidence_uses_latest_numeric_measurement():
         ("wrong-insurer", "invalid"),
         ("incorrect-evidence", "denied"),
         ("incorrect-unit-code", "denied"),
+        ("extension-only-link-id", "denied"),
         ("insurer-display", "approved"),
         ("missing-unit-label", "approved"),
         ("valid", "approved"),
@@ -379,6 +380,17 @@ def test_policy_contracts(case, expected):
             evidence["item"][0]["answer"][0]["valueQuantity"]["value"] = 99
         elif case == "incorrect-unit-code":
             evidence["item"][0]["answer"][0]["valueQuantity"]["code"] = "mg/dL"
+        elif case == "extension-only-link-id":
+            item = evidence["item"][0]
+            del item["linkId"]
+            item["_linkId"] = {
+                "extension": [
+                    {
+                        "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                        "valueCode": "unknown",
+                    }
+                ]
+            }
         elif case == "insurer-display":
             claim["insurer"]["display"] = "Synthetic plan"
         elif case == "missing-unit-label":

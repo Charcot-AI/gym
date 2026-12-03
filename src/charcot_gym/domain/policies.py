@@ -113,7 +113,7 @@ def _matches_measurement(response: FhirResource, collected: FhirResource) -> boo
     if not (expected_quantity.get("system") and expected_quantity.get("code")):
         fields += ("unit",)
     return (
-        items[0]["linkId"] == expected["linkId"]
+        items[0].get("linkId") == expected["linkId"]
         and actual_quantity.get("value") is not None
         and all(actual_quantity.get(field) == expected_quantity.get(field) for field in fields)
     )
