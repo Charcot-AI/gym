@@ -44,11 +44,13 @@ Add submission metadata beside `summary.json`:
 }
 ```
 
-For an existing run, add the metadata with:
+Write the metadata with the submission command. If the run already has a
+`submission.json`, move it aside first: the command does not overwrite it.
 
 ```sh
-charcot-gym submission --out RUN_DIR --submitter SUBMITTER --organization ORGANIZATION --submitted YYYY-MM-DD --availability api
+charcot-gym submission --out RUN_DIR --submitter SUBMITTER --organization ORGANIZATION --submitted YYYY-MM-DD --availability api --trained-on-public-split yes
 ```
 
-After running the command, add `trained_on_public_split` to `submission.json`
-with `"yes"` or `"no"`. The CLI does not populate this field.
+Use `--trained-on-public-split yes` or `--trained-on-public-split no` to declare
+public-split training. The flag is optional for compatibility with older runs;
+reviewers check the declaration.

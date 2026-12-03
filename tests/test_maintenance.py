@@ -163,7 +163,9 @@ def test_report_records_public_counts_and_detects_changed_input(tmp_path, monkey
         run.mkdir()
         runs.append(run)
         (run / "summary.json").write_text(json.dumps({"split": "public", "model": model}))
-        (run / "submission.json").write_text(json.dumps({"availability": "weights"}))
+        (run / "submission.json").write_text(
+            json.dumps({"availability": "weights", "trained_on_public_split": "yes"})
+        )
         episodes = [
             {
                 "task_id": task.id,

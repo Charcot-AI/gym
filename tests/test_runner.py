@@ -611,7 +611,10 @@ def test_efficiency_summary_uses_nearest_rank_and_excludes_errors() -> None:
         }
 
 
-def test_submission_command_backfills_run_without_overwriting(tmp_path: Path, capsys: Any) -> None:
+@pytest.mark.parametrize("declaration", [None, "yes", "no"])
+def test_submission_command_backfills_run_without_overwriting(
+    tmp_path: Path, capsys: Any, declaration: str | None
+) -> None:
     task = task_for("clinical_coding")
     run_dir = tmp_path / "backfilled-run"
     evaluate(
@@ -643,6 +646,8 @@ def test_submission_command_backfills_run_without_overwriting(tmp_path: Path, ca
         "--availability",
         "api",
     ]
+    if declaration is not None:
+        command.extend(["--trained-on-public-split", declaration])
 
     assert cli.main(command) == 0
     submission_path = run_dir / "submission.json"
@@ -651,6 +656,7 @@ def test_submission_command_backfills_run_without_overwriting(tmp_path: Path, ca
         "organization": "Example Healthplan",
         "submitted": "2026-10-25",
         "availability": "api",
+        **({"trained_on_public_split": declaration} if declaration is not None else {}),
     }
     assert {path.relative_to(run_dir) for path in run_dir.rglob("*") if path.is_file()} == {
         *previous_files,
@@ -671,6 +677,28 @@ def test_submission_command_backfills_run_without_overwriting(tmp_path: Path, ca
     assert error.value.code == 2
     assert "submission.json already exists" in capsys.readouterr().err
     assert submission_path.read_bytes() == metadata
+
+
+@pytest.mark.parametrize("declaration", ["unknown", None])
+def test_submission_readers_reject_invalid_training_declaration(
+    tmp_path: Path, declaration: str | None
+) -> None:
+    (tmp_path / "summary.json").write_text('{"split": "public", "model": "fixture"}')
+    (tmp_path / "submission.json").write_text(
+        json.dumps(
+            {
+                "submitter": "Example Submitter",
+                "organization": "Example Organization",
+                "submitted": "2026-10-25",
+                "availability": "weights",
+                "trained_on_public_split": declaration,
+            }
+        )
+    )
+    with pytest.raises(ValueError, match="trained_on_public_split"):
+        public_pass_counts(tmp_path, set())
+    with pytest.raises(ValueError, match="trained_on_public_split"):
+        build_leaderboard([tmp_path], tmp_path / "report", split="public", updated="2026-10-25")
 
 
 def test_submission_command_requires_a_summary(tmp_path: Path, capsys: Any) -> None:
