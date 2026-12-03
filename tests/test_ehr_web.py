@@ -184,9 +184,11 @@ def test_note_without_required_text_does_not_score(private_tasks: list[Task]) ->
 
 
 def test_runner_does_not_support_browser_tasks(private_tasks: list[Task]) -> None:
-    from charcot_gym.runner.client import ModelConfig
     from charcot_gym.runner.episode import run_episode
+    from charcot_gym.runner.model import ModelConfig, ModelSpec
 
-    result = run_episode(private_tasks[0], ModelConfig(model="test"))
+    result = run_episode(
+        private_tasks[0], ModelConfig(model=ModelSpec(provider="openai", model="test"))
+    )
     assert result.status == "not_supported"
     assert result.error == "browser tasks run through charcot_gym.ehr_web.EhrWebEnv"

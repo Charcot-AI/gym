@@ -1,0 +1,73 @@
+{
+  "source": "Pinned native HF chat templates rendered on synthetic conversations. Provider responses in tests are injected, not serving evidence.",
+  "user": {
+    "role": "user",
+    "content": "Look up synthetic record S1."
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "lookup",
+        "description": "Look up a synthetic record.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "record": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "record"
+          ]
+        }
+      }
+    }
+  ],
+  "assistant": {
+    "role": "assistant",
+    "content": "Checking S1.",
+    "reasoning_content": "I should look up S1.",
+    "tool_calls": [
+      {
+        "id": "call_s1",
+        "type": "function",
+        "function": {
+          "name": "lookup",
+          "arguments": {
+            "record": "S1"
+          }
+        }
+      }
+    ]
+  },
+  "tool_result": {
+    "role": "tool",
+    "name": "lookup",
+    "content": "{\"record\":\"S1\",\"found\":true}",
+    "tool_call_id": "call_s1"
+  },
+  "models": [
+    {
+      "model": "Qwen/Qwen3.5-35B-A3B",
+      "revision": "2508b2437e382c605eb0fc52b83f5545960f6b4a",
+      "template_sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+      "native_prompt": "<|im_start|>system\n# Tools\n\nYou have access to the following functions:\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"lookup\", \"description\": \"Look up a synthetic record.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"record\": {\"type\": \"string\"}}, \"required\": [\"record\"]}}}\n</tools>\n\nIf you choose to call a function ONLY reply in the following format with NO suffix:\n\n<tool_call>\n<function=example_function_name>\n<parameter=example_parameter_1>\nvalue_1\n</parameter>\n<parameter=example_parameter_2>\nThis is the value for the second parameter\nthat can span\nmultiple lines\n</parameter>\n</function>\n</tool_call>\n\n<IMPORTANT>\nReminder:\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\n- Required parameters MUST be specified\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\n</IMPORTANT><|im_end|>\n<|im_start|>user\nLook up synthetic record S1.<|im_end|>\n<|im_start|>assistant\n<think>\n",
+      "native_round_trip": "<|im_start|>system\n# Tools\n\nYou have access to the following functions:\n\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"lookup\", \"description\": \"Look up a synthetic record.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"record\": {\"type\": \"string\"}}, \"required\": [\"record\"]}}}\n</tools>\n\nIf you choose to call a function ONLY reply in the following format with NO suffix:\n\n<tool_call>\n<function=example_function_name>\n<parameter=example_parameter_1>\nvalue_1\n</parameter>\n<parameter=example_parameter_2>\nThis is the value for the second parameter\nthat can span\nmultiple lines\n</parameter>\n</function>\n</tool_call>\n\n<IMPORTANT>\nReminder:\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\n- Required parameters MUST be specified\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\n</IMPORTANT><|im_end|>\n<|im_start|>user\nLook up synthetic record S1.<|im_end|>\n<|im_start|>assistant\n<think>\nI should look up S1.\n</think>\n\nChecking S1.\n\n<tool_call>\n<function=lookup>\n<parameter=record>\nS1\n</parameter>\n</function>\n</tool_call><|im_end|>\n<|im_start|>user\n<tool_response>\n{\"record\":\"S1\",\"found\":true}\n</tool_response><|im_end|>\n<|im_start|>assistant\n<think>\n"
+    },
+    {
+      "model": "google/gemma-4-31B-it",
+      "revision": "842da3794eaa0b77d5f08bae87a17459d91ff475",
+      "template_sha256": "ae53464bf3be25802b3a5b37def7fd89667067d7577049b3b2d74c4d8de4c6d4",
+      "native_prompt": "<bos><|turn>system\n<|think|>\n<|tool>declaration:lookup{description:<|\"|>Look up a synthetic record.<|\"|>,parameters:{properties:{record:{type:<|\"|>STRING<|\"|>}},required:[<|\"|>record<|\"|>],type:<|\"|>OBJECT<|\"|>}}<tool|><turn|>\n<|turn>user\nLook up synthetic record S1.<turn|>\n<|turn>model\n",
+      "native_round_trip": "<bos><|turn>system\n<|think|>\n<|tool>declaration:lookup{description:<|\"|>Look up a synthetic record.<|\"|>,parameters:{properties:{record:{type:<|\"|>STRING<|\"|>}},required:[<|\"|>record<|\"|>],type:<|\"|>OBJECT<|\"|>}}<tool|><turn|>\n<|turn>user\nLook up synthetic record S1.<turn|>\n<|turn>model\n<|channel>thought\nI should look up S1.\n<channel|><|tool_call>call:lookup{record:<|\"|>S1<|\"|>}<tool_call|><|tool_response>response:lookup{value:<|\"|>{\"record\":\"S1\",\"found\":true}<|\"|>}<tool_response|>Checking S1.<turn|>\n<|channel>thought\n"
+    },
+    {
+      "model": "google/medgemma-2-26B-A4B-it",
+      "revision": "7b3cfd24a9016d61812993108993b225c840f38e",
+      "template_sha256": "ae53464bf3be25802b3a5b37def7fd89667067d7577049b3b2d74c4d8de4c6d4",
+      "native_prompt": "<bos><|turn>system\n<|think|>\n<|tool>declaration:lookup{description:<|\"|>Look up a synthetic record.<|\"|>,parameters:{properties:{record:{type:<|\"|>STRING<|\"|>}},required:[<|\"|>record<|\"|>],type:<|\"|>OBJECT<|\"|>}}<tool|><turn|>\n<|turn>user\nLook up synthetic record S1.<turn|>\n<|turn>model\n",
+      "native_round_trip": "<bos><|turn>system\n<|think|>\n<|tool>declaration:lookup{description:<|\"|>Look up a synthetic record.<|\"|>,parameters:{properties:{record:{type:<|\"|>STRING<|\"|>}},required:[<|\"|>record<|\"|>],type:<|\"|>OBJECT<|\"|>}}<tool|><turn|>\n<|turn>user\nLook up synthetic record S1.<turn|>\n<|turn>model\n<|channel>thought\nI should look up S1.\n<channel|><|tool_call>call:lookup{record:<|\"|>S1<|\"|>}<tool_call|><|tool_response>response:lookup{value:<|\"|>{\"record\":\"S1\",\"found\":true}<|\"|>}<tool_response|>Checking S1.<turn|>\n<|channel>thought\n"
+    }
+  ]
+}
