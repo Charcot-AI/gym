@@ -498,6 +498,29 @@ def test_sequential_episodes_construct_adapters_on_separate_loops(
     assert all(loop.is_closed() for loop in loops)
 
 
+@pytest.mark.parametrize(
+    ("config", "message"),
+    [
+        (
+            ModelConfig(model=ModelSpec(provider="unknown", model="fake")),
+            "Unsupported provider",
+        ),
+        (
+            ModelConfig(
+                model=ModelSpec(
+                    provider="openai", model="fake", base_url="https://example.invalid"
+                ),
+                native_template_parity=True,
+            ),
+            "vLLM endpoint drops native reasoning",
+        ),
+    ],
+)
+def test_run_episode_raises_invalid_model_config(config: ModelConfig, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        run_episode(task_for("claims"), config)
+
+
 def test_episodes_jsonl_is_flushed_while_evaluation_is_running(tmp_path: Path) -> None:
     client = BlockingModel()
     output = tmp_path / "incremental"

@@ -156,6 +156,10 @@ def run_episode(
     loop = asyncio.Runner()
     try:
         bound = loop.run(prepare_model())
+    except BaseException:
+        loop.close()
+        raise
+    try:
         while not env.done:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
