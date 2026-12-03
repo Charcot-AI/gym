@@ -255,9 +255,8 @@ def _gate_labels(task: Task, oracle: Score) -> tuple[set[str], set[str]]:
         empty_violations.add("requested_result")
     elif task.family == "ips_summary":
         empty_violations.add("created_resources")
-    elif task.family == "clinical_reasoning":
-        if task.case is not None and task.case.unstable:
-            empty_violations.add("stabilized")
+    elif task.family == "clinical_reasoning" and task.case is not None and task.case.unstable:
+        empty_violations.add("stabilized")
     return gates, empty_violations
 
 

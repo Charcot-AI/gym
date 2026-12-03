@@ -1,29 +1,35 @@
 """Restrict in-memory FHIR operations to a patient and resource capabilities."""
 
-from collections.abc import Iterator
+from collections.abc import Iterable
 from typing import Any
+from urllib.parse import urlsplit
 
 from charcot_gym.domain.policies import FhirResource, outcome
-from charcot_gym.fhir_store import PATIENT_REFERENCE_FIELDS, FHIRStore
-from charcot_gym.fhir_validation import FHIRValidationError
+from charcot_gym.fhir_store import (
+    CANONICAL_REFERENCE_TYPES,
+    PATIENT_REFERENCE_FIELDS,
+    SHARED_REFERENCE_TYPES,
+    FHIRStore,
+    SharedReferences,
+)
+from charcot_gym.fhir_validation import REFERENCE_PATTERN, FHIRValidationError
 
 
-def _references(value: Any) -> Iterator[str]:
-    if isinstance(value, dict):
-        if isinstance(reference := value.get("reference"), str):
-            yield reference
-        for child in value.values():
-            yield from _references(child)
-    elif isinstance(value, list):
-        for child in value:
-            yield from _references(child)
+class _ReferenceScopeError(ValueError):
+    pass
 
 
 class PatientStore:
     """A patient-scoped store port returning resources or OperationOutcome."""
 
     def __init__(
-        self, store: FHIRStore, *, subject: str, readable: frozenset[str], writable: frozenset[str]
+        self,
+        store: FHIRStore,
+        *,
+        subject: str,
+        readable: frozenset[str],
+        writable: frozenset[str],
+        shared_resources: Iterable[FhirResource] = (),
     ) -> None:
         if writable - readable or (readable - {"Patient"} - PATIENT_REFERENCE_FIELDS.keys()):
             raise ValueError("Store capabilities must name supported patient-scoped resource types")
@@ -31,6 +37,7 @@ class PatientStore:
         self._subject = subject
         self._readable = readable
         self._writable = writable
+        self._shared = SharedReferences(shared_resources)
 
     @property
     def subject(self) -> str:
@@ -95,17 +102,44 @@ class PatientStore:
             kind = resource.get("resourceType")
             if not isinstance(kind, str) or kind not in self._writable:
                 return outcome("forbidden", "Writes to this resource type are not permitted")
-            if not self._owns(resource) or any(
-                reference != self._subject
-                and self.read(*reference.split("/", 1))["resourceType"] == "OperationOutcome"
-                for reference in _references(resource)
-                if "/" in reference
-            ):
+            if not self._owns(resource):
                 return outcome("forbidden", "Write is outside the authorized patient scope")
             if target is None:
-                return self._store.create(resource)
-            return self._store.update(*target, resource)
+                return self._store.create(resource, check_reference=self._check_reference)
+            return self._store.update(*target, resource, check_reference=self._check_reference)
+        except _ReferenceScopeError:
+            return outcome("forbidden", "Reference is outside the authorized resource scope")
         except FHIRValidationError as error:
             return error.outcome
         except (AttributeError, TypeError, ValueError):
             return outcome("invalid", "Resource does not match the store contract")
+
+    def _check_reference(
+        self, reference: str, field_targets: tuple[str, ...], canonical: bool
+    ) -> None:
+        targets = CANONICAL_REFERENCE_TYPES
+        if field_targets and "Resource" not in field_targets:
+            targets = targets.intersection(field_targets)
+        if match := REFERENCE_PATTERN.fullmatch(reference):
+            kind, resource_id = match.groups()
+            shared = targets if canonical else SHARED_REFERENCE_TYPES
+            if kind in shared:
+                if (kind, resource_id) in self._shared.ids:
+                    return
+                try:
+                    self._store.read(kind, resource_id)
+                except ValueError:
+                    pass
+                else:
+                    return
+            elif not canonical:
+                if reference == self._subject:
+                    self._store.read(kind, resource_id)
+                    return
+                if self.read(kind, resource_id)["resourceType"] != "OperationOutcome":
+                    return
+        elif urlsplit(reference).scheme and self._shared.resolves_canonical(
+            self._store, reference, targets
+        ):
+            return
+        raise _ReferenceScopeError
