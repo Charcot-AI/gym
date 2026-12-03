@@ -117,4 +117,6 @@ def _decode_action(action: dict[str, Any]) -> Any:
         return ToolCall(name=action["name"], arguments=action["arguments"])
     if action.get("type") == "submit":
         return Submit(answer=action.get("answer"))
+    if action.get("type") == "invalid" and action.get("value") == "None":
+        return None
     return action

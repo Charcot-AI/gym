@@ -17,6 +17,7 @@ from langchain_core.runnables import RunnableLambda
 
 from charcot_gym import cli, oracle_turns
 from charcot_gym.env import ClinicalEnv
+from charcot_gym.formats import project_sft_chat
 from charcot_gym.runner.episode import SUBMIT_SCHEMA, _image_data_uri, run_episode
 from charcot_gym.runner.evaluation import evaluate, public_pass_counts
 from charcot_gym.runner.leaderboard import build_leaderboard
@@ -28,6 +29,7 @@ from charcot_gym.runner.metrics import (
 )
 from charcot_gym.runner.model import ModelConfig, ModelSpec, load_model
 from charcot_gym.task import load_tasks
+from charcot_gym.trajectory import Trajectory, TrajectoryEntry, replay
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -270,7 +272,7 @@ def test_non_object_tool_submit_answers_are_scored_as_empty(answer: Any) -> None
 
 
 @pytest.mark.parametrize("mixed", [False, True])
-def test_invalid_tool_calls_get_error_results_and_allow_another_turn(mixed: bool) -> None:
+def test_invalid_tool_calls_get_corrective_feedback_without_invalid_replay(mixed: bool) -> None:
     requests: list[dict[str, Any]] = []
     calls = [
         {"id": "bad", "type": "function", "function": {"name": "submit", "arguments": "not json"}},
@@ -285,6 +287,10 @@ def test_invalid_tool_calls_get_error_results_and_allow_another_turn(mixed: bool
         message = {"role": "assistant", "content": "{}"}
         if len(requests) == 1:
             message["tool_calls"] = calls
+        else:
+            for entry in requests[-1]["messages"]:
+                for call in entry.get("tool_calls", []):
+                    assert isinstance(json.loads(call["function"]["arguments"]), dict)
         return httpx.Response(200, json={"choices": [{"message": message}]})
 
     config, model = transport_model(httpx.MockTransport(respond))
@@ -293,11 +299,53 @@ def test_invalid_tool_calls_get_error_results_and_allow_another_turn(mixed: bool
     assert result.turns == 2
     assert result.tool_calls == len(calls)
     assert result.usage["malformed_tool_calls"] == 1
-    replay = requests[1]["messages"]
-    assert {call["id"] for call in replay[1]["tool_calls"]} == {call["id"] for call in calls}
-    tool_results = {msg["tool_call_id"]: json.loads(msg["content"]) for msg in replay[2:]}
-    assert set(tool_results) == {call["id"] for call in calls}
-    assert tool_results["bad"] == {"error": "Tool arguments must be a valid JSON object."}
+    assert result.trajectory[0]["action"]["type"] == "invalid"
+    assert result.trajectory[0]["info"]["invalid_actions"] == 1
+    projected = project_sft_chat(result.messages, [], split="public", authorized_for_training=True)
+    expected_ids = {"good"} if mixed else set()
+    for conversation in (requests[1]["messages"], projected["messages"]):
+        assert {call["id"] for call in conversation[1].get("tool_calls", [])} == expected_ids
+        assert {
+            msg["tool_call_id"] for msg in conversation if msg["role"] == "tool"
+        } == expected_ids
+        assert any(
+            msg["role"] == "user" and "valid JSON object" in msg["content"]
+            for msg in conversation[2:]
+        )
+
+
+@pytest.mark.parametrize(("max_steps", "limit"), [(2, "max_steps"), (10, "invalid_action_limit")])
+def test_malformed_calls_honor_episode_action_limits(max_steps: int, limit: str) -> None:
+    task = task_for("claims").model_copy(update={"max_steps": max_steps})
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "tool_calls": [
+                                {
+                                    "id": "bad",
+                                    "type": "function",
+                                    "function": {"name": "submit", "arguments": "not json"},
+                                }
+                            ],
+                        },
+                    }
+                ],
+            },
+        )
+
+    config, model = transport_model(httpx.MockTransport(respond))
+    result = run_episode(task, config, model=model)
+    assert result.status == "scored"
+    assert result.turns == min(max_steps, 5)
+    assert result.trajectory[-1]["info"]["termination"] == limit
+    trajectory = Trajectory(TrajectoryEntry.model_validate(entry) for entry in result.trajectory)
+    assert replay(task, task.seed, trajectory) == result.score
 
 
 def test_http_timeout_marks_episode_errored_and_continues(tmp_path: Path) -> None:

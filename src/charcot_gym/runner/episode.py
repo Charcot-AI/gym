@@ -192,20 +192,38 @@ def run_episode(
             tool_call_count += len(tool_calls) + len(invalid_tool_calls)
             if time.monotonic() >= deadline:
                 raise EpisodeDeadlineError("episode deadline exceeded")
-            history.append(response)
+            replayed_calls: list[dict[str, Any]] = []
             assistant: dict[str, Any] = {
                 "role": "assistant",
                 "content": response.content,
-                "tool_calls": tool_calls,
+                "tool_calls": replayed_calls,
             }
             reasoning = [block for block in response.content_blocks if block["type"] == "reasoning"]
             if reasoning:
                 assistant["reasoning"] = reasoning
             if invalid_tool_calls:
-                assistant["invalid_tool_calls"] = invalid_tool_calls
                 usage["malformed_tool_calls"] = usage.get("malformed_tool_calls", 0) + len(
                     invalid_tool_calls
                 )
+                response = response.model_copy(
+                    update={
+                        "invalid_tool_calls": [],
+                        "additional_kwargs": {
+                            k: v for k, v in response.additional_kwargs.items() if k != "tool_calls"
+                        },
+                        "content": [
+                            block
+                            for block in response.content
+                            if not (
+                                isinstance(block, dict) and block.get("type") == "invalid_tool_call"
+                            )
+                        ]
+                        if isinstance(response.content, list)
+                        else response.content,
+                    }
+                )
+                assistant["content"] = response.content
+            history.append(response)
             messages.append(assistant)
             if not tool_calls and not invalid_tool_calls:
                 content = response.content if isinstance(response.content, str) else response.text
@@ -218,14 +236,12 @@ def run_episode(
                         answer = {"response": content}
                 result = env.step(Submit(answer=answer))
                 break
-            for invalid_call in invalid_tool_calls:
-                invalid_id = invalid_call.get("id") or ""
-                error_content = json.dumps({"error": "Tool arguments must be a valid JSON object."})
-                messages.append(
-                    {"role": "tool", "tool_call_id": invalid_id, "content": error_content}
-                )
-                history.append(ToolMessage(content=error_content, tool_call_id=invalid_id))
+            for _ in invalid_tool_calls:
+                if env.step(None).done:
+                    break
             for call in tool_calls:
+                if env.done:
+                    break
                 name = call["name"]
                 arguments = call["args"]
                 call_id = call.get("id") or ""
@@ -234,6 +250,7 @@ def run_episode(
                     result = env.step(Submit(answer=answer if isinstance(answer, dict) else None))
                 else:
                     result = env.step(ToolCall(name=name, arguments=arguments))
+                replayed_calls.append(dict(call))
                 tool_result = result.observation.result
                 image_refs = (
                     tool_result.get("pages", [])
@@ -274,8 +291,10 @@ def run_episode(
                         }
                     )
                     history.append(HumanMessage(content=messages[-1]["content"]))
-                if result.done:
-                    break
+            if invalid_tool_calls:
+                correction = "Some tool calls were rejected: arguments must be a valid JSON object."
+                messages.append({"role": "user", "content": correction})
+                history.append(HumanMessage(content=correction))
             if env.done:
                 break
         if time.monotonic() >= deadline:

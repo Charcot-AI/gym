@@ -121,7 +121,7 @@ class ClinicalEnv:
         )
         return _copy_observation(self._last_observation)
 
-    def step(self, action: ToolCall | Submit) -> StepResult:
+    def step(self, action: ToolCall | Submit | None) -> StepResult:
         """Apply an action and return a detached observation and metadata."""
         if self._task is None or self._store is None or self._last_observation is None:
             raise RuntimeError("reset must be called before step")
