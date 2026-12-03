@@ -12,8 +12,8 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-from charcot_gym.synth.generator import NAMES
-from charcot_gym.synth.hard_clinical_coding_notes import (
+from charcot_gym.suites.metadata import with_variant_group
+from charcot_gym.surfaces.coding_notes import (
     CKD_PACKS,
     LAYOUTS,
     PHRASING_POOLS,
@@ -22,9 +22,7 @@ from charcot_gym.synth.hard_clinical_coding_notes import (
     _render_note,
     _treatment_course,
 )
-from charcot_gym.synth.longitudinal import generate_longitudinal_record
-from charcot_gym.synth.metadata import with_variant_group
-from charcot_gym.synth.priors import sample_condition_count, validate_priors
+from charcot_gym.tasks.scenarios import NAMES
 from charcot_gym.terminology import (
     CONDITION_CATEGORY_SYSTEM_URI,
     CONDITION_CLINICAL_ACTIVE,
@@ -32,8 +30,15 @@ from charcot_gym.terminology import (
     ICD10CM_SYSTEM_URI,
     V3_ACT_CODE_SYSTEM_URI,
 )
+from charcot_gym.world.longitudinal import generate_longitudinal_record
+from charcot_gym.world.parameters import (
+    ParameterSet,
+    load_calibration,
+    pack_parameters,
+    sample_condition_count,
+)
 
-PACKAGE_ROOT = Path(__file__).resolve().parents[1]
+PACKAGE_ROOT = Path(__file__).resolve().parents[2]
 CMS_ICD10CM_SOURCE_URL = "https://www.cms.gov/files/zip/2026-code-descriptions-tabular-order.zip"
 CMS_ICD10CM_GUIDELINES_URL = (
     "https://www.cms.gov/files/document/fy-2026-icd-10-cm-coding-guidelines.pdf"
@@ -187,7 +192,9 @@ DISTRACTOR_POOL: tuple[tuple[str, str | None], ...] = (
     ("Prior URI resolved without antibiotics.", "J06.9"),
 )
 
-_CONFIG = json.loads((PACKAGE_ROOT / "synth" / "clinical_coding.json").read_text(encoding="utf-8"))
+_CONFIG = json.loads(
+    (PACKAGE_ROOT / "data" / "families" / "clinical_coding.json").read_text(encoding="utf-8")
+)
 PROMPT = _CONFIG["prompt"] + (
     " Use the current assessment and any signed addendum as the source of truth. "
     "Record each supported diagnosis once, and do not infer unsupported diagnoses from "
@@ -197,20 +204,25 @@ PROMPT = _CONFIG["prompt"] + (
 
 def generate_hard_clinical_coding_task_sets(
     private_seed: int,
-    priors: Mapping[str, Any] | None = None,
+    parameters: ParameterSet | None = None,
     public_seed: int | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Generate public and private Hard clinical-coding task sets."""
-    if priors is not None:
-        priors = validate_priors(priors)
-    calibration = _read_json(PACKAGE_ROOT / "synth" / "calibration.json")
-    profiles = _read_json(PACKAGE_ROOT / "synth" / "longitudinal.json")["profiles"]
+    pack = pack_parameters()
+    private_parameters = pack if parameters is None else pack.merged(parameters)
+    priors = private_parameters.calibrated()
+    calibration = load_calibration()
+    profiles = _read_json(PACKAGE_ROOT / "data" / "families" / "longitudinal.json")["profiles"]
     analytes = _read_json(PACKAGE_ROOT / "data" / "loinc_subset.json")
     isolated_codes = set(
-        _read_json(PACKAGE_ROOT / "synth" / "heldout_scenario_data.json")["isolated_analyte_codes"]
+        _read_json(PACKAGE_ROOT / "data" / "families" / "heldout_scenario_data.json")[
+            "isolated_analyte_codes"
+        ]
     )
     analytes = [entry for entry in analytes if entry["code"] not in isolated_codes]
-    short_names = _read_json(PACKAGE_ROOT / "synth" / "hard_document_fhir.json")["short_names"]
+    short_names = _read_json(PACKAGE_ROOT / "data" / "families" / "document_fhir.json")[
+        "short_names"
+    ]
     public = _split_tasks(
         "public",
         SPLIT_PACKS["public"],
@@ -234,17 +246,22 @@ def generate_hard_clinical_coding_task_sets(
         priors,
     )
     return (
-        [with_variant_group(task) for task in public],
-        [with_variant_group(task) for task in private],
+        [with_variant_group(task) | {"parameters_sha256": pack.sha256()} for task in public],
+        [
+            with_variant_group(task) | {"parameters_sha256": private_parameters.sha256()}
+            for task in private
+        ],
     )
 
 
 def generate_hard_clinical_coding_scenario_tasks(seed: int) -> list[dict[str, Any]]:
     """Generate hard clinical-coding tasks for held-out scenarios."""
-    calibration = _read_json(PACKAGE_ROOT / "synth" / "calibration.json")
-    profiles = _read_json(PACKAGE_ROOT / "synth" / "longitudinal.json")["profiles"]
+    calibration = load_calibration()
+    profiles = _read_json(PACKAGE_ROOT / "data" / "families" / "longitudinal.json")["profiles"]
     analytes = _read_json(PACKAGE_ROOT / "data" / "loinc_subset.json")
-    short_names = _read_json(PACKAGE_ROOT / "synth" / "hard_document_fhir.json")["short_names"]
+    short_names = _read_json(PACKAGE_ROOT / "data" / "families" / "document_fhir.json")[
+        "short_names"
+    ]
     scenarios = (
         (
             "ckd_stage_trauma_diabetes_exclusion",
@@ -862,7 +879,9 @@ def _prior_history_conditions(
 ) -> list[dict[str, Any]]:
     icd_entries = _read_json(PACKAGE_ROOT / "data" / "icd10cm_subset.json")
     isolated_codes = set(
-        _read_json(PACKAGE_ROOT / "synth" / "heldout_scenario_data.json")["isolated_icd10cm_codes"]
+        _read_json(PACKAGE_ROOT / "data" / "families" / "heldout_scenario_data.json")[
+            "isolated_icd10cm_codes"
+        ]
     )
     icd_entries = [item for item in icd_entries if item["code"] not in isolated_codes]
     by_category = {}

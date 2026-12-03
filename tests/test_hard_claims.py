@@ -21,9 +21,9 @@ from quality import (
 )
 
 from charcot_gym import ClinicalEnv, Submit, Task, ToolCall, load_tasks
+from charcot_gym.domain.claims import _normalize_ndc
 from charcot_gym.grading import GRADERS
 from charcot_gym.grading.families.claims import _ndc_reporting_matches
-from charcot_gym.synth.hard_claims_resources import _normalize_ndc
 from charcot_gym.terminology import (
     NDC_SYSTEM_URI,
     RELATED_CLAIM_SYSTEM_URI,

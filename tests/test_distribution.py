@@ -5,15 +5,11 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from charcot_gym.synth.distribution import Distribution, PageLayout
-from charcot_gym.synth.hard_claims import generate_hard_claim_task_sets
-from charcot_gym.synth.hard_document_fhir import generate_hard_document_fhir_task_sets
-from charcot_gym.synth.hard_multimodal import (
-    RenderedPage,
-    prepare_multimodal_task,
-    render_page,
-)
-from charcot_gym.synth.hard_multitool import prepare_hard_task
+from charcot_gym.surfaces.scanned_pages import Distribution, PageLayout, RenderedPage, render_page
+from charcot_gym.tasks.families.claims import generate_hard_claim_task_sets
+from charcot_gym.tasks.families.document_fhir import generate_hard_document_fhir_task_sets
+from charcot_gym.tasks.modifiers.multitool import prepare_hard_task
+from charcot_gym.tasks.modifiers.scanned import prepare_multimodal_task
 
 
 def _distinct_renderer(  # noqa: PLR0913

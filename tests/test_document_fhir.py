@@ -23,13 +23,13 @@ from charcot_gym import (
     terminology_search,
 )
 from charcot_gym.fhir_store import FHIRStore
-from charcot_gym.synth.generator import generate_task_sets
+from charcot_gym.tasks.scenarios import generate_task_sets
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_SEED = int(
-    json.loads((ROOT / "src" / "charcot_gym" / "synth" / "calibration.json").read_text())[
-        "public_seed"
-    ]
+    json.loads(
+        (ROOT / "src" / "charcot_gym" / "data" / "families" / "calibration.json").read_text()
+    )["public_seed"]
 )
 
 

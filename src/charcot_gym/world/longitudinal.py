@@ -7,19 +7,19 @@ from collections.abc import Mapping
 from datetime import date, timedelta
 from typing import Any
 
-from charcot_gym.synth.lab_values import (
-    _draw_lipid_panel,
-    _draw_value,
-    _enforce_cbc_coupling,
-    _round_value,
-    _sample_value,
-)
 from charcot_gym.terminology import (
     CONDITION_CLINICAL_SYSTEM_URI,
     ICD10CM_SYSTEM_URI,
     LOINC_SYSTEM_URI,
     UCUM_SYSTEM_URI,
     V3_ACT_CODE_SYSTEM_URI,
+)
+from charcot_gym.world.lab_values import (
+    _draw_lipid_panel,
+    _draw_value,
+    _enforce_cbc_coupling,
+    _round_value,
+    _sample_value,
 )
 
 

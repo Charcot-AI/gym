@@ -1003,7 +1003,7 @@ def test_runtime_modules_import_without_pillow() -> None:
         "charcot_gym.runner.client, charcot_gym.runner.episode, "
         "charcot_gym.runner.evaluation, charcot_gym.runner.leaderboard, "
         "charcot_gym.cli, charcot_gym.server; "
-        "assert 'charcot_gym.synth.hard_multimodal' not in sys.modules"
+        "assert 'charcot_gym.surfaces.scanned_pages' not in sys.modules"
     )
     subprocess.run([sys.executable, "-c", program], cwd=ROOT, check=True, capture_output=True)
 

@@ -6,8 +6,8 @@ import pytest
 
 from charcot_gym.ehr_web.state import EhrState
 from charcot_gym.grading import GRADERS
-from charcot_gym.synth.ehr_web import generate_ehr_web_task_sets
 from charcot_gym.task import Task
+from charcot_gym.tasks.families.ehr_web import generate_ehr_web_task_sets
 
 
 @pytest.fixture(scope="module")

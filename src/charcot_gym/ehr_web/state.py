@@ -9,8 +9,8 @@ from typing import Any
 
 from charcot_gym.ehr_web.review import CHART_ACTIONS, WORKFLOW_SYSTEM
 from charcot_gym.fhir_store import FHIRStore
-from charcot_gym.synth.ehr_web import LOINC_BY_CODE
 from charcot_gym.task import Task
+from charcot_gym.tasks.families.ehr_web import LOINC_BY_CODE
 from charcot_gym.terminology import LOINC_SYSTEM_URI, UCUM_SYSTEM_URI
 
 ACTION_SYSTEM = "https://charcot-gym.example/ehr-action"

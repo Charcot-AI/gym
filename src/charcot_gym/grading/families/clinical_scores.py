@@ -14,8 +14,9 @@ from charcot_gym.grading.rules import updates_any, wrong_patient_write
 from charcot_gym.grading.spec import Assertion, GradingSpec
 from charcot_gym.grading.state import GradingState
 from charcot_gym.scores import SCORES, ClinicalScore, ScoreField, ScoreInputError, calculate
+from charcot_gym.surfaces.tool_spec import ToolExecutionError
 from charcot_gym.task import Task
-from charcot_gym.tools import CORE_TOOLS, ToolExecutionError
+from charcot_gym.tools import CORE_TOOLS
 
 NOT_DETERMINABLE = "not_determinable"
 

@@ -16,8 +16,9 @@ from charcot_gym.fhir_validation import require_valid_resource
 from charcot_gym.packs.loader import Pack, PackSpec, outpatient_oncology
 from charcot_gym.surfaces.document_inbox import InboxDocument, clinical_evidence
 from charcot_gym.surfaces.payer_portal import request_authorization, requirements
+from charcot_gym.surfaces.tool_spec import ToolSpec
 from charcot_gym.task import Task
-from charcot_gym.tools import ToolRegistry, ToolSpec
+from charcot_gym.tools import ToolRegistry
 from charcot_gym.world.terminology import Coding, Terminology
 
 CLOCK = datetime(2026, 6, 1, 9, tzinfo=UTC)

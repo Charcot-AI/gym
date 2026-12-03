@@ -256,7 +256,8 @@ def test_heldout_scenario_groups_are_new():
         Path(__file__).resolve().parents[1]
         / "src"
         / "charcot_gym"
-        / "synth"
+        / "data"
+        / "families"
         / "heldout_scenarios.json"
     )
     groups = set(json.loads(scenario_config.read_text()))

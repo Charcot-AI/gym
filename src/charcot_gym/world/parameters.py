@@ -1,23 +1,164 @@
-"""Validate priors and sample calibrated laboratory and history data."""
+"""Load pack parameter sets and sample calibrated laboratory and history data."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import random
 from collections.abc import Mapping
+from functools import cache
+from importlib.resources import files
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 QUANTILES = (0.05, 0.25, 0.5, 0.75, 0.95)
 PERCENTILE_KEYS = ("p05", "p25", "p50", "p75", "p95")
+MIN_CELL_SIZE = 5
+DEFAULT_PACK = "outpatient-oncology"
+CALIBRATED_IDS = frozenset(
+    {
+        "condition_categories",
+        "conditions_per_patient",
+        "lab_frequency",
+        "lab_pairs_same_encounter",
+        "lab_value_percentiles",
+        "oncology_patient_share",
+    }
+)
+MARGINAL_IDS = CALIBRATED_IDS - {"lab_value_percentiles"}
 
 
-def load_priors(path: Path) -> dict[str, Any] | None:
-    """Load a valid priors file when it exists."""
-    if not path.is_file():
-        return None
-    return validate_priors(json.loads(path.read_text(encoding="utf-8")))
+class LiteratureSource(BaseModel):
+    """A published reference for a parameter value."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: Literal["literature"]
+    citation: str = Field(min_length=1)
+
+
+class SyntheticSource(BaseModel):
+    """A hand-set default used only to shape public synthetic tasks."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: Literal["synthetic"]
+    rationale: str = Field(min_length=1)
+
+
+class PrivacyNoise(BaseModel):
+    """Differential-privacy noise applied to released marginals."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mechanism: Literal["laplace", "gaussian"]
+    epsilon: float = Field(gt=0)
+    delta: float = Field(default=0.0, ge=0, lt=1)
+
+
+class DataReleaseSource(BaseModel):
+    """An aggregate data release; small cells are suppressed and marginals are noised."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: Literal["data_release"]
+    release: str = Field(min_length=1)
+    min_cell_size: int = Field(ge=MIN_CELL_SIZE)
+    noise: PrivacyNoise | None = None
+
+
+ParameterSource = Annotated[
+    LiteratureSource | SyntheticSource | DataReleaseSource, Field(discriminator="kind")
+]
+
+
+class Parameter(BaseModel):
+    """One rate or distribution with its provenance."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(min_length=1)
+    value: Any
+    source: ParameterSource
+
+
+class ParameterSet(BaseModel):
+    """The parameters one pack generates tasks from."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    pack: str = Field(min_length=1)
+    parameters: tuple[Parameter, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_ids(self) -> ParameterSet:
+        """Require unique ids and valid calibrated values."""
+        ids = [parameter.id for parameter in self.parameters]
+        if len(set(ids)) != len(ids):
+            raise ValueError("parameter ids must be unique")
+        for parameter in self.parameters:
+            source = parameter.source
+            if (
+                isinstance(source, DataReleaseSource)
+                and source.noise is None
+                and parameter.id in MARGINAL_IDS
+            ):
+                raise ValueError(f"released marginal {parameter.id} needs privacy noise")
+        calibrated = self.calibrated()
+        if calibrated is not None:
+            validate_priors(calibrated)
+        return self
+
+    def values(self) -> dict[str, Any]:
+        """Return parameter values by id."""
+        return {parameter.id: parameter.value for parameter in self.parameters}
+
+    def sha256(self) -> str:
+        """Return the digest of the canonical JSON parameter set."""
+        canonical = json.dumps(
+            self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        )
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    def calibrated(self) -> dict[str, Any] | None:
+        """Return the values when every calibrated parameter is present."""
+        values = self.values()
+        return values if values.keys() >= CALIBRATED_IDS else None
+
+    def merged(self, overrides: ParameterSet) -> ParameterSet:
+        """Replace pack parameters with calibrated parameters that use the same ids."""
+        if overrides.pack != self.pack:
+            raise ValueError(f"parameters for pack {overrides.pack} cannot override {self.pack}")
+        known = {parameter.id for parameter in self.parameters} | CALIBRATED_IDS
+        unknown = sorted({parameter.id for parameter in overrides.parameters} - known)
+        if unknown:
+            raise ValueError(f"unknown parameter ids: {', '.join(unknown)}")
+        replaced = {parameter.id: parameter for parameter in overrides.parameters}
+        kept = tuple(parameter for parameter in self.parameters if parameter.id not in replaced)
+        return ParameterSet(pack=self.pack, parameters=kept + overrides.parameters)
+
+
+def load_parameters(path: Path) -> ParameterSet:
+    """Load and validate a parameter set file."""
+    return ParameterSet.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+@cache
+def pack_parameters(pack: str = DEFAULT_PACK) -> ParameterSet:
+    """Return the bundled parameter set of a pack."""
+    path = files("charcot_gym").joinpath("data", "packs", f"{pack}.parameters.json")
+    text = path.read_text("utf-8")
+    return ParameterSet.model_validate_json(text)
+
+
+def load_calibration(parameters: ParameterSet | None = None) -> dict[str, Any]:
+    """Return generation settings with pack parameter values applied."""
+    text = files("charcot_gym").joinpath("data", "families", "calibration.json").read_text("utf-8")
+    calibration: dict[str, Any] = json.loads(text)
+    return calibration | (parameters or pack_parameters()).values()
 
 
 def validate_priors(value: Any) -> dict[str, Any]:

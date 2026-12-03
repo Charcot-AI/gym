@@ -10,7 +10,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any
 
-from charcot_gym.synth.metadata import with_variant_group
+from charcot_gym.suites.metadata import with_variant_group
 
 FAMILY = "ips_summary"
 HELDOUT_STANDARD = "medication_reconciliation"

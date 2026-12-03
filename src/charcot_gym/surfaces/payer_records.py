@@ -9,8 +9,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
-from charcot_gym.synth.hard_claims_documents import _msp_questionnaire_text
-from charcot_gym.synth.hard_claims_resources import _coverage_resource, _document, _preauth
+from charcot_gym.domain.claims import _coverage_resource, _document, _preauth
+from charcot_gym.surfaces.claim_documents import _msp_questionnaire_text
 
 
 def _coverage(
