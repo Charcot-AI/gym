@@ -197,6 +197,24 @@ def test_budget_limit_scales_the_launch_cutoff_and_reservation_cap():
         budget.reserve(Decimal("0.01"))
 
 
+def test_resume_keeps_the_recorded_spend_cap_unless_overridden(tmp_path):
+    pilot._start_budget(tmp_path, resume=False, limit=Decimal(20))
+    assert pilot._start_budget(tmp_path, resume=True).limit == Decimal(20)
+    assert pilot._start_budget(tmp_path, resume=True, limit=Decimal(15)).limit == Decimal(15)
+    assert json.loads((tmp_path / "spend.json").read_text())["limit_usd"] == "15"
+
+
+@pytest.mark.parametrize("value", ["9,50", "0", "-1", "nan", "inf"])
+def test_cli_rejects_malformed_spend_caps(value, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "fixture")
+    monkeypatch.setattr(sys, "argv", ["pilot", "--out", str(tmp_path), "--limit", value])
+    monkeypatch.setattr(pilot, "run_pilot", lambda *a, **kw: pytest.fail("accepted bad cap"))
+    with pytest.raises(SystemExit) as exc:
+        pilot.main()
+    assert exc.value.code == 2
+    assert "positive amount in USD" in capsys.readouterr().err
+
+
 def test_cli_rejects_timeouts_below_the_retry_margin(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("OPENROUTER_API_KEY", "fixture")
     monkeypatch.setattr(sys, "argv", ["pilot", "--out", str(tmp_path), "--timeout", "4"])

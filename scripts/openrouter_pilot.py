@@ -531,11 +531,13 @@ def _jobs(folder: Path, tasks: list[Task]) -> list[tuple[Task, int]]:
 
 
 def _start_budget(
-    output: Path, *, resume: bool, models: tuple[str, ...] = (), limit: Decimal = HARD_LIMIT
+    output: Path, *, resume: bool, models: tuple[str, ...] = (), limit: Decimal | None = None
 ) -> Budget:
+    previous = json.loads((output / "spend.json").read_text(encoding="utf-8")) if resume else {}
+    if limit is None:
+        limit = Decimal(previous.get("limit_usd", HARD_LIMIT))
     budget = Budget(output, models=models, limit=limit)
     if resume:
-        previous = json.loads((output / "spend.json").read_text(encoding="utf-8"))
         if previous.get("checkpoint_version") == 2 and previous["halted"]:
             raise ValueError("cannot resume after a billing bound or authorization failure")
         budget.spent.update(
@@ -639,7 +641,7 @@ def run_pilot(
     *,
     resume: bool,
     models: tuple[str, ...] | None,
-    limit: Decimal = HARD_LIMIT,
+    limit: Decimal | None = None,
 ) -> None:
     if not resume:
         output.mkdir(mode=0o700)
@@ -658,7 +660,7 @@ def _run_pilot(
     *,
     resume: bool,
     models: tuple[str, ...],
-    limit: Decimal = HARD_LIMIT,
+    limit: Decimal | None = None,
 ) -> None:
     budget = _start_budget(output, resume=resume, models=models, limit=limit)
     if not budget.can_launch():
@@ -697,6 +699,16 @@ def _run_pilot(
         _run_jobs(tasks, clients, output, budget, timeout)
 
 
+def _usd(value: str) -> Decimal:
+    try:
+        amount = Decimal(value)
+    except ArithmeticError:
+        amount = Decimal("NaN")
+    if not amount.is_finite() or amount <= 0:
+        raise argparse.ArgumentTypeError("must be a positive amount in USD, such as 20 or 9.50")
+    return amount
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
@@ -704,7 +716,9 @@ def main() -> None:
         "--timeout", type=float, default=EPISODE_TIMEOUT, help="episode deadline in seconds"
     )
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--limit", type=Decimal, default=HARD_LIMIT, help="hard spend cap in USD")
+    parser.add_argument(
+        "--limit", type=_usd, help="hard spend cap in USD; defaults to the resumed cap or 10"
+    )
     parser.add_argument(
         "--model",
         action="append",
@@ -716,8 +730,6 @@ def main() -> None:
         parser.error("OPENROUTER_API_KEY is not set")
     if not math.isfinite(args.timeout) or args.timeout <= MIN_CALL_TIME:
         parser.error("--timeout must allow at least 5 seconds plus setup time")
-    if not args.limit.is_finite() or args.limit <= 0:
-        parser.error("--limit must be a positive amount in USD")
     if args.out.resolve().is_relative_to(ROOT):
         parser.error("private run logs must stay outside the repository")
     models = tuple(args.model) if args.model else None
