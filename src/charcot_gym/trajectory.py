@@ -111,12 +111,14 @@ def replay(
 
 
 def _decode_action(action: dict[str, Any]) -> Any:
-    from charcot_gym.env import Submit, ToolCall  # noqa: PLC0415
+    from charcot_gym.env import InvalidSubmitBatch, Submit, ToolCall  # noqa: PLC0415
 
     if action.get("type") == "tool":
         return ToolCall(name=action["name"], arguments=action["arguments"])
     if action.get("type") == "submit":
         return Submit(answer=action.get("answer"))
+    if action.get("type") == "invalid_submit_batch":
+        return InvalidSubmitBatch(count=action["count"])
     if action.get("type") == "invalid" and action.get("value") == "None":
         return None
     return action

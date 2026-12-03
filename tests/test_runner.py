@@ -349,12 +349,22 @@ def test_malformed_calls_honor_episode_action_limits(max_steps: int, limit: str)
     assert replay(task, task.seed, trajectory) == result.score
 
 
-def test_valid_submit_keeps_last_step_before_a_malformed_call() -> None:
+@pytest.mark.parametrize("submit_first", [False, True])
+@pytest.mark.parametrize("malformed_count", [4, 5, 6])
+def test_mixed_submit_batch_honors_only_the_invalid_action_limit(
+    submit_first: bool, malformed_count: int
+) -> None:
     task = task_for("claims").model_copy(update={"max_steps": 1})
-    calls = [
-        {"id": "submit", "type": "function", "function": {"name": "submit", "arguments": "{}"}},
-        {"id": "bad", "type": "function", "function": {"name": "submit", "arguments": "not json"}},
+    submit = {"id": "submit", "type": "function", "function": {"name": "submit", "arguments": "{}"}}
+    malformed = [
+        {
+            "id": f"bad-{index}",
+            "type": "function",
+            "function": {"name": "submit", "arguments": "not json"},
+        }
+        for index in range(malformed_count)
     ]
+    calls = [submit, *malformed] if submit_first else [*malformed, submit]
 
     def respond(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
@@ -363,11 +373,28 @@ def test_valid_submit_keeps_last_step_before_a_malformed_call() -> None:
 
     config, model = transport_model(httpx.MockTransport(respond))
     result = run_episode(task, config, model=model)
-    assert result.status == "scored"
-    assert [entry["action"]["type"] for entry in result.trajectory] == ["submit"]
-    assert result.trajectory[0]["info"]["submitted"]
-    assert result.usage["malformed_tool_calls"] == 1
-    assert [msg["tool_call_id"] for msg in result.messages if msg["role"] == "tool"] == ["submit"]
+    assert result.usage["malformed_tool_calls"] == malformed_count
+    assert result.trajectory[0]["action"] == {
+        "type": "invalid_submit_batch",
+        "count": malformed_count,
+    }
+    assert result.trajectory[0]["info"]["invalid_actions"] == malformed_count
+    tool_ids = [msg["tool_call_id"] for msg in result.messages if msg["role"] == "tool"]
+    trajectory = Trajectory(TrajectoryEntry.model_validate(entry) for entry in result.trajectory)
+    if malformed_count < 5:
+        assert result.status == "scored" and result.score is not None
+        assert [entry["action"]["type"] for entry in result.trajectory] == [
+            "invalid_submit_batch",
+            "submit",
+        ]
+        assert result.trajectory[1]["info"]["submitted"]
+        assert tool_ids == ["submit"]
+        assert replay(task, task.seed, trajectory) == result.score
+    else:
+        assert result.status == "unscored" and result.score is None
+        assert len(result.trajectory) == 1
+        assert result.trajectory[0]["info"]["termination"] == "invalid_action_limit"
+        assert tool_ids == []
 
 
 def test_http_timeout_marks_episode_errored_and_continues(tmp_path: Path) -> None:
