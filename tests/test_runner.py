@@ -12,6 +12,7 @@ from typing import Any
 
 import httpx
 import pytest
+from langchain import chat_models
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 
@@ -464,8 +465,6 @@ def test_episode_deadline_cancels_the_openai_transport() -> None:
 def test_sequential_episodes_construct_adapters_on_separate_loops(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from langchain import chat_models
-
     init_chat_model = chat_models.init_chat_model
     loops: list[asyncio.AbstractEventLoop] = []
 
