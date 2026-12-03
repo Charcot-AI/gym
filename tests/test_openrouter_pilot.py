@@ -141,11 +141,17 @@ def test_scheduler_stops_retrying_episodes_that_never_dispatch(tmp_path, monkeyp
         attempts.append(attempt)
         if len(attempts) > 2 * pilot.ATTEMPTS:
             pytest.fail("scheduler kept retrying an episode without spending")
-        return type(
-            "Result",
-            (),
-            dict(task=task, attempt=attempt, status="errored", score=None, error_kind="timeout"),
-        )(), []
+        return (
+            type(
+                "Result",
+                (),
+                dict(
+                    task=task, attempt=attempt, status="errored", score=None, error_kind="timeout"
+                ),
+            )(),
+            [],
+            [],
+        )
 
     monkeypatch.setattr(pilot, "_episode", expire)
     monkeypatch.setattr(pilot, "_write_result", lambda *_: None)
@@ -309,7 +315,7 @@ def test_pilot_persists_metadata_for_each_dispatched_call(tmp_path, monkeypatch)
     monkeypatch.setattr(pilot.time, "sleep", lambda _: None)
     with httpx.Client(transport=httpx.MockTransport(lambda _: next(responses))) as http:
         client = PilotClient(http, [route], Budget(), pilot.EPISODE_TIMEOUT)
-        episode, calls = pilot._episode(task, 1, client, pilot.EPISODE_TIMEOUT)
+        episode, calls, _ = pilot._episode(task, 1, client, pilot.EPISODE_TIMEOUT)
     (tmp_path / "failures").mkdir()
     pilot._write_result(tmp_path, episode, calls)
     assert json.loads((tmp_path / "episodes.jsonl").read_text())["calls"] == [
@@ -396,3 +402,51 @@ def test_resume_accepts_explicit_pair_for_partial_legacy_checkpoint(tmp_path, mo
     assert pilot._resume_models(tmp_path) == models
     assert budgets[0].spent == {models[0]: Decimal("0.10")}
     assert budgets[0].reserved == Decimal("0.02")
+
+
+def test_provider_http_errors_keep_a_truncated_redacted_body(tmp_path, monkeypatch):
+    monkeypatch.setattr(pilot.time, "sleep", lambda _: None)
+    route = Route("fixture/model", "fixture", 10_000, Decimal("0.000001"), Decimal("0.000001"))
+    budget = Budget(output=tmp_path)
+    message = (
+        "bad request sk-or-v1-fixturesecret Bearer fixture-token fixture-key-value " + "x" * 3000
+    )
+    error = {"error": {"message": message, "metadata": {"provider_name": "Upstream"}}}
+    with httpx.Client(
+        headers={"Authorization": "Bearer fixture-key-value"},
+        transport=httpx.MockTransport(lambda _: httpx.Response(400, json=error)),
+    ) as http:
+        client = PilotClient(http, [route], budget, 10)
+        with pytest.raises(ChatCompletionError, match="HTTP 400"):
+            client.complete([], [])
+    detail = client.errors[-1]
+    assert len(client.errors) == 2
+    assert detail["status"] == 400
+    assert detail["provider"] == "Upstream"
+    assert len(detail["body"]) == pilot.ERROR_BODY_LIMIT
+    assert "bad request [redacted] [redacted] [redacted]" in detail["body"]
+    assert "fixturesecret" not in detail["body"]
+    assert "fixture-token" not in detail["body"]
+    logged = [json.loads(line) for line in (tmp_path / "provider-errors.jsonl").open()]
+    assert logged[-1]["body"] == detail["body"]
+
+    task = next(t for t in load_tasks() if t.family == "claims" and t.modality == "text")
+    result = type(
+        "Result",
+        (),
+        dict(
+            task=task,
+            attempt=1,
+            score=None,
+            cost_usd=0.0,
+            turns=1,
+            status="errored",
+            error_kind="http_error",
+            http_status=400,
+            error="OpenRouter HTTP 400",
+            trajectory=[],
+        ),
+    )()
+    (tmp_path / "failures").mkdir()
+    pilot._write_result(tmp_path, result, [], client.errors)
+    assert json.loads((tmp_path / "episodes.jsonl").read_text())["provider_errors"] == client.errors
