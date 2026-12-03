@@ -376,6 +376,22 @@ def test_policy_contracts(case, expected):
         assert _issue(result) == expected
 
 
+def test_measurement_transcribed_from_inbox_is_approved():
+    pack = outpatient_oncology()
+    store = pack.store(FAMILY, _raw_store(pack), subject=SUBJECT)
+    clinician = pack.actor_context(FAMILY, "collect-evidence", store, clock=CUTOFF)
+    document = clinical_evidence(clinician, seed=71, clock=CUTOFF)
+    assert isinstance(document, InboxDocument)
+    payer = pack.actor_context(FAMILY, "authorize", store, clock=CUTOFF)
+    displayed_value, _ = document.text.removeprefix("Recorded measurement: ").split()
+    evidence = deepcopy(document.attachment)
+    evidence["item"][0]["answer"][0]["valueQuantity"]["value"] = float(displayed_value)
+
+    result = request_authorization(_claim(), evidence, payer, seed=71, clock=CUTOFF)
+    assert result["resourceType"] == "ClaimResponse"
+    assert result["decision"]["coding"][0]["code"] == "approved"
+
+
 def _surface_tools(pack, seed):
     registry = ToolRegistry()
 
