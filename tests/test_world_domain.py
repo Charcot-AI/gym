@@ -461,6 +461,80 @@ def test_canonical_field_rejects_wrong_artifact_type():
     assert _issue(store.create(response)) == "forbidden"
 
 
+@pytest.mark.parametrize(
+    "profile",
+    [
+        "http://hl7.org/fhir/StructureDefinition/vitalsigns",
+        "http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-laboratory-pathology-uv-ips",
+    ],
+)
+def test_profile_declarations_do_not_resolve_or_allow_absolute_references(profile):
+    pack = outpatient_oncology()
+    raw = _raw_store(pack)
+    assert raw.search("StructureDefinition") == []
+    store = pack.store(FAMILY, raw, subject=SUBJECT)
+    sample = raw.read("Observation", "simulation-1") | {"meta": {"profile": [profile]}}
+    created = store.create(sample)
+    assert created["meta"]["profile"] == [profile]
+    assert store.update("Observation", created["id"], sample) == created
+    assert _issue(store.search("StructureDefinition")) == "forbidden"
+    sample["performer"] = [{"reference": profile}]
+    assert _issue(store.create(sample)) == "forbidden"
+
+
+@pytest.mark.parametrize(
+    ("kind", "fields"),
+    [
+        ("ActivityDefinition", {}),
+        ("CodeSystem", {"content": "complete"}),
+        ("ConceptMap", {}),
+        ("PlanDefinition", {}),
+        ("Questionnaire", {}),
+        ("StructureDefinition", {"kind": "resource", "abstract": False, "type": "Observation"}),
+        ("ValueSet", {}),
+    ],
+)
+def test_agent_tools_reject_creating_or_updating_loaded_artifacts(kind, fields):
+    pack = outpatient_oncology()
+    bundle = _raw_store(pack).snapshot()
+    artifact = {
+        "resourceType": kind,
+        "id": "definition",
+        "url": f"https://example.org/{kind}/definition",
+        "name": "ExampleDefinition",
+        "status": "active",
+        **fields,
+    }
+    require_valid_resource(artifact)
+    bundle["entry"].append({"resource": artifact})
+    task = Task(
+        id="clinical-write-scope",
+        family=FAMILY,
+        split="public",
+        version=pack.version,
+        prompt="Make only authorized clinical writes.",
+        initial_state=bundle,
+        tools=("fhir_create", "fhir_update"),
+        verifier="claims",
+        gold={},
+        max_steps=4,
+    )
+    env = ClinicalEnv([task])
+    env.reset(task.id)
+    assert env._store is not None
+    assert env._store.read(kind, artifact["id"]) == artifact
+    candidate = artifact | {"name": "ModifiedDefinition"}
+    for name, arguments in (
+        ("fhir_create", {"resource": candidate}),
+        ("fhir_update", {"resource_type": kind, "id": artifact["id"], "resource": candidate}),
+    ):
+        result = env.step(ToolCall(name=name, arguments=arguments)).observation.result
+        assert _issue(result["operationOutcome"]) == "forbidden"
+    scope = pack.store(FAMILY, env._store, subject=SUBJECT)
+    assert _issue(scope.create(candidate)) == "forbidden"
+    assert env._store.snapshot() == bundle
+
+
 def test_actor_sees_only_authorized_measurement_and_keeps_no_shared_state():
     pack = outpatient_oncology()
     raw = _raw_store(pack)

@@ -10,7 +10,7 @@ from copy import deepcopy
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from charcot_gym.fhir_validation import ReferenceCheck, require_valid_resource
+from charcot_gym.fhir_validation import FHIRValidationError, ReferenceCheck, require_valid_resource
 
 SHARED_REFERENCE_TYPES = frozenset(
     {
@@ -33,36 +33,34 @@ CANONICAL_REFERENCE_TYPES = frozenset(
     }
 )
 
-SUPPORTED_TYPES = (
-    {
-        "Patient",
-        "Observation",
-        "Condition",
-        "Encounter",
-        "Appointment",
-        "DocumentReference",
-        "Coverage",
-        "MedicationAdministration",
-        "ServiceRequest",
-        "MedicationRequest",
-        "Communication",
-        "Provenance",
-        "AllergyIntolerance",
-        "MedicationStatement",
-        "QuestionnaireResponse",
-        "ClaimResponse",
-        "Claim",
-        "Task",
-        "ClinicalImpression",
-        "Device",
-        "DeviceUsage",
-        "Procedure",
-        "Immunization",
-        "FamilyMemberHistory",
-    }
-    | SHARED_REFERENCE_TYPES
-    | CANONICAL_REFERENCE_TYPES
-)
+_READ_ONLY_ARTIFACT_TYPES = CANONICAL_REFERENCE_TYPES | {"StructureDefinition"}
+_AGENT_WRITABLE_TYPES = {
+    "Patient",
+    "Observation",
+    "Condition",
+    "Encounter",
+    "Appointment",
+    "DocumentReference",
+    "Coverage",
+    "MedicationAdministration",
+    "ServiceRequest",
+    "MedicationRequest",
+    "Communication",
+    "Provenance",
+    "AllergyIntolerance",
+    "MedicationStatement",
+    "QuestionnaireResponse",
+    "ClaimResponse",
+    "Claim",
+    "Task",
+    "ClinicalImpression",
+    "Device",
+    "DeviceUsage",
+    "Procedure",
+    "Immunization",
+    "FamilyMemberHistory",
+} | SHARED_REFERENCE_TYPES
+SUPPORTED_TYPES = _AGENT_WRITABLE_TYPES | _READ_ONLY_ARTIFACT_TYPES
 REFERENCE_PATTERN = re.compile(r"^([A-Z][A-Za-z]+)/([A-Za-z0-9.-]{1,64})$")
 REQUIRED_FIELDS = {
     "Patient": (),
@@ -170,6 +168,20 @@ def _collection_bundle(resources: Iterable[dict[str, Any]]) -> dict[str, Any]:
         "type": "collection",
         "entry": [{"resource": resource} for resource in resources],
     }
+
+
+def _reject_read_only_artifact(resource_type: object) -> None:
+    if isinstance(resource_type, str) and resource_type in _READ_ONLY_ARTIFACT_TYPES:
+        raise FHIRValidationError(
+            [
+                {
+                    "severity": "error",
+                    "code": "forbidden",
+                    "diagnostics": "Definition and terminology artifacts are read-only.",
+                    "expression": ["resource.resourceType"],
+                }
+            ]
+        )
 
 
 class FHIRStore:
@@ -280,9 +292,10 @@ class FHIRStore:
     ) -> dict[str, Any]:
         """Validate and store a copy with a deterministic id."""
         candidate = deepcopy(resource)
-        require_valid_resource(candidate, check_reference=check_reference)
         resource_type = candidate.get("resourceType")
-        if resource_type not in SUPPORTED_TYPES:
+        _reject_read_only_artifact(resource_type)
+        require_valid_resource(candidate, check_reference=check_reference)
+        if resource_type not in _AGENT_WRITABLE_TYPES:
             raise ValueError(f"unsupported FHIR resource type: {resource_type}")
         resource_id = candidate.get("id")
         self._validate(candidate, check_reference=check_reference)
@@ -305,6 +318,8 @@ class FHIRStore:
     ) -> dict[str, Any]:
         """Replace a resource after type, shape, and reference validation."""
         candidate = deepcopy(resource)
+        _reject_read_only_artifact(resource_type)
+        _reject_read_only_artifact(candidate.get("resourceType"))
         require_valid_resource(candidate, check_reference=check_reference)
         key = (resource_type, resource_id)
         if key not in self._resources:

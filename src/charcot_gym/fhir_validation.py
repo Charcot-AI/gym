@@ -65,7 +65,7 @@ def validate_resource(
         return issues
     issues = _encoded_complex_issues(resource, parsed, resource_type)
     if not issues and check_reference is not None:
-        for reference, targets in _canonical_references(parsed):
+        for reference, targets in _resolvable_canonical_references(parsed):
             check_reference(reference, targets)
     return issues
 
@@ -76,7 +76,7 @@ def _is_canonical(annotation: Any) -> bool:
     )
 
 
-def _canonical_references(value: Any) -> Iterator[tuple[str, tuple[str, ...]]]:
+def _resolvable_canonical_references(value: Any) -> Iterator[tuple[str, tuple[str, ...]]]:
     if isinstance(value, BaseModel):
         for name in value.model_fields_set:
             field = type(value).model_fields[name]
@@ -93,14 +93,17 @@ def _canonical_references(value: Any) -> Iterator[tuple[str, tuple[str, ...]]]:
                     if isinstance(hints, list)
                     else ()
                 )
+                # Profile declarations describe the resource rather than link to stored data.
+                if targets == ("StructureDefinition",):
+                    continue
                 for reference in child if isinstance(child, list) else [child]:
                     if isinstance(reference, str):
                         yield reference, targets
             else:
-                yield from _canonical_references(child)
+                yield from _resolvable_canonical_references(child)
     elif isinstance(value, list):
         for child in value:
-            yield from _canonical_references(child)
+            yield from _resolvable_canonical_references(child)
 
 
 def _unknown_nested_resource_issues(value: Any, path: str, model_key: Any) -> list[dict[str, Any]]:
