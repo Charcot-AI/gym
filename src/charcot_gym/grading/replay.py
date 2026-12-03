@@ -32,12 +32,13 @@ def expected_from_replay(
     task: Task,
     actions: Sequence[ToolCall | Submit],
     *,
-    seed: int = 0,
+    seed: int | None = None,
     tools: ToolRegistry | None = None,
+    graders: GraderRegistry | None = None,
 ) -> ExpectedState:
     """Run `actions` from a fresh reset; the same inputs always yield the same state."""
-    environment = ClinicalEnv([task], tools=tools or CORE_TOOLS)
-    environment.reset(task.id, seed=seed)
+    environment = ClinicalEnv([task], tools=tools or CORE_TOOLS, graders=graders)
+    environment.reset(task.id, seed=task.seed if seed is None else seed)
     answer = None
     for action in actions:
         environment.step(action)
