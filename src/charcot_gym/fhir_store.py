@@ -8,6 +8,8 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from copy import deepcopy
 from datetime import UTC, date, datetime, time, timedelta
+from functools import lru_cache
+from hashlib import sha256
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -165,6 +167,7 @@ DATE_FILTER_PATTERN = re.compile(
     r"^(?:(eq|ge|le|gt|lt))?(\d{4}-\d{2}-\d{2})"
     r"(?:T(\d{2}:\d{2}:\d{2})(Z|[+-]\d{2}:\d{2})?)?$"
 )
+_STORE_TEMPLATE_CACHE_SIZE = 2048
 
 
 def _collection_bundle(resources: Iterable[dict[str, Any]]) -> dict[str, Any]:
@@ -259,6 +262,40 @@ class FHIRStore:
         for resource in self._resources.values():
             require_valid_resource(resource, check_reference=self._reference_check(shared))
             self._validate(resource)
+
+    @staticmethod
+    def from_template(
+        bundle: dict[str, Any],
+        seed: int = 0,
+        *,
+        shared_resources: Iterable[dict[str, Any]] | None = None,
+    ) -> FHIRStore:
+        """Start an isolated episode from a validated JSON bundle template."""
+        entries = bundle.get("entry", [])
+        if not isinstance(entries, list):
+            return FHIRStore(bundle, seed, shared_resources=shared_resources)
+        template_seed = (
+            seed
+            if any(
+                not isinstance(entry, dict)
+                or not isinstance(resource := entry.get("resource"), dict)
+                or not isinstance(resource.get("id"), str)
+                or not resource["id"]
+                for entry in entries
+            )
+            else 0
+        )
+        payload = json.dumps(bundle, sort_keys=True, separators=(",", ":")).encode()
+        context = (
+            json.dumps(list(shared_resources), sort_keys=True, separators=(",", ":")).encode()
+            if shared_resources is not None
+            else None
+        )
+        store = deepcopy(
+            _validated_template(sha256(payload).digest(), context, payload, template_seed)
+        )
+        store.reseed(seed)
+        return store
 
     def reseed(self, seed: int) -> None:
         """Change the namespace for future IDs without changing existing resources."""
@@ -461,6 +498,17 @@ class FHIRStore:
                 _matches_date(resource_type, resource, item) for item in date_values
             )
         return False
+
+
+@lru_cache(maxsize=_STORE_TEMPLATE_CACHE_SIZE)
+def _validated_template(
+    _bundle_hash: bytes, context: bytes | None, bundle: bytes, seed: int
+) -> FHIRStore:
+    return FHIRStore(
+        json.loads(bundle),
+        seed,
+        shared_resources=json.loads(context) if context is not None else None,
+    )
 
 
 def _empty_filter(value: Any) -> bool:
