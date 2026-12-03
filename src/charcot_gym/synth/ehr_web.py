@@ -300,14 +300,10 @@ def _observation(
                 "value": value,
                 "unit": item["unit"],
                 "system": UCUM_SYSTEM_URI,
-                "code": _ucum_code(str(item["unit"])),
+                "code": str(item["unit"]),
             },
         }
     }
-
-
-def _ucum_code(unit: str) -> str:
-    return {"%": "%", "mL/min/{1.73_m2}": "mL/min/{1.73_m2}"}.get(unit, unit)
 
 
 def _inbox(

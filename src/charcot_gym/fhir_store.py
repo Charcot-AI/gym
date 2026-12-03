@@ -215,7 +215,7 @@ class FHIRStore:
         return results
 
     def read(self, resource_type: str, resource_id: str) -> dict[str, Any]:
-        """Return a detached resource matching a type and id."""
+        """Return a copy isolated from the store."""
         try:
             return deepcopy(self._resources[(resource_type, resource_id)])
         except KeyError as error:
