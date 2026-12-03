@@ -26,7 +26,7 @@ class EhrState:
 
     def __init__(self, task: Task, seed: int) -> None:
         self.task = task
-        self.store = FHIRStore(task.initial_state, seed=seed)
+        self.store = FHIRStore.from_template(task.initial_state, seed=seed)
         self.environment = deepcopy(task.environment)
         self._clock = _parse_datetime(
             str(self.environment.get("clock_start", "2026-03-10T09:00:00Z"))

@@ -8,18 +8,47 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from copy import deepcopy
 from datetime import UTC, date, datetime, time, timedelta
+from functools import lru_cache
+from hashlib import sha256
 from typing import Any
+from urllib.parse import urlsplit
 
-from charcot_gym.fhir_validation import require_valid_resource
+from charcot_gym.fhir_validation import (
+    REFERENCE_PATTERN,
+    FHIRValidationError,
+    ReferenceCheck,
+    require_valid_resource,
+)
 
-SUPPORTED_TYPES = {
+SHARED_REFERENCE_TYPES = frozenset(
+    {
+        "InsurancePlan",
+        "Location",
+        "Medication",
+        "Organization",
+        "Practitioner",
+        "PractitionerRole",
+    }
+)
+CANONICAL_REFERENCE_TYPES = frozenset(
+    {
+        "ActivityDefinition",
+        "CodeSystem",
+        "ConceptMap",
+        "PlanDefinition",
+        "Questionnaire",
+        "ValueSet",
+    }
+)
+
+_READ_ONLY_ARTIFACT_TYPES = CANONICAL_REFERENCE_TYPES | {"StructureDefinition"}
+_AGENT_WRITABLE_TYPES = {
     "Patient",
     "Observation",
     "Condition",
     "Encounter",
     "Appointment",
     "DocumentReference",
-    "Organization",
     "Coverage",
     "MedicationAdministration",
     "ServiceRequest",
@@ -38,8 +67,8 @@ SUPPORTED_TYPES = {
     "Procedure",
     "Immunization",
     "FamilyMemberHistory",
-}
-REFERENCE_PATTERN = re.compile(r"^([A-Z][A-Za-z]+)/([A-Za-z0-9.-]{1,64})$")
+} | SHARED_REFERENCE_TYPES
+SUPPORTED_TYPES = _AGENT_WRITABLE_TYPES | _READ_ONLY_ARTIFACT_TYPES
 REQUIRED_FIELDS = {
     "Patient": (),
     "Observation": ("status", "code", "subject"),
@@ -47,7 +76,6 @@ REQUIRED_FIELDS = {
     "Encounter": ("status", "class"),
     "Appointment": ("status", "participant"),
     "DocumentReference": ("status", "content"),
-    "Organization": (),
     "Coverage": ("status", "kind", "beneficiary"),
     "MedicationAdministration": ("status", "medication", "subject"),
     "MedicationStatement": ("status", "medication", "subject"),
@@ -139,6 +167,7 @@ DATE_FILTER_PATTERN = re.compile(
     r"^(?:(eq|ge|le|gt|lt))?(\d{4}-\d{2}-\d{2})"
     r"(?:T(\d{2}:\d{2}:\d{2})(Z|[+-]\d{2}:\d{2})?)?$"
 )
+_STORE_TEMPLATE_CACHE_SIZE = 2048
 
 
 def _collection_bundle(resources: Iterable[dict[str, Any]]) -> dict[str, Any]:
@@ -149,10 +178,63 @@ def _collection_bundle(resources: Iterable[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _reject_read_only_artifact(resource_type: object) -> None:
+    if isinstance(resource_type, str) and resource_type in _READ_ONLY_ARTIFACT_TYPES:
+        raise FHIRValidationError(
+            [
+                {
+                    "severity": "error",
+                    "code": "forbidden",
+                    "diagnostics": "Definition and terminology artifacts are read-only.",
+                    "expression": ["resource.resourceType"],
+                }
+            ]
+        )
+
+
+class SharedReferences:
+    """Index trusted pack references without adding them to a store's readable state."""
+
+    def __init__(self, resources: Iterable[dict[str, Any]]) -> None:
+        self.ids: set[tuple[str, str]] = set()
+        self._urls: set[tuple[str, str]] = set()
+        for resource in resources:
+            kind, resource_id = resource.get("resourceType"), resource.get("id")
+            if not isinstance(kind, str):
+                continue
+            if kind in SHARED_REFERENCE_TYPES | CANONICAL_REFERENCE_TYPES and isinstance(
+                resource_id, str
+            ):
+                self.ids.add((kind, resource_id))
+            if kind in CANONICAL_REFERENCE_TYPES and isinstance(url := resource.get("url"), str):
+                self._urls.add((kind, url))
+                if isinstance(version := resource.get("version"), str):
+                    self._urls.add((kind, f"{url}|{version}"))
+
+    def resolves_canonical(self, store: FHIRStore, reference: str, targets: frozenset[str]) -> bool:
+        """Match only local canonical URLs, with an exact version when supplied."""
+        url, has_version, version = reference.partition("|")
+        return any(
+            (kind, reference) in self._urls
+            or any(
+                resource.get("url") == url
+                and (not has_version or resource.get("version") == version)
+                for resource in store.search(kind)
+            )
+            for kind in targets
+        )
+
+
 class FHIRStore:
     """Store isolated resource copies and validate local resource references."""
 
-    def __init__(self, bundle: dict[str, Any], seed: int = 0) -> None:
+    def __init__(
+        self,
+        bundle: dict[str, Any],
+        seed: int = 0,
+        *,
+        shared_resources: Iterable[dict[str, Any]] | None = None,
+    ) -> None:
         if bundle.get("resourceType") != "Bundle":
             raise ValueError("FHIR store must be seeded with a Bundle")
         self._seed = seed
@@ -176,8 +258,44 @@ class FHIRStore:
             if key in self._resources:
                 raise ValueError(f"duplicate resource: {resource_type}/{resource_id}")
             self._resources[key] = resource
+        self._shared = SharedReferences(shared_resources if shared_resources is not None else ())
         for resource in self._resources.values():
+            require_valid_resource(resource, check_reference=self._check_reference)
             self._validate(resource)
+
+    @staticmethod
+    def from_template(
+        bundle: dict[str, Any],
+        seed: int = 0,
+        *,
+        shared_resources: Iterable[dict[str, Any]] | None = None,
+    ) -> FHIRStore:
+        """Start an isolated episode from a validated JSON bundle template."""
+        entries = bundle.get("entry", [])
+        if not isinstance(entries, list):
+            return FHIRStore(bundle, seed, shared_resources=shared_resources)
+        template_seed = (
+            seed
+            if any(
+                not isinstance(entry, dict)
+                or not isinstance(resource := entry.get("resource"), dict)
+                or not isinstance(resource.get("id"), str)
+                or not resource["id"]
+                for entry in entries
+            )
+            else 0
+        )
+        payload = json.dumps(bundle, sort_keys=True, separators=(",", ":")).encode()
+        context = (
+            json.dumps(list(shared_resources), sort_keys=True, separators=(",", ":")).encode()
+            if shared_resources is not None
+            else None
+        )
+        store = deepcopy(
+            _validated_template(sha256(payload).digest(), context, payload, template_seed)
+        )
+        store.reseed(seed)
+        return store
 
     def reseed(self, seed: int) -> None:
         """Change the namespace for future IDs without changing existing resources."""
@@ -252,12 +370,15 @@ class FHIRStore:
         except KeyError as error:
             raise ValueError(f"resource not found: {resource_type}/{resource_id}") from error
 
-    def create(self, resource: dict[str, Any]) -> dict[str, Any]:
+    def create(
+        self, resource: dict[str, Any], *, check_reference: ReferenceCheck | None = None
+    ) -> dict[str, Any]:
         """Validate and store a copy with a deterministic id."""
         candidate = deepcopy(resource)
-        require_valid_resource(candidate)
         resource_type = candidate.get("resourceType")
-        if resource_type not in SUPPORTED_TYPES:
+        _reject_read_only_artifact(resource_type)
+        require_valid_resource(candidate, check_reference=check_reference or self._check_reference)
+        if resource_type not in _AGENT_WRITABLE_TYPES:
             raise ValueError(f"unsupported FHIR resource type: {resource_type}")
         resource_id = candidate.get("id")
         self._validate(candidate)
@@ -271,11 +392,18 @@ class FHIRStore:
         return deepcopy(candidate)
 
     def update(
-        self, resource_type: str, resource_id: str, resource: dict[str, Any]
+        self,
+        resource_type: str,
+        resource_id: str,
+        resource: dict[str, Any],
+        *,
+        check_reference: ReferenceCheck | None = None,
     ) -> dict[str, Any]:
         """Replace a resource after type, shape, and reference validation."""
         candidate = deepcopy(resource)
-        require_valid_resource(candidate)
+        _reject_read_only_artifact(resource_type)
+        _reject_read_only_artifact(candidate.get("resourceType"))
+        require_valid_resource(candidate, check_reference=check_reference or self._check_reference)
         key = (resource_type, resource_id)
         if key not in self._resources:
             raise ValueError(f"resource not found: {resource_type}/{resource_id}")
@@ -299,7 +427,7 @@ class FHIRStore:
         resource_type = resource.get("resourceType")
         if resource_type not in SUPPORTED_TYPES:
             raise ValueError(f"unsupported FHIR resource type: {resource_type}")
-        for field in REQUIRED_FIELDS[str(resource_type)]:
+        for field in REQUIRED_FIELDS.get(str(resource_type), ()):
             if field not in resource:
                 raise ValueError(f"{resource_type}.{field} is required")
         if resource_type == "Observation" and not any(
@@ -314,23 +442,25 @@ class FHIRStore:
             raise ValueError("Observation requires a value[x] field")
         if resource_type in {"Observation", "Condition"} and not _has_code(resource.get("code")):
             raise ValueError(f"{resource_type}.code must contain a coding")
-        self._validate_references(resource)
 
-    def _validate_references(self, value: Any) -> None:
-        if isinstance(value, dict):
-            reference = value.get("reference")
-            if reference is not None:
-                if isinstance(reference, str):
-                    match = REFERENCE_PATTERN.fullmatch(reference)
-                    if match is None or (match.group(1), match.group(2)) not in self._resources:
-                        raise ValueError(f"reference does not resolve: {reference}")
-                elif not isinstance(reference, dict):
-                    raise ValueError("FHIR reference must be a string")
-            for nested in value.values():
-                self._validate_references(nested)
-        elif isinstance(value, list):
-            for nested in value:
-                self._validate_references(nested)
+    def _check_reference(
+        self, reference: str, field_targets: tuple[str, ...], canonical: bool
+    ) -> None:
+        if not canonical and not self._resolves_reference(reference, field_targets):
+            raise ValueError(f"reference does not resolve: {reference}")
+
+    def _resolves_reference(self, reference: str, field_targets: tuple[str, ...]) -> bool:
+        if match := REFERENCE_PATTERN.fullmatch(reference):
+            key = (match.group(1), match.group(2))
+            return key in self._resources or (
+                key[0] in SHARED_REFERENCE_TYPES and key in self._shared.ids
+            )
+        targets = CANONICAL_REFERENCE_TYPES
+        if field_targets and "Resource" not in field_targets:
+            targets = targets.intersection(field_targets)
+        return bool(urlsplit(reference).scheme) and self._shared.resolves_canonical(
+            self, reference, targets
+        )
 
     @staticmethod
     def _matches_param(resource_type: str, resource: dict[str, Any], name: str, value: Any) -> bool:
@@ -359,6 +489,17 @@ class FHIRStore:
                 _matches_date(resource_type, resource, item) for item in date_values
             )
         return False
+
+
+@lru_cache(maxsize=_STORE_TEMPLATE_CACHE_SIZE)
+def _validated_template(
+    _bundle_hash: bytes, context: bytes | None, bundle: bytes, seed: int
+) -> FHIRStore:
+    return FHIRStore(
+        json.loads(bundle),
+        seed,
+        shared_resources=json.loads(context) if context is not None else None,
+    )
 
 
 def _empty_filter(value: Any) -> bool:

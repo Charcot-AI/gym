@@ -10,6 +10,7 @@ import pytest
 
 from charcot_gym.domain.actors import ActorEvent, respond
 from charcot_gym.domain.policies import apply_policy
+from charcot_gym.domain.store import PatientStore
 from charcot_gym.env import ClinicalEnv, Submit, ToolCall
 from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.fhir_validation import require_valid_resource
@@ -246,6 +247,417 @@ def test_strict_surface_writes_return_outcome_and_do_not_mutate(method):
         result = store.update("Observation", "simulation-1", candidate)
     assert _issue(result) == "structure"
     assert raw.snapshot() == before
+
+
+@pytest.mark.parametrize(
+    ("kind", "resource", "shared"),
+    [
+        (
+            "Claim",
+            _claim(),
+            [
+                {"resourceType": "Organization", "id": "synthetic-plan"},
+                {"resourceType": "Organization", "id": "oncology-practice"},
+            ],
+        ),
+        (
+            "Encounter",
+            {
+                "resourceType": "Encounter",
+                "status": "completed",
+                "class": [{"coding": [{"code": "AMB"}]}],
+                "subject": {"reference": SUBJECT},
+                "participant": [{"actor": {"reference": "PractitionerRole/clinician-role"}}],
+                "location": [{"location": {"reference": "Location/clinic"}}],
+            },
+            [
+                {
+                    "resourceType": "PractitionerRole",
+                    "id": "clinician-role",
+                    "practitioner": {"reference": "Practitioner/clinician"},
+                },
+                {"resourceType": "Practitioner", "id": "clinician"},
+                {"resourceType": "Location", "id": "clinic"},
+            ],
+        ),
+        (
+            "MedicationStatement",
+            {
+                "resourceType": "MedicationStatement",
+                "status": "recorded",
+                "subject": {"reference": SUBJECT},
+                "medication": {"reference": {"reference": "Medication/current"}},
+                "informationSource": [{"reference": "Practitioner/clinician"}],
+            },
+            [
+                {"resourceType": "Medication", "id": "current"},
+                {"resourceType": "Practitioner", "id": "clinician"},
+            ],
+        ),
+    ],
+)
+def test_resolving_shared_store_references_allow_patient_writes(kind, resource, shared):
+    pack = outpatient_oncology()
+    bundle = _raw_store(pack).snapshot()
+    ids = {(item["resource"]["resourceType"], item["resource"]["id"]) for item in bundle["entry"]}
+    bundle["entry"].extend(
+        {"resource": item} for item in shared if (item["resourceType"], item["id"]) not in ids
+    )
+    raw = FHIRStore(bundle)
+    store = PatientStore(
+        raw, subject=SUBJECT, readable=frozenset({kind, "Coverage"}), writable=frozenset({kind})
+    )
+    created = store.create(resource)
+    assert created["resourceType"] == kind
+    assert store.update(kind, created["id"], resource) == created
+    for item in shared:
+        assert _issue(store.read(item["resourceType"], item["id"])) == "not-found"
+
+
+def test_claim_insurer_rejects_resolving_wrong_reference_types():
+    pack = outpatient_oncology()
+    bundle = _raw_store(pack).snapshot()
+    bundle["entry"].append({"resource": {"resourceType": "Practitioner", "id": "clinician"}})
+    raw = FHIRStore(bundle)
+    store = PatientStore(
+        raw,
+        subject=SUBJECT,
+        readable=frozenset({"Claim", "Coverage"}),
+        writable=frozenset({"Claim"}),
+        shared_resources=[
+            {
+                "resourceType": "Questionnaire",
+                "url": "https://charcot.ai/gym/Questionnaire/oncology-evidence",
+                "version": "1",
+            }
+        ],
+    )
+    claim = store.create(_claim())
+    assert claim["resourceType"] == "Claim"
+    before = raw.snapshot()
+    for reference in (
+        "Practitioner/clinician",
+        "https://charcot.ai/gym/Questionnaire/oncology-evidence|1",
+    ):
+        candidate = claim | {"insurer": {"reference": reference}}
+        assert _issue(store.create(candidate)) in {"invalid", "forbidden"}
+        assert _issue(store.update("Claim", claim["id"], candidate)) in {"invalid", "forbidden"}
+    assert raw.snapshot() == before
+
+
+@pytest.mark.parametrize(
+    "reference", ["InsurancePlan/outpatient-plan", "Organization/synthetic-plan"]
+)
+def test_resolving_pack_only_shared_references_allow_patient_writes(reference):
+    pack = outpatient_oncology()
+    bundle = _raw_store(pack).snapshot()
+    bundle["entry"] = [
+        entry
+        for entry in bundle["entry"]
+        if entry["resource"]["resourceType"] not in {"Organization", "Coverage"}
+    ]
+    raw = FHIRStore(bundle)
+    kind, resource_id = reference.split("/")
+    with pytest.raises(ValueError, match="resource not found"):
+        raw.read(kind, resource_id)
+    store = pack.store(FAMILY, raw, subject=SUBJECT)
+    candidate = raw.read("Observation", "simulation-1") | {
+        "extension": [
+            {
+                "url": "https://example.org/link",
+                "valueReference": {"reference": reference},
+            }
+        ]
+    }
+    assert store.create(candidate)["resourceType"] == "Observation"
+
+
+def test_snapshot_reopens_with_bundle_canonical_reference_without_pack_context():
+    pack = outpatient_oncology()
+    bundle = _raw_store(pack).snapshot()
+    canonical = "https://example.org/maps/local"
+    bundle["entry"].append(
+        {
+            "resource": {
+                "resourceType": "ConceptMap",
+                "id": "local-map",
+                "url": canonical,
+                "status": "active",
+            }
+        }
+    )
+    raw = FHIRStore(bundle)
+    store = pack.store(FAMILY, raw, subject=SUBJECT)
+    sample = raw.read("Observation", "simulation-1") | {
+        "extension": [
+            {"url": "https://example.org/link", "valueReference": {"reference": canonical}}
+        ]
+    }
+    created = store.create(sample)
+    assert created["resourceType"] == "Observation"
+    snapshot = raw.snapshot()
+    reopened = FHIRStore(snapshot)
+    assert reopened.snapshot() == snapshot
+    assert reopened.update("Observation", created["id"], created) == created
+    assert reopened.create(sample)["resourceType"] == "Observation"
+
+
+def test_snapshot_reopens_with_pack_only_and_bundle_canonical_references():
+    pack = outpatient_oncology()
+    bundle = _raw_store(pack).snapshot()
+    bundle["entry"].append(
+        {
+            "resource": {
+                "resourceType": "ConceptMap",
+                "id": "local-map",
+                "url": "https://example.org/maps/local",
+                "status": "active",
+            }
+        }
+    )
+    raw = FHIRStore(bundle)
+    store = pack.store(FAMILY, raw, subject=SUBJECT)
+    sample = raw.read("Observation", "simulation-1")
+    created_observations = []
+    for reference in (
+        "InsurancePlan/outpatient-plan",
+        "https://charcot.ai/gym/Questionnaire/oncology-evidence|1",
+        "https://example.org/maps/local",
+    ):
+        created = store.create(
+            sample
+            | {
+                "extension": [
+                    {"url": "https://example.org/link", "valueReference": {"reference": reference}}
+                ]
+            }
+        )
+        assert created["resourceType"] == "Observation"
+        created_observations.append(created)
+    snapshot = raw.snapshot()
+    with pytest.raises(ValueError, match="reference does not resolve"):
+        FHIRStore(snapshot)
+    reopened = pack.open_store(FAMILY, snapshot)
+    assert reopened.snapshot() == snapshot
+    assert reopened.search("InsurancePlan") == []
+    for created in created_observations:
+        assert reopened.update("Observation", created["id"], created) == created
+    assert reopened.snapshot() == snapshot
+
+
+@pytest.mark.parametrize("scoped", [False, True])
+def test_snapshot_reopens_with_expression_reference_uri(scoped):
+    pack = outpatient_oncology()
+    raw = _raw_store(pack)
+    store = pack.store(FAMILY, raw, subject=SUBJECT) if scoped else raw
+    extension = {
+        "url": "https://example.org/expression",
+        "valueExpression": {
+            "language": "text/fhirpath",
+            "reference": "https://example.org/external-expression",
+        },
+    }
+    candidate = raw.read("Observation", "simulation-1") | {"extension": [extension]}
+    created = store.create(candidate)
+    assert created["resourceType"] == "Observation"
+    snapshot = raw.snapshot()
+    reopened = pack.open_store(FAMILY, snapshot) if scoped else FHIRStore(snapshot)
+    assert reopened.snapshot() == snapshot
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        "Practitioner/missing",
+        "Organization/missing",
+        "InsurancePlan/missing",
+        "https://example.org/Organization/synthetic-plan",
+        "https://example.org/Questionnaire/not-in-the-pack|1",
+        "https://charcot.ai/gym/Questionnaire/oncology-evidence|unknown",
+        "Patient/outside",
+        "Coverage/outside-coverage",
+    ],
+)
+def test_unresolved_or_out_of_scope_references_leave_store_unchanged(reference):
+    pack = outpatient_oncology()
+    bundle = _raw_store(pack).snapshot()
+    bundle["entry"] += [
+        {"resource": {"resourceType": "Patient", "id": "outside"}},
+        {
+            "resource": {
+                "resourceType": "Coverage",
+                "id": "outside-coverage",
+                "status": "active",
+                "kind": "insurance",
+                "beneficiary": {"reference": "Patient/outside"},
+                "insurer": {"reference": "Organization/synthetic-plan"},
+            }
+        },
+    ]
+    raw = FHIRStore(bundle)
+    store = pack.store(FAMILY, raw, subject=SUBJECT)
+    candidate = raw.read("Observation", "simulation-1") | {
+        "extension": [
+            {
+                "url": "https://example.org/link",
+                "valueReference": {"reference": reference},
+            }
+        ]
+    }
+    before = raw.snapshot()
+    assert _issue(store.create(candidate)) == "forbidden"
+    assert _issue(store.update("Observation", "simulation-1", candidate)) == "forbidden"
+    assert raw.snapshot() == before
+
+
+@pytest.mark.parametrize("field", ["valueCanonical", "valueReference"])
+@pytest.mark.parametrize(
+    ("kind", "artifact"),
+    [
+        ("CodeSystem", "http://loinc.org|2.78"),
+        ("ValueSet", VALUE_SET),
+        ("ConceptMap", "https://example.org/ConceptMap/local|1"),
+        ("PlanDefinition", "https://charcot.ai/gym/PlanDefinition/outpatient-monitoring|1"),
+        ("ActivityDefinition", "https://charcot.ai/gym/ActivityDefinition/hemoglobin-sample|1"),
+        ("Questionnaire", "https://charcot.ai/gym/Questionnaire/oncology-evidence|1"),
+    ],
+)
+def test_allowlisted_canonical_references_resolve_to_local_artifacts(field, kind, artifact):
+    pack = outpatient_oncology()
+    bundle = _raw_store(pack).snapshot()
+    if kind == "ConceptMap":
+        url, version = artifact.split("|")
+        bundle["entry"].append(
+            {
+                "resource": {
+                    "resourceType": kind,
+                    "id": "local-map",
+                    "url": url,
+                    "version": version,
+                    "status": "active",
+                }
+            }
+        )
+    raw = FHIRStore(bundle)
+    store = pack.store(FAMILY, raw, subject=SUBJECT)
+    value = artifact if field == "valueCanonical" else {"reference": artifact}
+    candidate = raw.read("Observation", "simulation-1") | {
+        "extension": [
+            {
+                "url": "https://example.org/link",
+                field: value,
+            }
+        ]
+    }
+    assert store.create(candidate)["resourceType"] == "Observation"
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        "https://example.org/StructureDefinition/not-allowed|1",
+        "https://charcot.ai/gym/Questionnaire/oncology-evidence|unknown",
+    ],
+)
+def test_unlisted_or_unresolved_typed_canonical_is_rejected(reference):
+    pack = outpatient_oncology()
+    raw = _raw_store(pack)
+    store = pack.store(FAMILY, raw, subject=SUBJECT)
+    sample = raw.read("Observation", "simulation-1") | {
+        "extension": [
+            {
+                "url": "https://example.org/link",
+                "valueCanonical": reference,
+            }
+        ]
+    }
+    assert _issue(store.create(sample)) == "forbidden"
+
+
+def test_canonical_field_rejects_wrong_artifact_type():
+    pack = outpatient_oncology()
+    store = pack.store(FAMILY, _raw_store(pack), subject=SUBJECT)
+    response = {
+        "resourceType": "QuestionnaireResponse",
+        "status": "completed",
+        "subject": {"reference": SUBJECT},
+        "questionnaire": VALUE_SET,
+    }
+    assert _issue(store.create(response)) == "forbidden"
+
+
+@pytest.mark.parametrize(
+    "profile",
+    [
+        "http://hl7.org/fhir/StructureDefinition/vitalsigns",
+        "http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-laboratory-pathology-uv-ips",
+    ],
+)
+def test_profile_declarations_do_not_resolve_or_allow_absolute_references(profile):
+    pack = outpatient_oncology()
+    raw = _raw_store(pack)
+    assert raw.search("StructureDefinition") == []
+    store = pack.store(FAMILY, raw, subject=SUBJECT)
+    sample = raw.read("Observation", "simulation-1") | {"meta": {"profile": [profile]}}
+    created = store.create(sample)
+    assert created["meta"]["profile"] == [profile]
+    assert store.update("Observation", created["id"], sample) == created
+    assert _issue(store.search("StructureDefinition")) == "forbidden"
+    sample["performer"] = [{"reference": profile}]
+    assert _issue(store.create(sample)) == "forbidden"
+
+
+@pytest.mark.parametrize(
+    ("kind", "fields"),
+    [
+        ("ActivityDefinition", {}),
+        ("CodeSystem", {"content": "complete"}),
+        ("ConceptMap", {}),
+        ("PlanDefinition", {}),
+        ("Questionnaire", {}),
+        ("StructureDefinition", {"kind": "resource", "abstract": False, "type": "Observation"}),
+        ("ValueSet", {}),
+    ],
+)
+def test_agent_tools_reject_creating_or_updating_loaded_artifacts(kind, fields):
+    pack = outpatient_oncology()
+    bundle = _raw_store(pack).snapshot()
+    artifact = {
+        "resourceType": kind,
+        "id": "definition",
+        "url": f"https://example.org/{kind}/definition",
+        "name": "ExampleDefinition",
+        "status": "active",
+        **fields,
+    }
+    require_valid_resource(artifact)
+    bundle["entry"].append({"resource": artifact})
+    task = Task(
+        id="clinical-write-scope",
+        family=FAMILY,
+        split="public",
+        version=pack.version,
+        prompt="Make only authorized clinical writes.",
+        initial_state=bundle,
+        tools=("fhir_create", "fhir_update"),
+        verifier="claims",
+        gold={},
+        max_steps=4,
+    )
+    env = ClinicalEnv([task])
+    env.reset(task.id)
+    assert env._store is not None
+    assert env._store.read(kind, artifact["id"]) == artifact
+    candidate = artifact | {"name": "ModifiedDefinition"}
+    for name, arguments in (
+        ("fhir_create", {"resource": candidate}),
+        ("fhir_update", {"resource_type": kind, "id": artifact["id"], "resource": candidate}),
+    ):
+        result = env.step(ToolCall(name=name, arguments=arguments)).observation.result
+        assert _issue(result["operationOutcome"]) == "forbidden"
+    scope = pack.store(FAMILY, env._store, subject=SUBJECT)
+    assert _issue(scope.create(candidate)) == "forbidden"
+    assert env._store.snapshot() == bundle
 
 
 def test_actor_sees_only_authorized_measurement_and_keeps_no_shared_state():

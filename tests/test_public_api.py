@@ -214,6 +214,25 @@ def test_reset_isolates_seeded_resources_and_compares_assigned_ids() -> None:
     assert [check.name for check in env.score().checks] == ["non_empty_episode"]
 
 
+def test_reset_template_isolated_after_store_mutation() -> None:
+    task = task_by_id("smoke-weight")
+    env = ClinicalEnv([task])
+    env.reset(task.id, seed=7)
+    action = ToolCall(
+        name="fhir_create",
+        arguments={"resource": observation_for(task.gold["patient_id"])},
+    )
+    created = env.step(action).observation.result["resource"]
+
+    env.reset(task.id, seed=7)
+    other = ClinicalEnv([task])
+    other.reset(task.id, seed=7)
+    search = ToolCall(name="fhir_search", arguments={"resource_type": "Observation"})
+    assert env.step(search).observation.result["resources"] == []
+    assert other.step(search).observation.result["resources"] == []
+    assert env.step(action).observation.result["resource"] == created
+
+
 def test_store_create_read_update_search_and_reference_validation() -> None:
     task = task_by_id("smoke-weight")
     store = FHIRStore(task.initial_state, seed=9)

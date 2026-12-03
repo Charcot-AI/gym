@@ -107,7 +107,7 @@ class ClinicalEnv:
         tools = self._tools.schemas(task)
         self._task = task
         self._task_environment = deepcopy(task.environment)
-        self._store = FHIRStore(task.initial_state, seed=seed)
+        self._store = FHIRStore.from_template(task.initial_state, seed=seed)
         self._initial_snapshot = self._store._canonical_snapshot()
         self._step_count = 0
         self._invalid_actions = 0
