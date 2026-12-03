@@ -369,6 +369,31 @@ def test_episodes_jsonl_is_flushed_while_evaluation_is_running(tmp_path: Path) -
     assert summary["launched_episode_count"] == 3
 
 
+def test_openai_usage_cost_stops_launching_at_budget_cap(tmp_path: Path) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"role": "assistant", "content": "{}"}}],
+                "usage": {"prompt_tokens": 20, "completion_tokens": 5, "cost": 0.6},
+            },
+        )
+
+    config, model = transport_model(httpx.MockTransport(respond))
+    summary = evaluate(
+        [task_for("claims")],
+        config,
+        split="public",
+        attempts=2,
+        concurrency=1,
+        max_cost_usd=0.5,
+        out_dir=tmp_path,
+        model=model,
+    )
+    assert summary["overall"]["total_cost_usd"] == 0.6
+    assert summary["incomplete"] and summary["launched_episode_count"] == 1
+
+
 def test_cost_cap_stops_launching_and_private_output_is_aggregate_only(tmp_path: Path) -> None:
     task = task_for("claims")
     client = ScriptedModel(oracle_tool_calls(task), cost=0.6)
