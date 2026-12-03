@@ -107,6 +107,10 @@ class ParameterSet(BaseModel):
                 and parameter.id in MARGINAL_IDS
             ):
                 raise ValueError(f"released marginal {parameter.id} needs privacy noise")
+        present = CALIBRATED_IDS & set(ids)
+        if present and present != CALIBRATED_IDS:
+            missing = ", ".join(sorted(CALIBRATED_IDS - present))
+            raise ValueError(f"calibrated parameters are incomplete; missing {missing}")
         calibrated = self.calibrated()
         if calibrated is not None:
             validate_priors(calibrated)
@@ -129,11 +133,10 @@ class ParameterSet(BaseModel):
         return values if values.keys() >= CALIBRATED_IDS else None
 
     def merged(self, overrides: ParameterSet) -> ParameterSet:
-        """Replace pack parameters with calibrated parameters that use the same ids."""
+        """Add calibrated parameters; pack defaults cannot be overridden."""
         if overrides.pack != self.pack:
             raise ValueError(f"parameters for pack {overrides.pack} cannot override {self.pack}")
-        known = {parameter.id for parameter in self.parameters} | CALIBRATED_IDS
-        unknown = sorted({parameter.id for parameter in overrides.parameters} - known)
+        unknown = sorted({parameter.id for parameter in overrides.parameters} - CALIBRATED_IDS)
         if unknown:
             raise ValueError(f"unknown parameter ids: {', '.join(unknown)}")
         replaced = {parameter.id: parameter for parameter in overrides.parameters}

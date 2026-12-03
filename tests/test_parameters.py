@@ -132,3 +132,15 @@ def test_data_releases_require_minimum_cell_size_and_noise(source: dict[str, Any
 def test_calibrated_parameters_must_reuse_pack_ids() -> None:
     with pytest.raises(ValueError, match="unknown parameter ids"):
         pack_parameters().merged(_release({**_tiny_priors(), "new_rate": 0.5}))
+
+
+def test_calibrated_parameters_must_be_complete() -> None:
+    partial = {key: value for key, value in _tiny_priors().items() if key != "lab_frequency"}
+    with pytest.raises(ValueError, match="missing lab_frequency"):
+        _release(partial)
+
+
+def test_calibrated_parameters_cannot_override_pack_defaults() -> None:
+    weights = pack_parameters().values()["panel_weights"]
+    with pytest.raises(ValueError, match="unknown parameter ids: panel_weights"):
+        pack_parameters().merged(_release({**_tiny_priors(), "panel_weights": weights}))
