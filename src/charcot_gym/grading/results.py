@@ -13,6 +13,9 @@ class Check(BaseModel):
     name: str
     passed: bool
     detail: str
+    loss: float | None = Field(
+        default=None, ge=0, allow_inf_nan=False, exclude_if=lambda loss: loss is None
+    )
 
 
 class Score(BaseModel):
@@ -23,6 +26,7 @@ class Score(BaseModel):
     value: float = Field(ge=0, le=1)
     passed: bool
     checks: list[Check]
+    reasons: list[Check] = Field(default_factory=list)
     components: dict[str, float] = Field(
         default_factory=dict,
         exclude_if=lambda components: not components,

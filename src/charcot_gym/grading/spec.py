@@ -61,16 +61,33 @@ class CompiledSpec:
     def grade(self, state: GradingState) -> Score:
         variables = state.variables(self.spec.variables)
         checks: list[Check] = []
+        reasons: list[Check] = []
         passed: dict[str, bool] = {}
         for assertion, selector in self._steps:
             if assertion.gate is not None and not passed[assertion.gate]:
-                return zero_score(checks, state)
+                reasons.append(
+                    Check(name=assertion.name, passed=False, detail=f"blocked by {assertion.gate}")
+                )
+                return zero_score(checks, state).model_copy(update={"reasons": reasons})
             verdict: Verdict = assertion.matcher(selector(variables), state)
             passed[assertion.name] = bool(verdict.passed)
+            reason = Check(
+                name=assertion.name,
+                passed=bool(verdict.passed),
+                detail=verdict.detail
+                or ("assertion passed" if verdict.passed else "assertion failed"),
+                loss=verdict.loss,
+            )
+            reasons.append(reason)
             if not (assertion.failures_only and verdict.passed):
                 checks.append(
-                    Check(name=assertion.name, passed=bool(verdict.passed), detail=verdict.detail)
+                    Check(
+                        name=assertion.name,
+                        passed=reason.passed,
+                        detail=verdict.detail,
+                        loss=verdict.loss,
+                    )
                 )
             if assertion.halt and not verdict.passed:
-                return zero_score(checks, state)
-        return self.spec.score(checks, state)
+                return zero_score(checks, state).model_copy(update={"reasons": reasons})
+        return self.spec.score(checks, state).model_copy(update={"reasons": reasons})

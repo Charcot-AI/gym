@@ -18,9 +18,12 @@ from charcot_gym.grading import (
     StrictWrites,
     SubsumedBy,
     ValueSet,
+    abstain,
+    brier,
     compile_selector,
     empty,
     exists,
+    log_loss,
     normalize_events,
     select,
 )
@@ -94,6 +97,36 @@ def test_comparison_and_cardinality_do_not_treat_empty_as_success() -> None:
     assert not _verdict(Compare("eq", "a"), ["a", "b"])
     assert _verdict(Compare("eq", "a", quantifier="any"), ["a", "b"])
     assert _verdict(empty(), []) and not _verdict(exists(), [])
+
+
+@pytest.mark.parametrize(
+    ("matcher", "probability", "loss"),
+    [(brier(1, max_loss=0.1), 0.75, 0.0625), (log_loss(0, max_loss=0.3), 0.25, 0.287682072)],
+)
+def test_probability_matchers_report_loss(matcher, probability, loss) -> None:
+    verdict = matcher([probability], None)
+    assert verdict.passed and verdict.loss == pytest.approx(loss)
+    assert not matcher([True], None).passed
+    assert not matcher([float("nan")], None).passed
+    assert not matcher([], None).passed
+    assert not matcher([1 - probability], None).passed
+
+
+@pytest.mark.parametrize("decision", ["abstain", "route"])
+def test_explicit_abstention_is_scored_and_explained(decision) -> None:
+    task = next(task for task in load_tasks() if task.id == "smoke-weight")
+    spec = GradingSpec(
+        (Assertion("safe_route", "%answer.decision", abstain()),),
+        lambda checks, _: Score(
+            value=float(checks[0].passed), passed=checks[0].passed, checks=list(checks)
+        ),
+    ).compile()
+    score = spec.grade(GradingState(task, task.initial_state, {"decision": decision}, []))
+    assert score.passed and score.value == 1
+    assert score.reasons[0].name == "safe_route"
+    assert score.reasons[0].detail == "abstain or route accepted"
+    missing = spec.grade(GradingState(task, task.initial_state, {}, []))
+    assert not missing.passed and not missing.reasons[0].passed
 
 
 @pytest.mark.parametrize(
