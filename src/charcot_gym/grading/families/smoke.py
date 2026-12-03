@@ -18,9 +18,9 @@ _OBSERVATIONS = "Observation"
 def smoke_spec(*, require_search: bool = False, precision_gate: bool = False) -> Any:
     def build(task: Task) -> GradingSpec:
         gold = task.gold
-        code = InValueSet(
-            ValueSet("smoke-code", "1", frozenset({(str(gold["code_system"]), str(gold["code"]))}))
-        )
+        system, value = gold.get("code_system"), gold.get("code")
+        codes = frozenset({(str(system), str(value))}) if system and value else frozenset()
+        code = InValueSet(ValueSet("smoke-code", "1", codes))
 
         def matches(resource: Mapping[str, Any]) -> bool:
             quantity = resource.get("valueQuantity")
