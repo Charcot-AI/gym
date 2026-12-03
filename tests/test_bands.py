@@ -196,7 +196,13 @@ def test_report_band_and_skeleton_sections():
         "| --- | ---: | ---: | ---: | ---: |",
         "| public | 4 | 0 | 0.000 | 0.500 |",
         "",
-        "Limit: 0.050 per split.",
+        "Limit: 0.050 per split after excluding declared variants.",
+        "",
+        "| Family | Unique hashes | Repeated hashes | Tasks sharing a hash | "
+        "Tasks duplicated outside variant group |",
+        "| --- | ---: | ---: | ---: | ---: |",
+        "| `claims` | 1 | 0 | 0 | 0 |",
+        "| `document_fhir` | 2 | 1 | 2 | 0 |",
     ]
 
 
