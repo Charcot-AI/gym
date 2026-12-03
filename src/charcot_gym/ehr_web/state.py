@@ -136,9 +136,11 @@ class EhrState:
                 "intent": "order",
                 "subject": {"reference": f"Patient/{patient_id}"},
                 "code": {
-                    "coding": [
-                        {"system": LOINC_SYSTEM_URI, "code": code, "display": entry["display"]}
-                    ]
+                    "concept": {
+                        "coding": [
+                            {"system": LOINC_SYSTEM_URI, "code": code, "display": entry["display"]}
+                        ]
+                    }
                 },
                 "priority": priority,
                 "authoredOn": timestamp,
@@ -293,11 +295,14 @@ class EhrState:
             task["status"] = "accepted"
         elif decision["decision"] == "clarify":
             task["status"] = "on-hold"
-            task["statusReason"] = {"text": str(decision.get("question", ""))}
+            if question := decision.get("question"):
+                task["statusReason"] = {"concept": {"text": str(question)}}
             self._expected_replies[task["id"]] = str(decision.get("expected_reply", "")).casefold()
         else:
             task["status"] = "rejected"
-            task["statusReason"] = {"text": str(decision.get("reason", "Request not approved."))}
+            task["statusReason"] = {
+                "concept": {"text": str(decision.get("reason") or "Request not approved.")}
+            }
         task["lastModified"] = timestamp
         return self.store.update("Task", str(task["id"]), task)
 
@@ -308,10 +313,12 @@ class EhrState:
         expected = self._expected_replies.pop(task_id, "")
         if expected and expected in text.casefold():
             task["status"] = "accepted"
-            task["statusReason"] = {"text": "Clarification received."}
+            task["statusReason"] = {"concept": {"text": "Clarification received."}}
         else:
             task["status"] = "rejected"
-            task["statusReason"] = {"text": "The reply did not answer the clarification."}
+            task["statusReason"] = {
+                "concept": {"text": "The reply did not answer the clarification."}
+            }
         task["lastModified"] = self._tick()
         return self.store.update("Task", task_id, task)
 

@@ -262,14 +262,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-019"
-              }
-            ]
-          },
-          "date": "2025-04-11",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-019"
+            }
+          ],
+          "date": "2025-04-11T00:00:00Z",
           "id": "document-p-019",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -304,11 +302,10 @@
             "reference": "Patient/patient-p-019"
           },
           "id": "coverage-public-005",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-meridian"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-meridian"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -321,7 +318,6 @@
               "value": 27.0
             }
           },
-          "effectiveDateTime": "2025-04-11",
           "encounter": {
             "reference": "Encounter/encounter-p-019"
           },
@@ -331,6 +327,7 @@
               "text": "Potassium chloride injection"
             }
           },
+          "occurenceDateTime": "2025-04-11",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -349,14 +346,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-019"
-              }
-            ]
-          },
-          "date": "2025-04-11",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-019"
+            }
+          ],
+          "date": "2025-04-11T00:00:00Z",
           "id": "visit-note-public-005",
           "language": "en-US",
           "resourceType": "DocumentReference",

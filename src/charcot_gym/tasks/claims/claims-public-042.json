@@ -598,14 +598,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-042"
-              }
-            ]
-          },
-          "date": "2025-11-10",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-042"
+            }
+          ],
+          "date": "2025-11-10T00:00:00Z",
           "id": "document-p-042",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -640,11 +638,10 @@
             "reference": "Patient/patient-p-042"
           },
           "id": "coverage-public-042",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-northstar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-northstar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -657,7 +654,6 @@
               "value": 60.0
             }
           },
-          "effectiveDateTime": "2025-11-10",
           "encounter": {
             "reference": "Encounter/encounter-p-042"
           },
@@ -667,6 +663,7 @@
               "text": "Doxorubicin hydrochloride"
             }
           },
+          "occurenceDateTime": "2025-11-10",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -682,7 +679,6 @@
               "value": 900.0
             }
           },
-          "effectiveDateTime": "2025-11-10",
           "encounter": {
             "reference": "Encounter/encounter-p-042"
           },
@@ -692,6 +688,7 @@
               "text": "Cyclophosphamide"
             }
           },
+          "occurenceDateTime": "2025-11-10",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -707,7 +704,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2025-11-10",
           "encounter": {
             "reference": "Encounter/encounter-p-042"
           },
@@ -717,6 +713,7 @@
               "text": "Dexamethasone sodium phosphate"
             }
           },
+          "occurenceDateTime": "2025-11-10",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -735,14 +732,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-042"
-              }
-            ]
-          },
-          "date": "2025-11-10",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-042"
+            }
+          ],
+          "date": "2025-11-10T00:00:00Z",
           "id": "visit-note-public-042",
           "language": "en-US",
           "resourceType": "DocumentReference",

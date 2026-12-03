@@ -261,14 +261,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-001"
-              }
-            ]
-          },
-          "date": "2024-06-15",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-001"
+            }
+          ],
+          "date": "2024-06-15T00:00:00Z",
           "id": "document-p-001",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -303,11 +301,10 @@
             "reference": "Patient/patient-p-001"
           },
           "id": "coverage-public-029",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-meridian"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-meridian"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -323,14 +320,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-001"
-              }
-            ]
-          },
-          "date": "2024-06-15",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-001"
+            }
+          ],
+          "date": "2024-06-15T00:00:00Z",
           "id": "visit-note-public-029",
           "language": "en-US",
           "resourceType": "DocumentReference",

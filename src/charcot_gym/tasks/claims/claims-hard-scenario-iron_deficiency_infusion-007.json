@@ -366,11 +366,10 @@
             "reference": "Patient/patient-p-007"
           },
           "id": "coverage-public-1007",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-cedar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-cedar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -383,7 +382,6 @@
               "value": 200.0
             }
           },
-          "effectiveDateTime": "2025-05-15",
           "encounter": {
             "reference": "Encounter/encounter-p-007"
           },
@@ -393,6 +391,7 @@
               "text": "Iron sucrose"
             }
           },
+          "occurenceDateTime": "2025-05-15",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {

@@ -5659,11 +5659,10 @@
             "reference": "Patient/patient-hard-claims-public-013"
           },
           "id": "coverage-public-013",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-northstar-select"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-northstar-select"
+          },
+          "kind": "insurance",
           "period": {
             "end": "2027-12-31",
             "start": "2020-01-01"
@@ -5705,14 +5704,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-hard-claims-public-013"
-              }
-            ]
-          },
-          "date": "2026-02-26",
+          "context": [
+            {
+              "reference": "Encounter/encounter-hard-claims-public-013"
+            }
+          ],
+          "date": "2026-02-26T00:00:00Z",
           "description": "Clinic billing SOP",
           "id": "clinic-billing-sop-public-013",
           "resourceType": "DocumentReference",
@@ -5730,7 +5727,6 @@
               "value": 153.0
             }
           },
-          "effectiveDateTime": "2026-02-26",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-013"
           },
@@ -5740,6 +5736,7 @@
               "text": "Docetaxel"
             }
           },
+          "occurenceDateTime": "2026-02-26",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5755,7 +5752,6 @@
               "value": 153.0
             }
           },
-          "effectiveDateTime": "2026-02-05",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-013"
           },
@@ -5765,6 +5761,7 @@
               "text": "Docetaxel"
             }
           },
+          "occurenceDateTime": "2026-02-05",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5780,7 +5777,6 @@
               "value": 714.0
             }
           },
-          "effectiveDateTime": "2026-02-26",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-013"
           },
@@ -5790,6 +5786,7 @@
               "text": "Trazimera (trastuzumab-qyyp)"
             }
           },
+          "occurenceDateTime": "2026-02-26",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5805,7 +5802,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2026-02-26",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-013"
           },
@@ -5815,6 +5811,7 @@
               "text": "Ondansetron"
             }
           },
+          "occurenceDateTime": "2026-02-26",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5830,7 +5827,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2026-02-05",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-013"
           },
@@ -5840,6 +5836,7 @@
               "text": "Ondansetron"
             }
           },
+          "occurenceDateTime": "2026-02-05",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {

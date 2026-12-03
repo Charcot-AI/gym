@@ -3907,10 +3907,16 @@
           "actualPeriod": {
             "start": "2025-10-31"
           },
-          "class": {
-            "code": "AMB",
-            "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode"
-          },
+          "class": [
+            {
+              "coding": [
+                {
+                  "code": "AMB",
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode"
+                }
+              ]
+            }
+          ],
           "id": "encounter-hard-public-016",
           "resourceType": "Encounter",
           "status": "completed",
@@ -3929,13 +3935,11 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-hard-public-016"
-              }
-            ]
-          },
+          "context": [
+            {
+              "reference": "Encounter/encounter-hard-public-016"
+            }
+          ],
           "date": "2025-10-31T09:00:00-05:00",
           "id": "document-hard-public-016",
           "resourceType": "DocumentReference",
@@ -3955,13 +3959,11 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-hard-public-016"
-              }
-            ]
-          },
+          "context": [
+            {
+              "reference": "Encounter/encounter-hard-public-016"
+            }
+          ],
           "date": "2025-10-31T16:40:00-05:00",
           "id": "document-hard-addendum-public-016",
           "resourceType": "DocumentReference",

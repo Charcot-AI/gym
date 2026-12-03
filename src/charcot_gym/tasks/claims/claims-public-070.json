@@ -278,14 +278,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-003"
-              }
-            ]
-          },
-          "date": "2024-05-10",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-003"
+            }
+          ],
+          "date": "2024-05-10T00:00:00Z",
           "id": "document-p-003",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -320,11 +318,10 @@
             "reference": "Patient/patient-p-003"
           },
           "id": "coverage-public-028",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-cedar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-cedar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -340,14 +337,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-003"
-              }
-            ]
-          },
-          "date": "2024-05-10",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-003"
+            }
+          ],
+          "date": "2024-05-10T00:00:00Z",
           "id": "visit-note-public-028",
           "language": "en-US",
           "resourceType": "DocumentReference",

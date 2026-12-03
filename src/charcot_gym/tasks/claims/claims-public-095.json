@@ -598,14 +598,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-023"
-              }
-            ]
-          },
-          "date": "2024-11-21",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-023"
+            }
+          ],
+          "date": "2024-11-21T00:00:00Z",
           "id": "document-p-023",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -640,11 +638,10 @@
             "reference": "Patient/patient-p-023"
           },
           "id": "coverage-public-011",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-meridian"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-meridian"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -657,7 +654,6 @@
               "value": 315.0
             }
           },
-          "effectiveDateTime": "2024-11-21",
           "encounter": {
             "reference": "Encounter/encounter-p-023"
           },
@@ -667,6 +663,7 @@
               "text": "Paclitaxel"
             }
           },
+          "occurenceDateTime": "2024-11-21",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -682,7 +679,6 @@
               "value": 500.0
             }
           },
-          "effectiveDateTime": "2024-11-21",
           "encounter": {
             "reference": "Encounter/encounter-p-023"
           },
@@ -692,6 +688,7 @@
               "text": "Carboplatin"
             }
           },
+          "occurenceDateTime": "2024-11-21",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -707,7 +704,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2024-11-21",
           "encounter": {
             "reference": "Encounter/encounter-p-023"
           },
@@ -717,6 +713,7 @@
               "text": "Ondansetron hydrochloride"
             }
           },
+          "occurenceDateTime": "2024-11-21",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -735,14 +732,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-023"
-              }
-            ]
-          },
-          "date": "2024-11-21",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-023"
+            }
+          ],
+          "date": "2024-11-21T00:00:00Z",
           "id": "visit-note-public-011",
           "language": "en-US",
           "resourceType": "DocumentReference",

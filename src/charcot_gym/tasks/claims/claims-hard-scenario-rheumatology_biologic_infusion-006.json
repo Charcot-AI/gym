@@ -334,11 +334,10 @@
             "reference": "Patient/patient-p-006"
           },
           "id": "coverage-public-1014",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-meridian"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-meridian"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -351,7 +350,6 @@
               "value": 750.0
             }
           },
-          "effectiveDateTime": "2026-01-24",
           "encounter": {
             "reference": "Encounter/encounter-p-006"
           },
@@ -361,6 +359,7 @@
               "text": "Abatacept"
             }
           },
+          "occurenceDateTime": "2026-01-24",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {

@@ -635,14 +635,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-015"
-              }
-            ]
-          },
-          "date": "2024-10-29",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-015"
+            }
+          ],
+          "date": "2024-10-29T00:00:00Z",
           "id": "document-p-015",
           "resourceType": "DocumentReference",
           "status": "current",

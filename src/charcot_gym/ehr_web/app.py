@@ -655,7 +655,7 @@ def create_ehr_app(state: EhrState, task: Task | None = None) -> FastAPI:
                 if state.environment.get("chart_review")
                 else "approval-focus"
             )
-            question = str(approval.get("statusReason", {}).get("text", ""))
+            question = str(approval.get("statusReason", {}).get("concept", {}).get("text", ""))
             content = _element(
                 "p", action or "", f"approval-action-{approval['id']}", "Approval action"
             ) + _element(
@@ -909,15 +909,18 @@ def _mrn(patient: dict[str, Any]) -> str:
 
 def _communication_text(communication: dict[str, Any]) -> str:
     payload = communication.get("payload", [])
-    return " ".join(
-        str(item.get("contentString", ""))
-        for item in payload
-        if isinstance(item, dict) and isinstance(item.get("contentString"), str)
-    )
+    texts = []
+    for item in payload:
+        concept = item.get("contentCodeableConcept") if isinstance(item, dict) else None
+        if isinstance(concept, dict) and isinstance(concept.get("text"), str):
+            texts.append(concept["text"])
+    return " ".join(texts)
 
 
 def _resource_code(resource: dict[str, Any]) -> str:
     code = resource.get("code", {})
+    if resource.get("resourceType") == "ServiceRequest":
+        code = code.get("concept", {})
     return next(
         (str(item.get("code")) for item in code.get("coding", []) if isinstance(item, dict)),
         "",

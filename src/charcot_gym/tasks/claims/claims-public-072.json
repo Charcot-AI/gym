@@ -262,14 +262,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-012"
-              }
-            ]
-          },
-          "date": "2024-10-03",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-012"
+            }
+          ],
+          "date": "2024-10-03T00:00:00Z",
           "id": "document-p-012",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -304,11 +302,10 @@
             "reference": "Patient/patient-p-012"
           },
           "id": "coverage-public-030",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-northstar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-northstar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -321,7 +318,6 @@
               "value": 27.0
             }
           },
-          "effectiveDateTime": "2024-10-03",
           "encounter": {
             "reference": "Encounter/encounter-p-012"
           },
@@ -331,6 +327,7 @@
               "text": "Potassium chloride injection"
             }
           },
+          "occurenceDateTime": "2024-10-03",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -349,14 +346,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-012"
-              }
-            ]
-          },
-          "date": "2024-10-03",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-012"
+            }
+          ],
+          "date": "2024-10-03T00:00:00Z",
           "id": "visit-note-public-030",
           "language": "en-US",
           "resourceType": "DocumentReference",

@@ -394,15 +394,13 @@ def _is_allergy_absence(resource: Mapping[str, Any]) -> bool:
 
 def _dose_total(resources: list[Mapping[str, Any]]) -> int:
     declared = [
-        int(value)
+        int(str(value))
         for resource in resources
         for protocol in _list(resource.get("protocolApplied"))
         for value in (
-            _mapping(protocol).get("doseNumberPositiveInt")
-            or _mapping(protocol).get("doseNumber")
-            or 0,
+            _mapping(protocol).get("doseNumber") or _mapping(protocol).get("doseNumberPositiveInt"),
         )
-        if isinstance(value, int) and not isinstance(value, bool)
+        if str(value).isdecimal()
     ]
     if len(resources) == 1 and declared:
         return max(1, *declared)

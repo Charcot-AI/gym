@@ -98,14 +98,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-029"
-              }
-            ]
-          },
-          "date": "2024-04-22",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-029"
+            }
+          ],
+          "date": "2024-04-22T00:00:00Z",
           "id": "document-p-029",
           "resourceType": "DocumentReference",
           "status": "current",

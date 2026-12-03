@@ -3865,13 +3865,11 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-score-public-007"
-              }
-            ]
-          },
+          "context": [
+            {
+              "reference": "Encounter/encounter-score-public-007"
+            }
+          ],
           "date": "2025-03-25T09:00:00Z",
           "id": "document-score-public-007-01",
           "resourceType": "DocumentReference",

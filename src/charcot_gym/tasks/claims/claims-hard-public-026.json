@@ -4613,11 +4613,10 @@
             "reference": "Patient/patient-hard-claims-public-005"
           },
           "id": "coverage-public-005",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-northstar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-northstar"
+          },
+          "kind": "insurance",
           "period": {
             "end": "2027-12-31",
             "start": "2020-01-01"
@@ -4659,14 +4658,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-hard-claims-public-005"
-              }
-            ]
-          },
-          "date": "2025-12-16",
+          "context": [
+            {
+              "reference": "Encounter/encounter-hard-claims-public-005"
+            }
+          ],
+          "date": "2025-12-16T00:00:00Z",
           "description": "Clinic billing SOP",
           "id": "clinic-billing-sop-public-005",
           "resourceType": "DocumentReference",
@@ -4684,7 +4681,6 @@
               "value": 133.0
             }
           },
-          "effectiveDateTime": "2025-12-16",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-005"
           },
@@ -4694,6 +4690,7 @@
               "text": "Docetaxel"
             }
           },
+          "occurenceDateTime": "2025-12-16",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -4709,7 +4706,6 @@
               "value": 133.0
             }
           },
-          "effectiveDateTime": "2025-11-25",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-005"
           },
@@ -4719,6 +4715,7 @@
               "text": "Docetaxel"
             }
           },
+          "occurenceDateTime": "2025-11-25",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -4734,7 +4731,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2025-12-16",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-005"
           },
@@ -4744,6 +4740,7 @@
               "text": "Ondansetron"
             }
           },
+          "occurenceDateTime": "2025-12-16",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -4759,7 +4756,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2025-11-25",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-005"
           },
@@ -4769,6 +4765,7 @@
               "text": "Ondansetron"
             }
           },
+          "occurenceDateTime": "2025-11-25",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -4937,7 +4934,6 @@
               "value": 133.0
             }
           },
-          "effectiveDateTime": "2025-12-23",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-005"
           },
@@ -4947,6 +4943,7 @@
               "text": "Docetaxel"
             }
           },
+          "occurenceDateTime": "2025-12-23",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -4962,7 +4959,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2025-12-23",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-005"
           },
@@ -4972,6 +4968,7 @@
               "text": "Ondansetron"
             }
           },
+          "occurenceDateTime": "2025-12-23",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {

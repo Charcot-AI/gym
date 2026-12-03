@@ -635,14 +635,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-042"
-              }
-            ]
-          },
-          "date": "2026-01-01",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-042"
+            }
+          ],
+          "date": "2026-01-01T00:00:00Z",
           "id": "document-p-042",
           "resourceType": "DocumentReference",
           "status": "current",

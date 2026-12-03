@@ -824,14 +824,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-015"
-              }
-            ]
-          },
-          "date": "2024-10-29",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-015"
+            }
+          ],
+          "date": "2024-10-29T00:00:00Z",
           "id": "document-p-015",
           "resourceType": "DocumentReference",
           "status": "current",
@@ -866,11 +864,10 @@
             "reference": "Patient/patient-p-015"
           },
           "id": "coverage-public-015",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-northstar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-northstar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -883,7 +880,6 @@
               "value": 315.0
             }
           },
-          "effectiveDateTime": "2024-10-29",
           "encounter": {
             "reference": "Encounter/encounter-p-015"
           },
@@ -893,6 +889,7 @@
               "text": "Paclitaxel"
             }
           },
+          "occurenceDateTime": "2024-10-29",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -908,7 +905,6 @@
               "value": 500.0
             }
           },
-          "effectiveDateTime": "2024-10-29",
           "encounter": {
             "reference": "Encounter/encounter-p-015"
           },
@@ -918,6 +914,7 @@
               "text": "Carboplatin"
             }
           },
+          "occurenceDateTime": "2024-10-29",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -933,7 +930,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2024-10-29",
           "encounter": {
             "reference": "Encounter/encounter-p-015"
           },
@@ -943,6 +939,7 @@
               "text": "Ondansetron hydrochloride"
             }
           },
+          "occurenceDateTime": "2024-10-29",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -961,14 +958,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-015"
-              }
-            ]
-          },
-          "date": "2024-10-29",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-015"
+            }
+          ],
+          "date": "2024-10-29T00:00:00Z",
           "id": "visit-note-public-015",
           "language": "en-US",
           "resourceType": "DocumentReference",

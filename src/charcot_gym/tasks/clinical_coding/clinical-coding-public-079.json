@@ -583,14 +583,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-037"
-              }
-            ]
-          },
-          "date": "2026-01-11",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-037"
+            }
+          ],
+          "date": "2026-01-11T00:00:00Z",
           "id": "document-p-037",
           "resourceType": "DocumentReference",
           "status": "current",

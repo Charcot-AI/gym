@@ -4913,13 +4913,11 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-score-public-002"
-              }
-            ]
-          },
+          "context": [
+            {
+              "reference": "Encounter/encounter-score-public-002"
+            }
+          ],
           "date": "2025-05-21T09:00:00Z",
           "id": "document-score-public-002-01",
           "resourceType": "DocumentReference",

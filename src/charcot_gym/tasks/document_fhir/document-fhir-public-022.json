@@ -231,14 +231,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-022"
-              }
-            ]
-          },
-          "date": "2024-06-01",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-022"
+            }
+          ],
+          "date": "2024-06-01T00:00:00Z",
           "id": "document-p-022",
           "resourceType": "DocumentReference",
           "status": "current",

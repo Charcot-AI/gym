@@ -143,14 +143,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-source-public-005"
-              }
-            ]
-          },
-          "date": "2023-05-22",
+          "context": [
+            {
+              "reference": "Encounter/encounter-source-public-005"
+            }
+          ],
+          "date": "2023-05-22T00:00:00Z",
           "id": "document-source-public-005",
           "resourceType": "DocumentReference",
           "status": "current",

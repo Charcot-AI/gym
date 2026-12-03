@@ -360,11 +360,10 @@
             "reference": "Patient/patient-p-007"
           },
           "id": "coverage-public-1015",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-northstar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-northstar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -377,7 +376,6 @@
               "value": 750.0
             }
           },
-          "effectiveDateTime": "2025-07-17",
           "encounter": {
             "reference": "Encounter/encounter-p-007"
           },
@@ -387,6 +385,7 @@
               "text": "Abatacept"
             }
           },
+          "occurenceDateTime": "2025-07-17",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {

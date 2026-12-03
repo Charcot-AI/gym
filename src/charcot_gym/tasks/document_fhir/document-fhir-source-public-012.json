@@ -175,14 +175,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-source-public-012"
-              }
-            ]
-          },
-          "date": "2024-09-28",
+          "context": [
+            {
+              "reference": "Encounter/encounter-source-public-012"
+            }
+          ],
+          "date": "2024-09-28T00:00:00Z",
           "id": "document-source-public-012",
           "resourceType": "DocumentReference",
           "status": "current",

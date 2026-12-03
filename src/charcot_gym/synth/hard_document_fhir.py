@@ -929,8 +929,8 @@ def _document_reference(
         "id": resource_id,
         "status": "current",
         "subject": {"reference": f"Patient/{patient_id}"},
-        "date": TASK_DATE.isoformat(),
-        "context": {"encounter": [{"reference": f"Encounter/{encounter_id}"}]},
+        "date": f"{TASK_DATE.isoformat()}T00:00:00Z",
+        "context": [{"reference": f"Encounter/{encounter_id}"}],
         "content": [
             {
                 "attachment": {

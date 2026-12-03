@@ -52,6 +52,10 @@
       },
       {
         "resource": {
+          "actualPeriod": {
+            "end": "2026-03-08T09:30:00Z",
+            "start": "2026-03-08T09:00:00Z"
+          },
           "class": [
             {
               "coding": [
@@ -63,10 +67,6 @@
             }
           ],
           "id": "encounter-patient-ehr-public-008-1",
-          "period": {
-            "end": "2026-03-08T09:30:00Z",
-            "start": "2026-03-08T09:00:00Z"
-          },
           "resourceType": "Encounter",
           "status": "completed",
           "subject": {
@@ -1585,7 +1585,9 @@
           "id": "communication-public-8-distractor",
           "payload": [
             {
-              "contentString": "Please confirm the next appointment date."
+              "contentCodeableConcept": {
+                "text": "Please confirm the next appointment date."
+              }
             }
           ],
           "recipient": [

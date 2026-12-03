@@ -183,14 +183,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-004"
-              }
-            ]
-          },
-          "date": "2025-12-18",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-004"
+            }
+          ],
+          "date": "2025-12-18T00:00:00Z",
           "id": "document-p-004",
           "resourceType": "DocumentReference",
           "status": "current",

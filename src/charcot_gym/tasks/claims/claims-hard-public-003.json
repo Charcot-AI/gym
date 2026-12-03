@@ -5740,11 +5740,10 @@
             "reference": "Patient/patient-hard-claims-public-003"
           },
           "id": "coverage-public-003",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-northstar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-northstar"
+          },
+          "kind": "insurance",
           "period": {
             "end": "2027-12-31",
             "start": "2020-01-01"
@@ -5786,14 +5785,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-hard-claims-public-003"
-              }
-            ]
-          },
-          "date": "2025-11-28",
+          "context": [
+            {
+              "reference": "Encounter/encounter-hard-claims-public-003"
+            }
+          ],
+          "date": "2025-11-28T00:00:00Z",
           "description": "Clinic billing SOP",
           "id": "clinic-billing-sop-public-003",
           "resourceType": "DocumentReference",
@@ -5811,7 +5808,6 @@
               "value": 153.0
             }
           },
-          "effectiveDateTime": "2025-11-28",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-003"
           },
@@ -5821,6 +5817,7 @@
               "text": "Docetaxel"
             }
           },
+          "occurenceDateTime": "2025-11-28",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5836,7 +5833,6 @@
               "value": 153.0
             }
           },
-          "effectiveDateTime": "2025-11-07",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-003"
           },
@@ -5846,6 +5842,7 @@
               "text": "Docetaxel"
             }
           },
+          "occurenceDateTime": "2025-11-07",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5861,7 +5858,6 @@
               "value": 120.0
             }
           },
-          "effectiveDateTime": "2025-11-28",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-003"
           },
@@ -5871,6 +5867,7 @@
               "text": "Denosumab (Xgeva)"
             }
           },
+          "occurenceDateTime": "2025-11-28",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5886,7 +5883,6 @@
               "value": 120.0
             }
           },
-          "effectiveDateTime": "2025-11-07",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-003"
           },
@@ -5896,6 +5892,7 @@
               "text": "Denosumab (Xgeva)"
             }
           },
+          "occurenceDateTime": "2025-11-07",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5911,7 +5908,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2025-11-28",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-003"
           },
@@ -5921,6 +5917,7 @@
               "text": "Ondansetron"
             }
           },
+          "occurenceDateTime": "2025-11-28",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5936,7 +5933,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2025-11-07",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-003"
           },
@@ -5946,6 +5942,7 @@
               "text": "Ondansetron"
             }
           },
+          "occurenceDateTime": "2025-11-07",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {

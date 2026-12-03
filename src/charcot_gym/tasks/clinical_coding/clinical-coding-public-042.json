@@ -340,14 +340,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-042"
-              }
-            ]
-          },
-          "date": "2025-11-10",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-042"
+            }
+          ],
+          "date": "2025-11-10T00:00:00Z",
           "id": "document-p-042",
           "resourceType": "DocumentReference",
           "status": "current",

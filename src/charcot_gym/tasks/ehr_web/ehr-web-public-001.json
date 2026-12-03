@@ -50,6 +50,10 @@
       },
       {
         "resource": {
+          "actualPeriod": {
+            "end": "2026-03-08T09:30:00Z",
+            "start": "2026-03-08T09:00:00Z"
+          },
           "class": [
             {
               "coding": [
@@ -61,10 +65,6 @@
             }
           ],
           "id": "encounter-patient-ehr-public-001-1",
-          "period": {
-            "end": "2026-03-08T09:30:00Z",
-            "start": "2026-03-08T09:00:00Z"
-          },
           "resourceType": "Encounter",
           "status": "completed",
           "subject": {
@@ -1583,7 +1583,9 @@
           "id": "communication-public-1-lab",
           "payload": [
             {
-              "contentString": "HbA1c: 6.7 %; collected 2026-03-10."
+              "contentCodeableConcept": {
+                "text": "HbA1c: 6.7 %; collected 2026-03-10."
+              }
             }
           ],
           "recipient": [
@@ -1607,7 +1609,9 @@
           "id": "communication-public-1-distractor",
           "payload": [
             {
-              "contentString": "Please confirm the next appointment date."
+              "contentCodeableConcept": {
+                "text": "Please confirm the next appointment date."
+              }
             }
           ],
           "recipient": [

@@ -153,14 +153,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-p-035"
-              }
-            ]
-          },
-          "date": "2025-10-08",
+          "context": [
+            {
+              "reference": "Encounter/encounter-p-035"
+            }
+          ],
+          "date": "2025-10-08T00:00:00Z",
           "id": "document-p-035",
           "resourceType": "DocumentReference",
           "status": "current",

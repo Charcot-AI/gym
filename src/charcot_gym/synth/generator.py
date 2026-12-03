@@ -436,8 +436,8 @@ def _generate_split(
             "id": f"document-{split[0]}-{index + 1:03d}",
             "status": "current",
             "subject": {"reference": f"Patient/{patient_id}"},
-            "date": collection_date.isoformat(),
-            "context": {"encounter": [{"reference": f"Encounter/{encounter_id}"}]},
+            "date": f"{collection_date.isoformat()}T00:00:00Z",
+            "context": [{"reference": f"Encounter/{encounter_id}"}],
             "content": [
                 {
                     "attachment": {
