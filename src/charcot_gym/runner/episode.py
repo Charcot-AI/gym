@@ -25,7 +25,8 @@ from charcot_gym.task import Task
 from charcot_gym.verifier import Score
 
 if TYPE_CHECKING:
-    from langchain_core.language_models import BaseChatModel
+    from langchain_core.language_models import BaseChatModel, LanguageModelInput
+    from langchain_core.runnables import Runnable
 
 SUBMIT_SCHEMA = {
     "type": "function",
@@ -119,7 +120,6 @@ def run_episode(
 
     if model is not None:
         validate_native_template(config)
-    chat = model if model is not None else load_model(config)
     env = ClinicalEnv([task])
     observation = env.reset(task.id, seed=task.seed)
     messages: list[dict[str, Any]] = [
@@ -139,6 +139,11 @@ def run_episode(
     ]
     history: list[BaseMessage] = [HumanMessage(content=messages[0]["content"])]
     tools = [*observation.tools, SUBMIT_SCHEMA]
+
+    async def prepare_model() -> Runnable[LanguageModelInput, BaseMessage]:
+        chat = model if model is not None else load_model(config)
+        return bind_model(chat, tools, config, deadline=deadline)
+
     usage = {"prompt_tokens": 0, "completion_tokens": 0}
     cost = 0.0
     turns = 0
@@ -150,7 +155,7 @@ def run_episode(
     http_status: int | None = None
     loop = asyncio.Runner()
     try:
-        bound = bind_model(chat, tools, config, deadline=deadline)
+        bound = loop.run(prepare_model())
         while not env.done:
             remaining = deadline - time.monotonic()
             if remaining <= 0:

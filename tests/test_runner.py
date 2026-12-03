@@ -440,6 +440,44 @@ def test_episode_deadline_cancels_the_openai_transport() -> None:
     assert started and cancelled
 
 
+def test_sequential_episodes_construct_adapters_on_separate_loops(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from langchain import chat_models
+
+    init_chat_model = chat_models.init_chat_model
+    loops: list[asyncio.AbstractEventLoop] = []
+
+    def load_on_episode_loop(*args: Any, **kwargs: Any) -> Any:
+        loop = asyncio.get_running_loop()
+        loops.append(loop)
+
+        async def respond(request: httpx.Request) -> httpx.Response:
+            assert asyncio.get_running_loop() is loop
+            return httpx.Response(
+                200, json={"choices": [{"message": {"role": "assistant", "content": "{}"}}]}
+            )
+
+        return init_chat_model(
+            *args,
+            **kwargs,
+            http_async_client=httpx.AsyncClient(transport=httpx.MockTransport(respond)),
+        )
+
+    monkeypatch.setattr(chat_models, "init_chat_model", load_on_episode_loop)
+    config = ModelConfig(
+        model=ModelSpec(
+            provider="openai", model="fake", base_url="https://example.invalid", api_key="test-key"
+        ),
+        retry_attempts=1,
+    )
+    task = task_for("claims")
+    assert run_episode(task, config).status == "scored"
+    assert run_episode(task, config).status == "scored"
+    assert len(loops) == 2 and loops[0] is not loops[1]
+    assert all(loop.is_closed() for loop in loops)
+
+
 def test_episodes_jsonl_is_flushed_while_evaluation_is_running(tmp_path: Path) -> None:
     client = BlockingModel()
     output = tmp_path / "incremental"
