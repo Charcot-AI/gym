@@ -1,14 +1,18 @@
 """Validate a resource against its FHIR R5 model."""
 
+import re
 from collections.abc import Callable, Iterator
 from typing import Any, get_args
 
 from fhir.resources import get_fhir_model_class
+from fhir.resources.codeablereference import CodeableReference
+from fhir.resources.reference import Reference
 from fhir.resources.resource import Resource
 from fhir_core.types import Canonical
 from pydantic import BaseModel, ValidationError
 
-ReferenceCheck = Callable[[str, tuple[str, ...] | None], None]
+REFERENCE_PATTERN = re.compile(r"^([A-Z][A-Za-z]+)/([A-Za-z0-9.-]{1,64})$")
+ReferenceCheck = Callable[[str, tuple[str, ...], bool], None]
 
 
 class FHIRValidationError(ValueError):
@@ -64,9 +68,20 @@ def validate_resource(
             issues.append(_issue(path, "structure" if is_structure else "invalid", message))
         return issues
     issues = _encoded_complex_issues(resource, parsed, resource_type)
-    if not issues and check_reference is not None:
-        for reference, targets in _resolvable_canonical_references(parsed):
-            check_reference(reference, targets)
+    if not issues:
+        references = list(_references(parsed, resource_type))
+        for reference, targets, canonical, path in references:
+            if (
+                not canonical
+                and targets
+                and "Resource" not in targets
+                and (match := REFERENCE_PATTERN.fullmatch(reference))
+                and match[1] not in targets
+            ):
+                issues.append(_issue(path, "invalid", "reference target type is not allowed"))
+        if not issues and check_reference is not None:
+            for reference, targets, canonical, _ in references:
+                check_reference(reference, targets, canonical)
     return issues
 
 
@@ -76,34 +91,41 @@ def _is_canonical(annotation: Any) -> bool:
     )
 
 
-def _resolvable_canonical_references(value: Any) -> Iterator[tuple[str, tuple[str, ...]]]:
+def _references(
+    value: Any, path: str, targets: tuple[str, ...] = ()
+) -> Iterator[tuple[str, tuple[str, ...], bool, str]]:
+    if isinstance(value, Reference) and isinstance(value.reference, str):
+        yield value.reference, targets, False, f"{path}.reference"
     if isinstance(value, BaseModel):
         for name in value.model_fields_set:
             field = type(value).model_fields[name]
             child = getattr(value, name)
             if child is None:
                 continue
+            extra = field.json_schema_extra
+            hints = extra.get("enum_reference_types") if isinstance(extra, dict) else None
+            field_targets = (
+                tuple(hint for hint in hints if isinstance(hint, str))
+                if isinstance(hints, list)
+                else ()
+            )
+            if isinstance(value, CodeableReference) and name == "reference":
+                field_targets = field_targets or targets
+            child_path = f"{path}.{field.alias or name}"
             if _is_canonical(field.annotation) or any(
                 isinstance(item, Canonical) for item in field.metadata
             ):
-                extra = field.json_schema_extra
-                hints = extra.get("enum_reference_types") if isinstance(extra, dict) else None
-                targets = (
-                    tuple(hint for hint in hints if isinstance(hint, str))
-                    if isinstance(hints, list)
-                    else ()
-                )
                 # Profile declarations describe the resource rather than link to stored data.
-                if targets == ("StructureDefinition",):
+                if field_targets == ("StructureDefinition",):
                     continue
                 for reference in child if isinstance(child, list) else [child]:
                     if isinstance(reference, str):
-                        yield reference, targets
+                        yield reference, field_targets, True, child_path
             else:
-                yield from _resolvable_canonical_references(child)
+                yield from _references(child, child_path, field_targets)
     elif isinstance(value, list):
-        for child in value:
-            yield from _resolvable_canonical_references(child)
+        for index, child in enumerate(value):
+            yield from _references(child, f"{path}[{index}]", targets)
 
 
 def _unknown_nested_resource_issues(value: Any, path: str, model_key: Any) -> list[dict[str, Any]]:

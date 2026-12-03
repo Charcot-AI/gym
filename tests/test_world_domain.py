@@ -313,6 +313,37 @@ def test_resolving_shared_store_references_allow_patient_writes(kind, resource, 
         assert _issue(store.read(item["resourceType"], item["id"])) == "not-found"
 
 
+def test_claim_insurer_rejects_resolving_wrong_reference_types():
+    pack = outpatient_oncology()
+    bundle = _raw_store(pack).snapshot()
+    bundle["entry"].append({"resource": {"resourceType": "Practitioner", "id": "clinician"}})
+    raw = FHIRStore(bundle)
+    store = PatientStore(
+        raw,
+        subject=SUBJECT,
+        readable=frozenset({"Claim", "Coverage"}),
+        writable=frozenset({"Claim"}),
+        shared_resources=[
+            {
+                "resourceType": "Questionnaire",
+                "url": "https://charcot.ai/gym/Questionnaire/oncology-evidence",
+                "version": "1",
+            }
+        ],
+    )
+    claim = store.create(_claim())
+    assert claim["resourceType"] == "Claim"
+    before = raw.snapshot()
+    for reference in (
+        "Practitioner/clinician",
+        "https://charcot.ai/gym/Questionnaire/oncology-evidence|1",
+    ):
+        candidate = claim | {"insurer": {"reference": reference}}
+        assert _issue(store.create(candidate)) in {"invalid", "forbidden"}
+        assert _issue(store.update("Claim", claim["id"], candidate)) in {"invalid", "forbidden"}
+    assert raw.snapshot() == before
+
+
 @pytest.mark.parametrize(
     "reference", ["InsurancePlan/outpatient-plan", "Organization/synthetic-plan"]
 )

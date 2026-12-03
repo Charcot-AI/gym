@@ -11,7 +11,12 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
-from charcot_gym.fhir_validation import FHIRValidationError, ReferenceCheck, require_valid_resource
+from charcot_gym.fhir_validation import (
+    REFERENCE_PATTERN,
+    FHIRValidationError,
+    ReferenceCheck,
+    require_valid_resource,
+)
 
 SHARED_REFERENCE_TYPES = frozenset(
     {
@@ -62,7 +67,6 @@ _AGENT_WRITABLE_TYPES = {
     "FamilyMemberHistory",
 } | SHARED_REFERENCE_TYPES
 SUPPORTED_TYPES = _AGENT_WRITABLE_TYPES | _READ_ONLY_ARTIFACT_TYPES
-REFERENCE_PATTERN = re.compile(r"^([A-Z][A-Za-z]+)/([A-Za-z0-9.-]{1,64})$")
 REQUIRED_FIELDS = {
     "Patient": (),
     "Observation": ("status", "code", "subject"),
@@ -339,7 +343,7 @@ class FHIRStore:
         if resource_type not in _AGENT_WRITABLE_TYPES:
             raise ValueError(f"unsupported FHIR resource type: {resource_type}")
         resource_id = candidate.get("id")
-        self._validate(candidate, check_reference=check_reference)
+        self._validate(candidate, check_references=check_reference is None)
         if resource_type == "Device" and isinstance(resource_id, str) and resource_id:
             if (resource_type, resource_id) in self._resources:
                 raise ValueError(f"duplicate resource: {resource_type}/{resource_id}")
@@ -368,7 +372,7 @@ class FHIRStore:
         if candidate.get("resourceType") != resource_type:
             raise ValueError("resourceType does not match the target")
         candidate["id"] = resource_id
-        self._validate(candidate, check_reference=check_reference)
+        self._validate(candidate, check_references=check_reference is None)
         self._resources[key] = candidate
         return deepcopy(candidate)
 
@@ -385,7 +389,7 @@ class FHIRStore:
         self,
         resource: dict[str, Any],
         *,
-        check_reference: ReferenceCheck | None = None,
+        check_references: bool = True,
         shared: SharedReferences | None = None,
     ) -> None:
         resource_type = resource.get("resourceType")
@@ -406,27 +410,23 @@ class FHIRStore:
             raise ValueError("Observation requires a value[x] field")
         if resource_type in {"Observation", "Condition"} and not _has_code(resource.get("code")):
             raise ValueError(f"{resource_type}.code must contain a coding")
-        self._validate_references(resource, check_reference, shared)
+        if check_references:
+            self._validate_references(resource, shared)
 
-    def _validate_references(
-        self, value: Any, check_reference: ReferenceCheck | None, shared: SharedReferences | None
-    ) -> None:
+    def _validate_references(self, value: Any, shared: SharedReferences | None) -> None:
         if isinstance(value, dict):
             reference = value.get("reference")
             if reference is not None:
                 if isinstance(reference, str):
-                    if check_reference is not None:
-                        check_reference(reference, None)
-                    else:
-                        if not self._resolves_reference(reference, shared):
-                            raise ValueError(f"reference does not resolve: {reference}")
+                    if not self._resolves_reference(reference, shared):
+                        raise ValueError(f"reference does not resolve: {reference}")
                 elif not isinstance(reference, dict):
                     raise ValueError("FHIR reference must be a string")
             for nested in value.values():
-                self._validate_references(nested, check_reference, shared)
+                self._validate_references(nested, shared)
         elif isinstance(value, list):
             for nested in value:
-                self._validate_references(nested, check_reference, shared)
+                self._validate_references(nested, shared)
 
     def _resolves_reference(self, reference: str, shared: SharedReferences | None) -> bool:
         if match := REFERENCE_PATTERN.fullmatch(reference):

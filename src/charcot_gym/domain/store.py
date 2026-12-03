@@ -8,12 +8,11 @@ from charcot_gym.domain.policies import FhirResource, outcome
 from charcot_gym.fhir_store import (
     CANONICAL_REFERENCE_TYPES,
     PATIENT_REFERENCE_FIELDS,
-    REFERENCE_PATTERN,
     SHARED_REFERENCE_TYPES,
     FHIRStore,
     SharedReferences,
 )
-from charcot_gym.fhir_validation import FHIRValidationError
+from charcot_gym.fhir_validation import REFERENCE_PATTERN, FHIRValidationError
 
 
 class _ReferenceScopeError(ValueError):
@@ -115,13 +114,15 @@ class PatientStore:
         except (AttributeError, TypeError, ValueError):
             return outcome("invalid", "Resource does not match the store contract")
 
-    def _check_reference(self, reference: str, canonical_targets: tuple[str, ...] | None) -> None:
+    def _check_reference(
+        self, reference: str, field_targets: tuple[str, ...], canonical: bool
+    ) -> None:
         targets = CANONICAL_REFERENCE_TYPES
-        if canonical_targets:
-            targets = targets.intersection(canonical_targets)
+        if field_targets and "Resource" not in field_targets:
+            targets = targets.intersection(field_targets)
         if match := REFERENCE_PATTERN.fullmatch(reference):
             kind, resource_id = match.groups()
-            shared = SHARED_REFERENCE_TYPES if canonical_targets is None else targets
+            shared = targets if canonical else SHARED_REFERENCE_TYPES
             if kind in shared:
                 if (kind, resource_id) in self._shared.ids:
                     return
@@ -131,7 +132,7 @@ class PatientStore:
                     pass
                 else:
                     return
-            elif canonical_targets is None:
+            elif not canonical:
                 if reference == self._subject:
                     self._store.read(kind, resource_id)
                     return
