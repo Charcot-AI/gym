@@ -286,7 +286,30 @@ class CaseEpisode:
         if cited:
             raise CaseError(f"assessment cites unrevealed facts: {', '.join(cited)}")
         phase = self.phase
+        previous_minutes = self.minutes
         self.minutes += ACTION_MINUTES["record_assessment"]
+        try:
+            with store._atomic_write():
+                reference, conditions = self._write_assessment(store, assessment, phase)
+        except BaseException:
+            self.minutes = previous_minutes
+            raise
+        self.assessments.append(
+            {
+                "reference": reference,
+                "phase": phase,
+                "minutes": self.minutes,
+                "hypotheses": [item["code"] for item in assessment["differential"]],
+            }
+        )
+        self._close_phase(phase, {item["code"] for item in assessment["differential"]})
+        if self.death is None:
+            self.phase_index += 1
+        return self._result({"clinical_impression": reference, "conditions": conditions})
+
+    def _write_assessment(
+        self, store: FHIRStore, assessment: Mapping[str, Any], phase: CasePhase
+    ) -> tuple[str, list[str]]:
         conditions = [
             self._condition(store, hypothesis) for hypothesis in assessment["differential"]
         ]
@@ -304,7 +327,11 @@ class CaseEpisode:
             "finding": [
                 {
                     "item": {"concept": {"text": finding["text"]}},
-                    "basis": " ".join(f"fact:{fact}" for fact in finding.get("facts", [])),
+                    **(
+                        {"basis": " ".join(f"fact:{fact}" for fact in facts)}
+                        if (facts := finding.get("facts"))
+                        else {}
+                    ),
                 }
                 for finding in assessment.get("findings", [])
             ],
@@ -317,19 +344,7 @@ class CaseEpisode:
         if plan:
             impression["supportingInfo"] = [{"reference": reference} for reference in plan]
         created = store.create(impression)
-        reference = f"ClinicalImpression/{created['id']}"
-        self.assessments.append(
-            {
-                "reference": reference,
-                "phase": phase,
-                "minutes": self.minutes,
-                "hypotheses": [item["code"] for item in assessment["differential"]],
-            }
-        )
-        self._close_phase(phase, {item["code"] for item in assessment["differential"]})
-        if self.death is None:
-            self.phase_index += 1
-        return self._result({"clinical_impression": reference, "conditions": conditions})
+        return f"ClinicalImpression/{created['id']}", conditions
 
     def _condition(self, store: FHIRStore, hypothesis: Mapping[str, Any]) -> str:
         status = hypothesis["status"]
