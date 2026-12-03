@@ -708,6 +708,49 @@ def test_submission_command_requires_a_summary(tmp_path: Path, capsys: Any) -> N
     assert list(run_dir.iterdir()) == []
 
 
+def test_eval_cli_price_table_overrides_model_config(tmp_path: Path, monkeypatch: Any) -> None:
+    task = task_for("claims")
+    config_path = tmp_path / "model.json"
+    prices_path = tmp_path / "prices.json"
+    out = tmp_path / "run"
+    config_path.write_text('{"model":{"provider":"openrouter","model":"fake"}}')
+    prices_path.write_text('{"fake":{"input_per_million":30000}}')
+
+    class UnpricedModel(FakeModel):
+        def respond(self, messages: list[Any]) -> AIMessage:
+            reply = assistant_message([], cost=0, provider=None, input_tokens=20, output_tokens=0)
+            del reply.response_metadata["cost"]
+            return reply
+
+    monkeypatch.setattr(cli, "load_tasks", lambda _directory=None: [task])
+    monkeypatch.setattr(
+        cli, "evaluate", lambda *args, **kwargs: evaluate(*args, **kwargs, model=UnpricedModel())
+    )
+    assert (
+        cli.main(
+            [
+                "eval",
+                "--model-config",
+                str(config_path),
+                "--price-table",
+                str(prices_path),
+                "--attempts",
+                "2",
+                "--concurrency",
+                "1",
+                "--max-cost-usd",
+                "0.5",
+                "--out",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    summary = json.loads((out / "summary.json").read_text())
+    assert summary["overall"]["total_cost_usd"] == 0.6
+    assert summary["incomplete"] and summary["launched_episode_count"] == 1
+
+
 def test_eval_filters_hard_tasks_and_summary_records_difficulty(
     tmp_path: Path, monkeypatch: Any
 ) -> None:

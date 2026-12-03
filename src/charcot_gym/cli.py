@@ -129,6 +129,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         if args.model_config:
             config = ModelConfig.model_validate_json(args.model_config.read_text(encoding="utf-8"))
+            if args.price_table is not None:
+                config = ModelConfig.model_validate({**config.model_dump(), "price_table": prices})
             if args.tasks_dir is not None:
                 config.tasks_dir = args.tasks_dir
         else:
