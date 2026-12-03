@@ -202,9 +202,11 @@ def main() -> int:
             (private_root / "private" / "seed.txt").read_text(encoding="utf-8").strip()
         )
         private_canary = _read_private_canary(private_root)
-        parameters_path = private_root / "private" / "calibration" / "parameters.json"
-        if parameters_path.is_file():
-            parameters = load_parameters(parameters_path)
+        calibration_dir = private_root / "private" / "calibration"
+        if (calibration_dir / "parameters.json").is_file():
+            parameters = load_parameters(calibration_dir / "parameters.json")
+        elif (calibration_dir / "priors.json").is_file():
+            parser.error("convert private/calibration/priors.json to a parameters.json release")
         sys.path.insert(0, str(private_root))
         try:
             rewrite_module_name = ".".join(("internal", "rewrite"))
