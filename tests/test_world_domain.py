@@ -314,6 +314,22 @@ def test_evidence_ignores_future_and_imprecisely_dated_measurements():
     assert document.attachment["item"][0]["answer"][0]["valueQuantity"] == latest["valueQuantity"]
 
 
+def test_evidence_uses_latest_numeric_measurement():
+    pack = outpatient_oncology()
+    raw = _raw_store(pack)
+    latest = raw.read("Observation", "simulation-3")
+    incomplete = deepcopy(latest)
+    incomplete["effectiveDateTime"] = (CUTOFF - timedelta(minutes=1)).isoformat()
+    del incomplete["valueQuantity"]["value"]
+    assert raw.create(incomplete)["resourceType"] == "Observation"
+
+    store = pack.store(FAMILY, raw, subject=SUBJECT)
+    clinician = pack.actor_context(FAMILY, "collect-evidence", store, clock=CUTOFF)
+    document = clinical_evidence(clinician, seed=71, clock=CUTOFF)
+    assert isinstance(document, InboxDocument)
+    assert document.attachment["item"][0]["answer"][0]["valueQuantity"] == latest["valueQuantity"]
+
+
 @pytest.mark.parametrize(
     ("case", "expected"),
     [

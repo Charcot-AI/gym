@@ -80,7 +80,7 @@ def _collect(_inputs: dict[str, Any], context: PolicyContext) -> FhirResource:
             == context.spec.measurement.key
             for code in observation.get("code", {}).get("coding", [])
         )
-        and "valueQuantity" in observation
+        and type((observation.get("valueQuantity") or {}).get("value")) in (int, float)
         and (at := _observation_time(observation)) is not None
         and at <= context.clock
     ]
