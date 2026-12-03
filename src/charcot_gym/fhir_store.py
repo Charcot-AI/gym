@@ -257,7 +257,8 @@ class FHIRStore:
             self._resources[key] = resource
         shared = SharedReferences(shared_resources) if shared_resources is not None else None
         for resource in self._resources.values():
-            self._validate(resource, shared=shared)
+            require_valid_resource(resource, check_reference=self._reference_check(shared))
+            self._validate(resource)
 
     def reseed(self, seed: int) -> None:
         """Change the namespace for future IDs without changing existing resources."""
@@ -339,11 +340,13 @@ class FHIRStore:
         candidate = deepcopy(resource)
         resource_type = candidate.get("resourceType")
         _reject_read_only_artifact(resource_type)
-        require_valid_resource(candidate, check_reference=check_reference)
+        require_valid_resource(
+            candidate, check_reference=check_reference or self._reference_check()
+        )
         if resource_type not in _AGENT_WRITABLE_TYPES:
             raise ValueError(f"unsupported FHIR resource type: {resource_type}")
         resource_id = candidate.get("id")
-        self._validate(candidate, check_references=check_reference is None)
+        self._validate(candidate)
         if resource_type == "Device" and isinstance(resource_id, str) and resource_id:
             if (resource_type, resource_id) in self._resources:
                 raise ValueError(f"duplicate resource: {resource_type}/{resource_id}")
@@ -365,14 +368,16 @@ class FHIRStore:
         candidate = deepcopy(resource)
         _reject_read_only_artifact(resource_type)
         _reject_read_only_artifact(candidate.get("resourceType"))
-        require_valid_resource(candidate, check_reference=check_reference)
+        require_valid_resource(
+            candidate, check_reference=check_reference or self._reference_check()
+        )
         key = (resource_type, resource_id)
         if key not in self._resources:
             raise ValueError(f"resource not found: {resource_type}/{resource_id}")
         if candidate.get("resourceType") != resource_type:
             raise ValueError("resourceType does not match the target")
         candidate["id"] = resource_id
-        self._validate(candidate, check_references=check_reference is None)
+        self._validate(candidate)
         self._resources[key] = candidate
         return deepcopy(candidate)
 
@@ -385,13 +390,7 @@ class FHIRStore:
                 self._counters[resource_type] = counter
                 return resource_id
 
-    def _validate(
-        self,
-        resource: dict[str, Any],
-        *,
-        check_references: bool = True,
-        shared: SharedReferences | None = None,
-    ) -> None:
+    def _validate(self, resource: dict[str, Any]) -> None:
         resource_type = resource.get("resourceType")
         if resource_type not in SUPPORTED_TYPES:
             raise ValueError(f"unsupported FHIR resource type: {resource_type}")
@@ -410,34 +409,29 @@ class FHIRStore:
             raise ValueError("Observation requires a value[x] field")
         if resource_type in {"Observation", "Condition"} and not _has_code(resource.get("code")):
             raise ValueError(f"{resource_type}.code must contain a coding")
-        if check_references:
-            self._validate_references(resource, shared)
 
-    def _validate_references(self, value: Any, shared: SharedReferences | None) -> None:
-        if isinstance(value, dict):
-            reference = value.get("reference")
-            if reference is not None:
-                if isinstance(reference, str):
-                    if not self._resolves_reference(reference, shared):
-                        raise ValueError(f"reference does not resolve: {reference}")
-                elif not isinstance(reference, dict):
-                    raise ValueError("FHIR reference must be a string")
-            for nested in value.values():
-                self._validate_references(nested, shared)
-        elif isinstance(value, list):
-            for nested in value:
-                self._validate_references(nested, shared)
+    def _reference_check(self, shared: SharedReferences | None = None) -> ReferenceCheck:
+        def check(reference: str, field_targets: tuple[str, ...], canonical: bool) -> None:
+            if not canonical and not self._resolves_reference(reference, field_targets, shared):
+                raise ValueError(f"reference does not resolve: {reference}")
 
-    def _resolves_reference(self, reference: str, shared: SharedReferences | None) -> bool:
+        return check
+
+    def _resolves_reference(
+        self, reference: str, field_targets: tuple[str, ...], shared: SharedReferences | None
+    ) -> bool:
         if match := REFERENCE_PATTERN.fullmatch(reference):
             key = (match.group(1), match.group(2))
             return key in self._resources or (
                 shared is not None and key[0] in SHARED_REFERENCE_TYPES and key in shared.ids
             )
+        targets = CANONICAL_REFERENCE_TYPES
+        if field_targets and "Resource" not in field_targets:
+            targets = targets.intersection(field_targets)
         return (
             shared is not None
             and bool(urlsplit(reference).scheme)
-            and shared.resolves_canonical(self, reference, CANONICAL_REFERENCE_TYPES)
+            and shared.resolves_canonical(self, reference, targets)
         )
 
     @staticmethod

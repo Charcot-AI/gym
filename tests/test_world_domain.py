@@ -409,6 +409,26 @@ def test_snapshot_reopens_with_pack_only_and_bundle_canonical_references():
     assert reopened.search("InsurancePlan") == []
 
 
+@pytest.mark.parametrize("scoped", [False, True])
+def test_snapshot_reopens_with_expression_reference_uri(scoped):
+    pack = outpatient_oncology()
+    raw = _raw_store(pack)
+    store = pack.store(FAMILY, raw, subject=SUBJECT) if scoped else raw
+    extension = {
+        "url": "https://example.org/expression",
+        "valueExpression": {
+            "language": "text/fhirpath",
+            "reference": "https://example.org/external-expression",
+        },
+    }
+    candidate = raw.read("Observation", "simulation-1") | {"extension": [extension]}
+    created = store.create(candidate)
+    assert created["resourceType"] == "Observation"
+    snapshot = raw.snapshot()
+    reopened = pack.open_store(FAMILY, snapshot) if scoped else FHIRStore(snapshot)
+    assert reopened.snapshot() == snapshot
+
+
 @pytest.mark.parametrize(
     "reference",
     [
