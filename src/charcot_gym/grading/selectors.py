@@ -95,7 +95,7 @@ class _Parser:
         if len(terms) == 1:
             single = terms[0]
             return lambda variables: single([], variables)
-        return lambda variables: [item for term in terms for item in term([], variables)]
+        return lambda variables: _distinct([item for term in terms for item in term([], variables)])
 
     def term(self, *, relative: bool) -> _Step:
         steps: list[_Step] = []
@@ -292,7 +292,7 @@ class _Field:
 def _of_type(type_name: str, steps: list[_Step]) -> _Step:
     if steps and isinstance(steps[-1], _Field):
         # A choice element such as ``value.ofType(Quantity)`` reads ``valueQuantity``.
-        key = steps.pop().name + type_name  # type: ignore[attr-defined]
+        key = steps.pop().name + type_name[:1].upper() + type_name[1:]  # type: ignore[attr-defined]
         return lambda focus, _variables: _navigate_exact(focus, key)
     return lambda focus, _variables: [
         item
