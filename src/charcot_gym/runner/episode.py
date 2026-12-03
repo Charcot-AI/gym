@@ -236,9 +236,13 @@ def run_episode(
                         answer = {"response": content}
                 result = env.step(Submit(answer=answer))
                 break
-            for _ in invalid_tool_calls:
-                if env.step(None).done:
-                    break
+            recover_malformed = bool(invalid_tool_calls) and not any(
+                call["name"] == "submit" for call in tool_calls
+            )
+            if recover_malformed:
+                for _ in invalid_tool_calls:
+                    if env.step(None).done:
+                        break
             for call in tool_calls:
                 if env.done:
                     break
@@ -291,7 +295,7 @@ def run_episode(
                         }
                     )
                     history.append(HumanMessage(content=messages[-1]["content"]))
-            if invalid_tool_calls:
+            if recover_malformed:
                 correction = "Some tool calls were rejected: arguments must be a valid JSON object."
                 messages.append({"role": "user", "content": correction})
                 history.append(HumanMessage(content=correction))

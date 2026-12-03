@@ -348,6 +348,27 @@ def test_malformed_calls_honor_episode_action_limits(max_steps: int, limit: str)
     assert replay(task, task.seed, trajectory) == result.score
 
 
+def test_valid_submit_keeps_last_step_before_a_malformed_call() -> None:
+    task = task_for("claims").model_copy(update={"max_steps": 1})
+    calls = [
+        {"id": "submit", "type": "function", "function": {"name": "submit", "arguments": "{}"}},
+        {"id": "bad", "type": "function", "function": {"name": "submit", "arguments": "not json"}},
+    ]
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, json={"choices": [{"message": {"role": "assistant", "tool_calls": calls}}]}
+        )
+
+    config, model = transport_model(httpx.MockTransport(respond))
+    result = run_episode(task, config, model=model)
+    assert result.status == "scored"
+    assert [entry["action"]["type"] for entry in result.trajectory] == ["submit"]
+    assert result.trajectory[0]["info"]["submitted"]
+    assert result.usage["malformed_tool_calls"] == 1
+    assert [msg["tool_call_id"] for msg in result.messages if msg["role"] == "tool"] == ["submit"]
+
+
 def test_http_timeout_marks_episode_errored_and_continues(tmp_path: Path) -> None:
     transport = HangOnceTransport()
     config, model = transport_model(transport)
