@@ -60,7 +60,7 @@ class EvalResult(BaseModel):
     schema_version: Literal["charcot.eval.result/1"] = "charcot.eval.result/1"
     task_id: str
     task_version: str
-    seed: int
+    seed: str
     action_hash: str
     runner_version: str
     score: float = Field(ge=0, le=1)
@@ -169,7 +169,7 @@ def create_app(
             payload = EvalResult(
                 task_id=task.id,
                 task_version=task.version,
-                seed=request.seed,
+                seed=str(request.seed),
                 action_hash=action_hash,
                 runner_version=version("charcot-gym"),
                 score=score.value,
