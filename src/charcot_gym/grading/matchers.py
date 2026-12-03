@@ -131,7 +131,7 @@ class SameSet:
         if self.ordered:
             passed = tuple(values) == self.expected
         else:
-            passed = _counts(values) == _counts(self.expected)
+            passed = _counts(values).keys() == _counts(self.expected).keys()
         return Verdict(passed, "values match" if passed else "values differ")
 
 

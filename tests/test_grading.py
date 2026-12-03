@@ -98,7 +98,12 @@ def test_comparison_and_cardinality_do_not_treat_empty_as_success() -> None:
 
 @pytest.mark.parametrize(
     ("ordered", "values", "passed"),
-    [(False, ["b", "a"], True), (True, ["b", "a"], False), (True, ["a", "b"], True)],
+    [
+        (False, ["b", "a"], True),
+        (False, ["a", "b", "a"], True),
+        (True, ["b", "a"], False),
+        (True, ["a", "b"], True),
+    ],
 )
 def test_set_and_order_comparison(ordered: bool, values: list, passed: bool) -> None:
     assert _verdict(SameSet(("a", "b"), ordered=ordered), values) is passed
@@ -212,3 +217,11 @@ def test_replay_accepts_equivalent_permitted_sequences_and_rejects_skipped_gates
     assert not scores["no_search"].passed
     first = expected_from_replay(task, sequences["patient_search"])
     assert first == expected_from_replay(task, sequences["patient_search"])
+
+
+def test_union_is_distinct_and_of_type_reads_primitive_choices() -> None:
+    variables = {"answer": {"a": "x", "b": "x"}}
+    assert compile_selector("%answer.a | %answer.b")(variables) == ["x"]
+    observation = {"resourceType": "Observation", "id": "o", "valueString": "text"}
+    selector = compile_selector("Observation.value.ofType(string)")
+    assert selector({"resources": [observation]}) == ["text"]
