@@ -179,6 +179,18 @@ def test_resume_below_cutoff_skips_probe_that_could_use_remaining_headroom(tmp_p
     pilot._run_pilot(tmp_path, 10, resume=True, models=(route.model,))
 
 
+def test_budget_limit_scales_the_launch_cutoff_and_reservation_cap():
+    budget = Budget(limit=Decimal(20))
+    budget.spent["model"] = Decimal(19) - Decimal("0.01")
+    assert budget.can_launch()
+    budget.spent["model"] = Decimal(19)
+    assert not budget.can_launch()
+    budget.spent["model"] = Decimal(15)
+    budget.reserve(Decimal(5))
+    with pytest.raises(ChatCompletionError, match="ceiling"):
+        budget.reserve(Decimal("0.01"))
+
+
 def test_cli_rejects_timeouts_below_the_retry_margin(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("OPENROUTER_API_KEY", "fixture")
     monkeypatch.setattr(sys, "argv", ["pilot", "--out", str(tmp_path), "--timeout", "4"])
@@ -376,8 +388,8 @@ def test_resume_accepts_explicit_pair_for_partial_legacy_checkpoint(tmp_path, mo
     monkeypatch.setattr(
         pilot,
         "_run_pilot",
-        lambda output, timeout, *, resume, models: budgets.append(
-            pilot._start_budget(output, resume=resume, models=models)
+        lambda output, timeout, *, resume, models, limit: budgets.append(
+            pilot._start_budget(output, resume=resume, models=models, limit=limit)
         ),
     )
     pilot.run_pilot(tmp_path, 60, resume=True, models=models)

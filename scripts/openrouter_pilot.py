@@ -74,10 +74,18 @@ class Route:
 class Budget:
     """Reserve before dispatch and never reuse reservations with unknown costs."""
 
-    def __init__(self, output: Path | None = None, *, models: tuple[str, ...] = ()) -> None:
+    def __init__(
+        self,
+        output: Path | None = None,
+        *,
+        models: tuple[str, ...] = (),
+        limit: Decimal = HARD_LIMIT,
+    ) -> None:
         self.lock = Lock()
         self.output = output
         self.models = models
+        self.limit = limit
+        self.cutoff = limit * EPISODE_CUTOFF / HARD_LIMIT
         self.spent: dict[str, Decimal] = defaultdict(Decimal)
         self.reserved = Decimal(0)
         self.halted = False
@@ -91,6 +99,7 @@ class Budget:
                 {
                     "by_model_usd": {model: str(cost) for model, cost in self.spent.items()},
                     "models": self.models,
+                    "limit_usd": str(self.limit),
                     "unreconciled_reservations_usd": str(self.reserved),
                     "halted": self.halted,
                     "checkpoint_version": 2,
@@ -107,14 +116,12 @@ class Budget:
         with self.lock:
             accounted = sum(self.spent.values()) + self.reserved + overhead
             return (
-                not self.halted
-                and accounted < EPISODE_CUTOFF
-                and accounted + first_call <= HARD_LIMIT
+                not self.halted and accounted < self.cutoff and accounted + first_call <= self.limit
             )
 
     def reserve(self, ceiling: Decimal) -> None:
         with self.lock:
-            if self.halted or sum(self.spent.values()) + self.reserved + ceiling > HARD_LIMIT:
+            if self.halted or sum(self.spent.values()) + self.reserved + ceiling > self.limit:
                 raise ChatCompletionError("budget", "pilot cost ceiling reached")
             self.reserved += ceiling
             self._checkpoint()
@@ -484,8 +491,10 @@ def _jobs(folder: Path, tasks: list[Task]) -> list[tuple[Task, int]]:
     ]
 
 
-def _start_budget(output: Path, *, resume: bool, models: tuple[str, ...] = ()) -> Budget:
-    budget = Budget(output, models=models)
+def _start_budget(
+    output: Path, *, resume: bool, models: tuple[str, ...] = (), limit: Decimal = HARD_LIMIT
+) -> Budget:
+    budget = Budget(output, models=models, limit=limit)
     if resume:
         previous = json.loads((output / "spend.json").read_text(encoding="utf-8"))
         if previous.get("checkpoint_version") == 2 and previous["halted"]:
@@ -586,7 +595,12 @@ def _resume_models(output: Path, models: tuple[str, ...] | None = None) -> tuple
 
 
 def run_pilot(
-    output: Path, timeout: float, *, resume: bool, models: tuple[str, ...] | None
+    output: Path,
+    timeout: float,
+    *,
+    resume: bool,
+    models: tuple[str, ...] | None,
+    limit: Decimal = HARD_LIMIT,
 ) -> None:
     if not resume:
         output.mkdir(mode=0o700)
@@ -596,11 +610,18 @@ def run_pilot(
             models = _resume_models(output, models)
         elif models is None:
             models = tuple(MODELS)
-        _run_pilot(output, timeout, resume=resume, models=models)
+        _run_pilot(output, timeout, resume=resume, models=models, limit=limit)
 
 
-def _run_pilot(output: Path, timeout: float, *, resume: bool, models: tuple[str, ...]) -> None:
-    budget = _start_budget(output, resume=resume, models=models)
+def _run_pilot(
+    output: Path,
+    timeout: float,
+    *,
+    resume: bool,
+    models: tuple[str, ...],
+    limit: Decimal = HARD_LIMIT,
+) -> None:
+    budget = _start_budget(output, resume=resume, models=models, limit=limit)
     if not budget.can_launch():
         return
     tasks = sample_tasks(load_tasks())
@@ -644,6 +665,7 @@ def main() -> None:
         "--timeout", type=float, default=EPISODE_TIMEOUT, help="episode deadline in seconds"
     )
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--limit", type=Decimal, default=HARD_LIMIT, help="hard spend cap in USD")
     parser.add_argument(
         "--model",
         action="append",
@@ -655,12 +677,14 @@ def main() -> None:
         parser.error("OPENROUTER_API_KEY is not set")
     if not math.isfinite(args.timeout) or args.timeout <= MIN_CALL_TIME:
         parser.error("--timeout must allow at least 5 seconds plus setup time")
+    if not args.limit.is_finite() or args.limit <= 0:
+        parser.error("--limit must be a positive amount in USD")
     if args.out.resolve().is_relative_to(ROOT):
         parser.error("private run logs must stay outside the repository")
     models = tuple(args.model) if args.model else None
     if models is not None and (len(models) != 2 or len(set(models)) != 2):
         parser.error("select exactly two distinct models")
-    run_pilot(args.out, args.timeout, resume=args.resume, models=models)
+    run_pilot(args.out, args.timeout, resume=args.resume, models=models, limit=args.limit)
 
 
 if __name__ == "__main__":
