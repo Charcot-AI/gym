@@ -324,6 +324,9 @@ def test_evidence_ignores_future_and_imprecisely_dated_measurements():
         ("foreign-subject", "forbidden"),
         ("wrong-insurer", "invalid"),
         ("incorrect-evidence", "denied"),
+        ("incorrect-unit-code", "denied"),
+        ("insurer-display", "approved"),
+        ("missing-unit-label", "approved"),
         ("valid", "approved"),
     ],
 )
@@ -358,6 +361,12 @@ def test_policy_contracts(case, expected):
             claim["insurer"] = {"reference": "Organization/different"}
         elif case == "incorrect-evidence":
             evidence["item"][0]["answer"][0]["valueQuantity"]["value"] = 99
+        elif case == "incorrect-unit-code":
+            evidence["item"][0]["answer"][0]["valueQuantity"]["code"] = "mg/dL"
+        elif case == "insurer-display":
+            claim["insurer"]["display"] = "Synthetic plan"
+        elif case == "missing-unit-label":
+            del evidence["item"][0]["answer"][0]["valueQuantity"]["unit"]
         result = request_authorization(claim, evidence, payer, seed=71, clock=CUTOFF)
     if expected in {"denied", "approved"}:
         require_valid_resource(result)
