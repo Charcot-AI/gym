@@ -13,7 +13,7 @@ import pytest
 from quality import PUBLIC_SETS
 
 from charcot_gym import ClinicalEnv, Score, Submit, Task, ToolCall, load_tasks, terminology_search
-from charcot_gym.verifier.clinical_coding import ClinicalCodingVerifier
+from charcot_gym.grading import GRADERS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -488,7 +488,7 @@ def score_legacy_conditions(task: Task, resources: list[dict[str, Any]]) -> Scor
     state = task.initial_state | {
         "entry": [*task.initial_state["entry"], *({"resource": item} for item in resources)]
     }
-    return ClinicalCodingVerifier().verify(task, state, None, [])
+    return GRADERS.grade(task, state, None, [])
 
 
 def _verification_term_uri(resource: dict[str, Any]) -> None:
