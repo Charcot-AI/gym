@@ -450,3 +450,25 @@ def test_provider_http_errors_keep_a_truncated_redacted_body(tmp_path, monkeypat
     (tmp_path / "failures").mkdir()
     pilot._write_result(tmp_path, result, [], client.errors)
     assert json.loads((tmp_path / "episodes.jsonl").read_text())["provider_errors"] == client.errors
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(502, text="<html>upstream sk-or-v1-fixturesecret failed</html>"),
+        httpx.Response(400, json=["not", "an", "object"]),
+        httpx.Response(400, json={"error": "plain string"}),
+    ],
+)
+def test_non_json_or_unexpected_error_bodies_are_saved_without_raising(response, monkeypatch):
+    monkeypatch.setattr(pilot.time, "sleep", lambda _: None)
+    route = Route("fixture/model", "fixture", 10_000, Decimal("0.000001"), Decimal("0.000001"))
+    with httpx.Client(transport=httpx.MockTransport(lambda _: response)) as http:
+        client = PilotClient(http, [route], Budget(), 10)
+        with pytest.raises(ChatCompletionError, match=f"HTTP {response.status_code}"):
+            client.complete([], [])
+    detail = client.errors[-1]
+    assert detail["status"] == response.status_code
+    assert detail["provider"] == "fixture"
+    assert detail["body"] == pilot.SECRET_PATTERN.sub("[redacted]", response.text)
+    assert "fixturesecret" not in detail["body"]
