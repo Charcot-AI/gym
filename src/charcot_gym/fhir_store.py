@@ -10,35 +10,59 @@ from copy import deepcopy
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from charcot_gym.fhir_validation import require_valid_resource
+from charcot_gym.fhir_validation import ReferenceCheck, require_valid_resource
 
-SUPPORTED_TYPES = {
-    "Patient",
-    "Observation",
-    "Condition",
-    "Encounter",
-    "Appointment",
-    "DocumentReference",
-    "Organization",
-    "Coverage",
-    "MedicationAdministration",
-    "ServiceRequest",
-    "MedicationRequest",
-    "Communication",
-    "Provenance",
-    "AllergyIntolerance",
-    "MedicationStatement",
-    "QuestionnaireResponse",
-    "ClaimResponse",
-    "Claim",
-    "Task",
-    "ClinicalImpression",
-    "Device",
-    "DeviceUsage",
-    "Procedure",
-    "Immunization",
-    "FamilyMemberHistory",
-}
+SHARED_REFERENCE_TYPES = frozenset(
+    {
+        "InsurancePlan",
+        "Location",
+        "Medication",
+        "Organization",
+        "Practitioner",
+        "PractitionerRole",
+    }
+)
+CANONICAL_REFERENCE_TYPES = frozenset(
+    {
+        "ActivityDefinition",
+        "CodeSystem",
+        "ConceptMap",
+        "PlanDefinition",
+        "Questionnaire",
+        "ValueSet",
+    }
+)
+
+SUPPORTED_TYPES = (
+    {
+        "Patient",
+        "Observation",
+        "Condition",
+        "Encounter",
+        "Appointment",
+        "DocumentReference",
+        "Coverage",
+        "MedicationAdministration",
+        "ServiceRequest",
+        "MedicationRequest",
+        "Communication",
+        "Provenance",
+        "AllergyIntolerance",
+        "MedicationStatement",
+        "QuestionnaireResponse",
+        "ClaimResponse",
+        "Claim",
+        "Task",
+        "ClinicalImpression",
+        "Device",
+        "DeviceUsage",
+        "Procedure",
+        "Immunization",
+        "FamilyMemberHistory",
+    }
+    | SHARED_REFERENCE_TYPES
+    | CANONICAL_REFERENCE_TYPES
+)
 REFERENCE_PATTERN = re.compile(r"^([A-Z][A-Za-z]+)/([A-Za-z0-9.-]{1,64})$")
 REQUIRED_FIELDS = {
     "Patient": (),
@@ -47,7 +71,6 @@ REQUIRED_FIELDS = {
     "Encounter": ("status", "class"),
     "Appointment": ("status", "participant"),
     "DocumentReference": ("status", "content"),
-    "Organization": (),
     "Coverage": ("status", "kind", "beneficiary"),
     "MedicationAdministration": ("status", "medication", "subject"),
     "MedicationStatement": ("status", "medication", "subject"),
@@ -252,15 +275,17 @@ class FHIRStore:
         except KeyError as error:
             raise ValueError(f"resource not found: {resource_type}/{resource_id}") from error
 
-    def create(self, resource: dict[str, Any]) -> dict[str, Any]:
+    def create(
+        self, resource: dict[str, Any], *, check_reference: ReferenceCheck | None = None
+    ) -> dict[str, Any]:
         """Validate and store a copy with a deterministic id."""
         candidate = deepcopy(resource)
-        require_valid_resource(candidate)
+        require_valid_resource(candidate, check_reference=check_reference)
         resource_type = candidate.get("resourceType")
         if resource_type not in SUPPORTED_TYPES:
             raise ValueError(f"unsupported FHIR resource type: {resource_type}")
         resource_id = candidate.get("id")
-        self._validate(candidate)
+        self._validate(candidate, check_reference=check_reference)
         if resource_type == "Device" and isinstance(resource_id, str) and resource_id:
             if (resource_type, resource_id) in self._resources:
                 raise ValueError(f"duplicate resource: {resource_type}/{resource_id}")
@@ -271,18 +296,23 @@ class FHIRStore:
         return deepcopy(candidate)
 
     def update(
-        self, resource_type: str, resource_id: str, resource: dict[str, Any]
+        self,
+        resource_type: str,
+        resource_id: str,
+        resource: dict[str, Any],
+        *,
+        check_reference: ReferenceCheck | None = None,
     ) -> dict[str, Any]:
         """Replace a resource after type, shape, and reference validation."""
         candidate = deepcopy(resource)
-        require_valid_resource(candidate)
+        require_valid_resource(candidate, check_reference=check_reference)
         key = (resource_type, resource_id)
         if key not in self._resources:
             raise ValueError(f"resource not found: {resource_type}/{resource_id}")
         if candidate.get("resourceType") != resource_type:
             raise ValueError("resourceType does not match the target")
         candidate["id"] = resource_id
-        self._validate(candidate)
+        self._validate(candidate, check_reference=check_reference)
         self._resources[key] = candidate
         return deepcopy(candidate)
 
@@ -295,11 +325,13 @@ class FHIRStore:
                 self._counters[resource_type] = counter
                 return resource_id
 
-    def _validate(self, resource: dict[str, Any]) -> None:
+    def _validate(
+        self, resource: dict[str, Any], *, check_reference: ReferenceCheck | None = None
+    ) -> None:
         resource_type = resource.get("resourceType")
         if resource_type not in SUPPORTED_TYPES:
             raise ValueError(f"unsupported FHIR resource type: {resource_type}")
-        for field in REQUIRED_FIELDS[str(resource_type)]:
+        for field in REQUIRED_FIELDS.get(str(resource_type), ()):
             if field not in resource:
                 raise ValueError(f"{resource_type}.{field} is required")
         if resource_type == "Observation" and not any(
@@ -314,23 +346,26 @@ class FHIRStore:
             raise ValueError("Observation requires a value[x] field")
         if resource_type in {"Observation", "Condition"} and not _has_code(resource.get("code")):
             raise ValueError(f"{resource_type}.code must contain a coding")
-        self._validate_references(resource)
+        self._validate_references(resource, check_reference)
 
-    def _validate_references(self, value: Any) -> None:
+    def _validate_references(self, value: Any, check_reference: ReferenceCheck | None) -> None:
         if isinstance(value, dict):
             reference = value.get("reference")
             if reference is not None:
                 if isinstance(reference, str):
-                    match = REFERENCE_PATTERN.fullmatch(reference)
-                    if match is None or (match.group(1), match.group(2)) not in self._resources:
-                        raise ValueError(f"reference does not resolve: {reference}")
+                    if check_reference is not None:
+                        check_reference(reference, None)
+                    else:
+                        match = REFERENCE_PATTERN.fullmatch(reference)
+                        if match is None or (match.group(1), match.group(2)) not in self._resources:
+                            raise ValueError(f"reference does not resolve: {reference}")
                 elif not isinstance(reference, dict):
                     raise ValueError("FHIR reference must be a string")
             for nested in value.values():
-                self._validate_references(nested)
+                self._validate_references(nested, check_reference)
         elif isinstance(value, list):
             for nested in value:
-                self._validate_references(nested)
+                self._validate_references(nested, check_reference)
 
     @staticmethod
     def _matches_param(resource_type: str, resource: dict[str, Any], name: str, value: Any) -> bool:

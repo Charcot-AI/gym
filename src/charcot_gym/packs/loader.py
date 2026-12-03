@@ -154,8 +154,19 @@ class Pack:
     def store(self, family: str, store: FHIRStore, *, subject: str) -> PatientStore:
         """Expose the family capabilities for an already-authorized patient."""
         config = self.family(family)
+        _, initial = self._pathways[config.pathway]
         return PatientStore(
-            store, subject=subject, readable=config.readable, writable=config.writable
+            store,
+            subject=subject,
+            readable=config.readable,
+            writable=config.writable,
+            shared_resources=(
+                *self._spec.terminology,
+                *self._spec.activities,
+                *(pathway.plan for pathway in self._spec.pathways),
+                *self._artifacts.values(),
+                *(entry["resource"] for entry in initial.bundle["entry"]),
+            ),
         )
 
     def actor_context(

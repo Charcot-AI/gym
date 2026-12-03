@@ -1,10 +1,14 @@
 """Validate a resource against its FHIR R5 model."""
 
-from typing import Any
+from collections.abc import Callable, Iterator
+from typing import Any, get_args
 
 from fhir.resources import get_fhir_model_class
 from fhir.resources.resource import Resource
+from fhir_core.types import Canonical
 from pydantic import BaseModel, ValidationError
+
+ReferenceCheck = Callable[[str, tuple[str, ...] | None], None]
 
 
 class FHIRValidationError(ValueError):
@@ -15,13 +19,17 @@ class FHIRValidationError(ValueError):
         super().__init__("OperationOutcome: " + "; ".join(issue["diagnostics"] for issue in issues))
 
 
-def require_valid_resource(resource: dict[str, Any]) -> None:
+def require_valid_resource(
+    resource: dict[str, Any], *, check_reference: ReferenceCheck | None = None
+) -> None:
     """Reject a resource that does not match its R5 structure."""
-    if issues := validate_resource(resource):
+    if issues := validate_resource(resource, check_reference=check_reference):
         raise FHIRValidationError(issues)
 
 
-def validate_resource(resource: dict[str, Any]) -> list[dict[str, Any]]:
+def validate_resource(
+    resource: dict[str, Any], *, check_reference: ReferenceCheck | None = None
+) -> list[dict[str, Any]]:
     """Return structural validation issues without changing the resource."""
     resource_type = resource.get("resourceType")
     if not isinstance(resource_type, str):
@@ -55,7 +63,44 @@ def validate_resource(resource: dict[str, Any]) -> list[dict[str, Any]]:
             message = "unknown element" if kind == "extra_forbidden" else issue["msg"]
             issues.append(_issue(path, "structure" if is_structure else "invalid", message))
         return issues
-    return _encoded_complex_issues(resource, parsed, resource_type)
+    issues = _encoded_complex_issues(resource, parsed, resource_type)
+    if not issues and check_reference is not None:
+        for reference, targets in _canonical_references(parsed):
+            check_reference(reference, targets)
+    return issues
+
+
+def _is_canonical(annotation: Any) -> bool:
+    return isinstance(annotation, Canonical) or any(
+        _is_canonical(arg) for arg in get_args(annotation)
+    )
+
+
+def _canonical_references(value: Any) -> Iterator[tuple[str, tuple[str, ...]]]:
+    if isinstance(value, BaseModel):
+        for name in value.model_fields_set:
+            field = type(value).model_fields[name]
+            child = getattr(value, name)
+            if child is None:
+                continue
+            if _is_canonical(field.annotation) or any(
+                isinstance(item, Canonical) for item in field.metadata
+            ):
+                extra = field.json_schema_extra
+                hints = extra.get("enum_reference_types") if isinstance(extra, dict) else None
+                targets = (
+                    tuple(hint for hint in hints if isinstance(hint, str))
+                    if isinstance(hints, list)
+                    else ()
+                )
+                for reference in child if isinstance(child, list) else [child]:
+                    if isinstance(reference, str):
+                        yield reference, targets
+            else:
+                yield from _canonical_references(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from _canonical_references(child)
 
 
 def _unknown_nested_resource_issues(value: Any, path: str, model_key: Any) -> list[dict[str, Any]]:
