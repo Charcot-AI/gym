@@ -314,6 +314,22 @@ def test_evidence_ignores_future_and_imprecisely_dated_measurements():
     assert document.attachment["item"][0]["answer"][0]["valueQuantity"] == latest["valueQuantity"]
 
 
+def test_evidence_uses_latest_numeric_measurement():
+    pack = outpatient_oncology()
+    raw = _raw_store(pack)
+    latest = raw.read("Observation", "simulation-3")
+    incomplete = deepcopy(latest)
+    incomplete["effectiveDateTime"] = (CUTOFF - timedelta(minutes=1)).isoformat()
+    del incomplete["valueQuantity"]["value"]
+    assert raw.create(incomplete)["resourceType"] == "Observation"
+
+    store = pack.store(FAMILY, raw, subject=SUBJECT)
+    clinician = pack.actor_context(FAMILY, "collect-evidence", store, clock=CUTOFF)
+    document = clinical_evidence(clinician, seed=71, clock=CUTOFF)
+    assert isinstance(document, InboxDocument)
+    assert document.attachment["item"][0]["answer"][0]["valueQuantity"] == latest["valueQuantity"]
+
+
 @pytest.mark.parametrize(
     ("case", "expected"),
     [
@@ -324,6 +340,10 @@ def test_evidence_ignores_future_and_imprecisely_dated_measurements():
         ("foreign-subject", "forbidden"),
         ("wrong-insurer", "invalid"),
         ("incorrect-evidence", "denied"),
+        ("incorrect-unit-code", "denied"),
+        ("extension-only-link-id", "denied"),
+        ("insurer-display", "approved"),
+        ("missing-unit-label", "approved"),
         ("valid", "approved"),
     ],
 )
@@ -358,6 +378,23 @@ def test_policy_contracts(case, expected):
             claim["insurer"] = {"reference": "Organization/different"}
         elif case == "incorrect-evidence":
             evidence["item"][0]["answer"][0]["valueQuantity"]["value"] = 99
+        elif case == "incorrect-unit-code":
+            evidence["item"][0]["answer"][0]["valueQuantity"]["code"] = "mg/dL"
+        elif case == "extension-only-link-id":
+            item = evidence["item"][0]
+            del item["linkId"]
+            item["_linkId"] = {
+                "extension": [
+                    {
+                        "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                        "valueCode": "unknown",
+                    }
+                ]
+            }
+        elif case == "insurer-display":
+            claim["insurer"]["display"] = "Synthetic plan"
+        elif case == "missing-unit-label":
+            del evidence["item"][0]["answer"][0]["valueQuantity"]["unit"]
         result = request_authorization(claim, evidence, payer, seed=71, clock=CUTOFF)
     if expected in {"denied", "approved"}:
         require_valid_resource(result)
@@ -365,6 +402,22 @@ def test_policy_contracts(case, expected):
         assert result["decision"]["coding"][0]["code"] == expected
     else:
         assert _issue(result) == expected
+
+
+def test_measurement_transcribed_from_inbox_is_approved():
+    pack = outpatient_oncology()
+    store = pack.store(FAMILY, _raw_store(pack), subject=SUBJECT)
+    clinician = pack.actor_context(FAMILY, "collect-evidence", store, clock=CUTOFF)
+    document = clinical_evidence(clinician, seed=71, clock=CUTOFF)
+    assert isinstance(document, InboxDocument)
+    payer = pack.actor_context(FAMILY, "authorize", store, clock=CUTOFF)
+    displayed_value, _ = document.text.removeprefix("Recorded measurement: ").split()
+    evidence = deepcopy(document.attachment)
+    evidence["item"][0]["answer"][0]["valueQuantity"]["value"] = float(displayed_value)
+
+    result = request_authorization(_claim(), evidence, payer, seed=71, clock=CUTOFF)
+    assert result["resourceType"] == "ClaimResponse"
+    assert result["decision"]["coding"][0]["code"] == "approved"
 
 
 def _surface_tools(pack, seed):

@@ -9,8 +9,8 @@ from types import SimpleNamespace
 import pytest
 
 from charcot_gym import load_tasks
+from charcot_gym.grading import Check, Score
 from charcot_gym.task import PUBLIC_CANARY
-from charcot_gym.verifier.contracts import Check, Score
 
 spec = importlib.util.spec_from_file_location(
     "gym_maintenance",

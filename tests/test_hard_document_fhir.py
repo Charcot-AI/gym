@@ -14,7 +14,7 @@ from typing import Any
 from quality import PUBLIC_SETS
 
 from charcot_gym import ClinicalEnv, Submit, Task, ToolCall, load_tasks, terminology_search
-from charcot_gym.verifier.document_fhir import _document_match
+from charcot_gym.grading.families.document_fhir import _document_match
 
 ROOT = Path(__file__).resolve().parents[1]
 LOINC_SYSTEM = "http://loinc.org"

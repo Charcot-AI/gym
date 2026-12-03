@@ -80,7 +80,7 @@ def _collect(_inputs: dict[str, Any], context: PolicyContext) -> FhirResource:
             == context.spec.measurement.key
             for code in observation.get("code", {}).get("coding", [])
         )
-        and "valueQuantity" in observation
+        and type((observation.get("valueQuantity") or {}).get("value")) in (int, float)
         and (at := _observation_time(observation)) is not None
         and at <= context.clock
     ]
@@ -102,6 +102,23 @@ def _collect(_inputs: dict[str, Any], context: PolicyContext) -> FhirResource:
     }
 
 
+def _matches_measurement(response: FhirResource, collected: FhirResource) -> bool:
+    items = response.get("item") or []
+    if len(items) != 1 or len(answers := items[0].get("answer") or []) != 1:
+        return False
+    expected = collected["item"][0]
+    actual_quantity = answers[0].get("valueQuantity") or {}
+    expected_quantity = expected["answer"][0]["valueQuantity"]
+    fields: tuple[str, ...] = ("value", "system", "code", "comparator")
+    if not (expected_quantity.get("system") and expected_quantity.get("code")):
+        fields += ("unit",)
+    return (
+        items[0].get("linkId") == expected["linkId"]
+        and actual_quantity.get("value") is not None
+        and all(actual_quantity.get(field) == expected_quantity.get(field) for field in fields)
+    )
+
+
 def _authorize(inputs: dict[str, Any], context: PolicyContext) -> FhirResource:
     claim, response = inputs["claim"], inputs["response"]
     if claim["use"] != "preauthorization" or claim["status"] != "active":
@@ -111,14 +128,14 @@ def _authorize(inputs: dict[str, Any], context: PolicyContext) -> FhirResource:
         for resource, field in ((claim, "patient"), (response, "subject"))
     ):
         return outcome("forbidden", "The request is outside the authorized subject")
-    if claim.get("insurer") != context.plan.get("ownedBy"):
+    if (claim.get("insurer") or {}).get("reference") != context.plan["ownedBy"]["reference"]:
         return outcome("invalid", "Claim insurer does not match the policy plan")
     collected = _collect({}, context)
     sufficient = (
         response.get("questionnaire") == context.spec.questionnaire
         and response["status"] == "completed"
         and "item" in collected
-        and response.get("item") == collected["item"]
+        and _matches_measurement(response, collected)
     )
     return {
         "resourceType": "ClaimResponse",

@@ -26,8 +26,10 @@ def clinical_evidence(
     if evidence["resourceType"] == "OperationOutcome":
         return evidence
     quantity = evidence["item"][0]["answer"][0]["valueQuantity"]
+    unit = quantity.get("unit") or quantity.get("code")
+    measurement = f"{quantity['value']} {unit}" if unit else str(quantity["value"])
     return InboxDocument(
         title="Completed clinical questionnaire",
-        text=f"Recorded measurement: {quantity['value']:g} {quantity['unit']}",
+        text=f"Recorded measurement: {measurement}",
         attachment=evidence,
     )
