@@ -93,7 +93,7 @@ class ClinicalEnv:
 
     @property
     def trajectory(self) -> Trajectory:
-        """Return a detached copy of the recorded trajectory."""
+        """Return an isolated copy of the episode record."""
         return Trajectory(self._trajectory.entries)
 
     def reset(self, task_id: str, seed: int = 0) -> Observation:
