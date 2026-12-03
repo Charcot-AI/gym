@@ -413,6 +413,7 @@ def test_snapshot_reopens_with_pack_only_and_bundle_canonical_references():
     raw = FHIRStore(bundle)
     store = pack.store(FAMILY, raw, subject=SUBJECT)
     sample = raw.read("Observation", "simulation-1")
+    created_observations = []
     for reference in (
         "InsurancePlan/outpatient-plan",
         "https://charcot.ai/gym/Questionnaire/oncology-evidence|1",
@@ -427,12 +428,16 @@ def test_snapshot_reopens_with_pack_only_and_bundle_canonical_references():
             }
         )
         assert created["resourceType"] == "Observation"
+        created_observations.append(created)
     snapshot = raw.snapshot()
     with pytest.raises(ValueError, match="reference does not resolve"):
         FHIRStore(snapshot)
     reopened = pack.open_store(FAMILY, snapshot)
     assert reopened.snapshot() == snapshot
     assert reopened.search("InsurancePlan") == []
+    for created in created_observations:
+        assert reopened.update("Observation", created["id"], created) == created
+    assert reopened.snapshot() == snapshot
 
 
 @pytest.mark.parametrize("scoped", [False, True])

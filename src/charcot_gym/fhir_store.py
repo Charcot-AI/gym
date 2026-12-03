@@ -258,9 +258,10 @@ class FHIRStore:
             if key in self._resources:
                 raise ValueError(f"duplicate resource: {resource_type}/{resource_id}")
             self._resources[key] = resource
-        shared = SharedReferences(shared_resources if shared_resources is not None else ())
+        self._shared = SharedReferences(shared_resources) if shared_resources is not None else None
+        check_reference = self._reference_check(self._shared or SharedReferences(()))
         for resource in self._resources.values():
-            require_valid_resource(resource, check_reference=self._reference_check(shared))
+            require_valid_resource(resource, check_reference=check_reference)
             self._validate(resource)
 
     @staticmethod
@@ -378,7 +379,7 @@ class FHIRStore:
         resource_type = candidate.get("resourceType")
         _reject_read_only_artifact(resource_type)
         require_valid_resource(
-            candidate, check_reference=check_reference or self._reference_check()
+            candidate, check_reference=check_reference or self._reference_check(self._shared)
         )
         if resource_type not in _AGENT_WRITABLE_TYPES:
             raise ValueError(f"unsupported FHIR resource type: {resource_type}")
@@ -406,7 +407,7 @@ class FHIRStore:
         _reject_read_only_artifact(resource_type)
         _reject_read_only_artifact(candidate.get("resourceType"))
         require_valid_resource(
-            candidate, check_reference=check_reference or self._reference_check()
+            candidate, check_reference=check_reference or self._reference_check(self._shared)
         )
         key = (resource_type, resource_id)
         if key not in self._resources:
@@ -447,7 +448,7 @@ class FHIRStore:
         if resource_type in {"Observation", "Condition"} and not _has_code(resource.get("code")):
             raise ValueError(f"{resource_type}.code must contain a coding")
 
-    def _reference_check(self, shared: SharedReferences | None = None) -> ReferenceCheck:
+    def _reference_check(self, shared: SharedReferences | None) -> ReferenceCheck:
         def check(reference: str, field_targets: tuple[str, ...], canonical: bool) -> None:
             if not canonical and not self._resolves_reference(reference, field_targets, shared):
                 raise ValueError(f"reference does not resolve: {reference}")
