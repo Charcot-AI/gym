@@ -10,9 +10,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from charcot_gym.grading import GRADERS, Check, GraderRegistry, Score
 from charcot_gym.task import Task
 from charcot_gym.tools import CORE_TOOLS, ToolRegistry
-from charcot_gym.verifier import VERIFIERS, Check, Score, VerifierRegistry
 
 
 class TrajectoryEntry(BaseModel):
@@ -78,7 +78,7 @@ def replay(
     seed: int,
     trajectory: Trajectory | str,
     *,
-    verifiers: VerifierRegistry | None = None,
+    graders: GraderRegistry | None = None,
     tools: ToolRegistry | None = None,
 ) -> Score:
     """Replay actions from a fresh reset and return the resulting score."""
@@ -87,7 +87,7 @@ def replay(
     recorded = Trajectory.from_jsonl(trajectory) if isinstance(trajectory, str) else trajectory
     environment = ClinicalEnv(
         [task],
-        verifiers=verifiers or VERIFIERS,
+        graders=graders or GRADERS,
         tools=tools or CORE_TOOLS,
     )
     environment.reset(task.id, seed=seed)

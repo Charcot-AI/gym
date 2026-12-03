@@ -1,0 +1,76 @@
+"""Assertions, grading specs and their once-compiled form."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from charcot_gym.grading.matchers import Matcher, Verdict
+from charcot_gym.grading.results import Check, Score
+from charcot_gym.grading.selectors import Selector, compile_selector
+from charcot_gym.grading.state import GradingState
+
+ScoreRule = Callable[[Sequence[Check], GradingState], Score]
+
+
+@dataclass(frozen=True)
+class Assertion:
+    """Select values from state with `path` and decide them with `matcher`.
+
+    A `halt` assertion ends grading with a zero score when it fails. An assertion with a
+    `gate` runs only when the named earlier check passed; otherwise grading ends with a zero
+    score. A `failures_only` assertion adds its check only when it fails.
+    """
+
+    name: str
+    path: str
+    matcher: Matcher
+    halt: bool = False
+    gate: str | None = None
+    failures_only: bool = False
+
+
+@dataclass(frozen=True)
+class GradingSpec:
+    """Assertions in check order, selector variables and the rule that scores the checks."""
+
+    assertions: tuple[Assertion, ...]
+    score: ScoreRule
+    variables: Mapping[str, Any] = field(default_factory=dict)
+
+    def compile(self) -> CompiledSpec:
+        return CompiledSpec(self)
+
+
+def zero_score(checks: Sequence[Check], state: GradingState) -> Score:
+    return Score(value=0.0, passed=False, checks=list(checks))
+
+
+class CompiledSpec:
+    """A spec whose selectors are parsed once and reused for every episode."""
+
+    __slots__ = ("_steps", "spec")
+
+    def __init__(self, spec: GradingSpec) -> None:
+        self.spec = spec
+        self._steps: tuple[tuple[Assertion, Selector], ...] = tuple(
+            (assertion, compile_selector(assertion.path)) for assertion in spec.assertions
+        )
+
+    def grade(self, state: GradingState) -> Score:
+        variables = state.variables(self.spec.variables)
+        checks: list[Check] = []
+        passed: dict[str, bool] = {}
+        for assertion, selector in self._steps:
+            if assertion.gate is not None and not passed[assertion.gate]:
+                return zero_score(checks, state)
+            verdict: Verdict = assertion.matcher(selector(variables), state)
+            passed[assertion.name] = bool(verdict.passed)
+            if not (assertion.failures_only and verdict.passed):
+                checks.append(
+                    Check(name=assertion.name, passed=bool(verdict.passed), detail=verdict.detail)
+                )
+            if assertion.halt and not verdict.passed:
+                return zero_score(checks, state)
+        return self.spec.score(checks, state)

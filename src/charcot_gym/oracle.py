@@ -15,10 +15,10 @@ from charcot_gym.clinical_case import (
 )
 from charcot_gym.env import ToolCall
 from charcot_gym.fhir_store import FHIRStore
+from charcot_gym.grading.families.clinical_scores import NOT_DETERMINABLE
 from charcot_gym.scores import BAND_SYSTEM, SCORES, ScoreField, calculate
 from charcot_gym.task import CASE_PHASES, CaseCode, ClinicalCase, Task
 from charcot_gym.tools import CORE_TOOLS
-from charcot_gym.verifier.clinical_scores import NOT_DETERMINABLE
 
 STABILIZING_KINDS = ("stabilize", "refer_emergency")
 INTERVENTION_LABELS = {

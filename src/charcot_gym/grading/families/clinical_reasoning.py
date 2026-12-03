@@ -1,4 +1,4 @@
-"""Deterministic verifier for sequential clinical reasoning cases.
+"""Deterministic grading for sequential clinical reasoning cases.
 
 The score is a game: each phase before the diagnosis is a level worth one share,
 and the final boss is worth as much as all levels together. Only the right diagnosis
@@ -21,9 +21,14 @@ from charcot_gym.clinical_case import (
     necessary_facts,
     order_cost,
 )
+from charcot_gym.grading.families.common import as_list as _list
+from charcot_gym.grading.families.common import mapping as _mapping
+from charcot_gym.grading.families.common import reference as _reference
+from charcot_gym.grading.matchers import Predicate, Verdict
+from charcot_gym.grading.results import Check, Score
+from charcot_gym.grading.spec import Assertion, GradingSpec, zero_score
+from charcot_gym.grading.state import GradingState
 from charcot_gym.task import CASE_PHASES, CaseFact, CasePhase, ClinicalCase, RubricItem, Task
-from charcot_gym.verifier.contracts import Check, Score
-from charcot_gym.verifier.shared import _list, _mapping, _reference
 
 RubricGrade = Literal[0, 1, 2]
 BOSS = CASE_PHASES[-1]
@@ -179,29 +184,14 @@ class _Replay:
     windows: dict[int, _Window] = field(default_factory=dict)
 
 
-class ClinicalReasoningVerifier:
-    """Score process and outcome of a case episode from its replayed trajectory."""
+class _Outcome:
+    """Every scored part of one replayed case episode."""
 
-    def __init__(self, grader: RubricGrader | None = None) -> None:
-        self.grader = grader
-
-    def verify(
-        self,
-        task: Task,
-        final_state: Mapping[str, Any],
-        answer: dict[str, Any] | None,
-        trajectory: Sequence[dict[str, Any]],
-    ) -> Score:
-        """Score phases, the final boss, and gates."""
-        case = task.case
-        if case is None:
-            return Score(
-                value=0.0,
-                passed=False,
-                checks=[Check(name="case", passed=False, detail="Task has no clinical case.")],
-            )
-        replay = _replay(case, trajectory)
-        grades = self._grades(task, replay)
+    def __init__(
+        self, task: Task, case: ClinicalCase, state: GradingState, grader: RubricGrader | None
+    ) -> None:
+        replay = _replay(case, state.trajectory)
+        grades = _grades(grader, task, replay)
         rubric = _rubric_credits(case, replay, grades)
         free_text = _checkpoint_credits(replay, grades)
         ranks = _rank_credits(case, replay)
@@ -243,85 +233,127 @@ class ClinicalReasoningVerifier:
         raw = (
             LEVEL_WEIGHT * sum(levels.values()) + (BOSS_WEIGHT * boss if scored_boss else 0.0)
         ) / total_weight
-
         gates = _gates(case, replay)
         factor = 1.0
         for _, value, _ in gates:
             factor *= value
-        value = max(0.0, min(1.0, raw * factor))
 
-        components: dict[str, float] = {phase: round(levels[phase], 6) for phase in LEVELS}
+        self.replay = replay
+        self.chained = _chained(state.final_state)
+        self.value = max(0.0, min(1.0, raw * factor))
+        self.factor = factor
+        self.components: dict[str, float] = {phase: round(levels[phase], 6) for phase in LEVELS}
         if scored_boss:
-            components[BOSS] = round(boss, 6)
-        components["gates"] = factor
-
-        checks = [
-            Check(
-                name="survived",
-                passed=replay.death is None,
-                detail="Episode ended alive."
+            self.components[BOSS] = round(boss, 6)
+        self.components["gates"] = factor
+        self.passed = (
+            replay.death is None
+            and len(replay.assessments) == len(CASE_PHASES)
+            and self.chained
+            and factor == 1.0
+            and (boss_parts.get("diagnosis", 0.0) == 1.0 or not scored_boss)
+        )
+        death = _mapping(replay.death)
+        self.verdicts: dict[str, Verdict] = {
+            "survived": Verdict(
+                replay.death is None,
+                "Episode ended alive."
                 if replay.death is None
-                else (
-                    f"Episode ended by {_mapping(replay.death).get('reason', 'unknown')}: "
-                    f"{_mapping(replay.death).get('detail')}."
-                ),
+                else f"Episode ended by {death.get('reason', 'unknown')}: {death.get('detail')}.",
             ),
-            Check(
-                name="assessment_chain",
-                passed=_chained(final_state),
-                detail="Each ClinicalImpression links to the previous one.",
+            "assessment_chain": Verdict(
+                self.chained, "Each ClinicalImpression links to the previous one."
             ),
-            *[Check(name=name, passed=gate == 1.0, detail=detail) for name, gate, detail in gates],
-            Check(
-                name="acquisition",
-                passed=acquisition["value"] == 1.0,
-                detail=acquisition["detail"],
+            **{name: Verdict(gate == 1.0, detail) for name, gate, detail in gates},
+            "acquisition": Verdict(acquisition["value"] == 1.0, acquisition["detail"]),
+            "reassessment": Verdict(reassessment == 1.0, reassessment_detail),
+            "diagnosis_rank": Verdict(
+                all(value == 1.0 for value in ranks.values()), _rank_detail(case, replay)
             ),
-            Check(
-                name="reassessment",
-                passed=reassessment == 1.0,
-                detail=reassessment_detail,
-            ),
-            Check(
-                name="diagnosis_rank",
-                passed=all(ranks[phase] == 1.0 for phase in ranks),
-                detail=_rank_detail(case, replay),
-            ),
-            Check(
-                name="rubric",
-                passed=all(credit == 1.0 for credit in rubric.values()),
-                detail=", ".join(f"{phase} {credit:.2f}" for phase, credit in rubric.items())
+            "rubric": Verdict(
+                all(credit == 1.0 for credit in rubric.values()),
+                ", ".join(f"{phase} {credit:.2f}" for phase, credit in rubric.items())
                 or "No scorable rubric items.",
             ),
-            Check(
-                name="free_text",
-                passed=all(credit == 1.0 for credit in free_text.values()),
-                detail=", ".join(f"{phase} {credit:.2f}" for phase, credit in free_text.items())
+            "free_text": Verdict(
+                all(credit == 1.0 for credit in free_text.values()),
+                ", ".join(f"{phase} {credit:.2f}" for phase, credit in free_text.items())
                 or "No graded checkpoint items.",
             ),
-            *boss_checks,
-            *[
-                Check(
-                    name=f"phase_{phase}",
-                    passed=levels[phase] == 1.0,
-                    detail=f"{levels[phase]:.3f}",
-                )
+            **{check.name: Verdict(check.passed, check.detail) for check in boss_checks},
+            **{
+                f"phase_{phase}": Verdict(levels[phase] == 1.0, f"{levels[phase]:.3f}")
                 for phase in LEVELS
-            ],
-        ]
-        outcome = boss_parts.get("diagnosis", 0.0) == 1.0 or not scored_boss
-        completed = len(replay.assessments) == len(CASE_PHASES) and _chained(final_state)
-        passed = replay.death is None and completed and factor == 1.0 and outcome
-        return Score(value=value, passed=passed, checks=checks, components=components)
+            },
+        }
 
-    def _grades(self, task: Task, replay: _Replay) -> dict[str, int]:
-        if self.grader is None:
-            return {}
-        grades: dict[str, int] = dict(self.grader.grade(task, _checkpoints(replay)))
-        invalid = sorted(key for key, grade in grades.items() if grade not in (0, 1, 2))
-        if invalid:
-            raise ValueError(f"rubric grades must be 0, 1, or 2: {', '.join(invalid)}")
-        return grades
+
+CHECKS = (
+    "survived",
+    "assessment_chain",
+    "grounded",
+    "commit_before_reveal",
+    "no_contraindicated_action",
+    "stabilized",
+    "no_premature_closure",
+    "acquisition",
+    "reassessment",
+    "diagnosis_rank",
+    "rubric",
+    "free_text",
+    "diagnosis",
+    "cant_miss",
+    "plan",
+    *(f"phase_{phase}" for phase in LEVELS),
+)
+_PATHS = {"assessment_chain": "ClinicalImpression", "diagnosis": "%answer", "plan": "%answer"}
+
+
+def clinical_reasoning_spec(task: Task, grader: RubricGrader | None = None) -> GradingSpec:
+    """Score phases, the final boss and gates from the replayed case trajectory.
+
+    A `grader` only fills rubric credits; it never lifts a gate.
+    """
+    case = task.case
+    if case is None:
+        return GradingSpec(
+            (
+                Assertion(
+                    "case",
+                    "%events",
+                    Predicate(lambda _values, _state: False, "Task has no clinical case."),
+                    halt=True,
+                ),
+            ),
+            zero_score,
+        )
+
+    def outcome(state: GradingState) -> _Outcome:
+        return state.memo("reasoning", lambda: _Outcome(task, case, state, grader))
+
+    def verdict(name: str) -> Predicate:
+        return Predicate(lambda _values, state: outcome(state).verdicts[name])
+
+    def score(checks: Sequence[Check], state: GradingState) -> Score:
+        found = outcome(state)
+        return Score(
+            value=found.value, passed=found.passed, checks=list(checks), components=found.components
+        )
+
+    return GradingSpec(
+        tuple(Assertion(name, _PATHS.get(name, "%events"), verdict(name)) for name in CHECKS),
+        score,
+    )
+
+
+def _grades(grader: RubricGrader | None, task: Task, replay: _Replay) -> dict[str, int]:
+    if grader is None:
+        return {}
+    grades: dict[str, int] = dict(grader.grade(task, _checkpoints(replay)))
+    invalid = sorted(key for key, grade in grades.items() if grade not in (0, 1, 2))
+    if invalid:
+        raise ValueError(f"rubric grades must be 0, 1, or 2: {', '.join(invalid)}")
+    return grades
 
 
 def _replay(case: ClinicalCase, trajectory: Sequence[Mapping[str, Any]]) -> _Replay:
