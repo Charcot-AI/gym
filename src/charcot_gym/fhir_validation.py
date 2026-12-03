@@ -34,6 +34,10 @@ def validate_resource(resource: dict[str, Any]) -> list[dict[str, Any]]:
         return [_issue("resourceType", "structure", f"unknown resource type {resource_type!r}")]
     try:
         parsed = model.model_validate(resource)
+    except KeyError as error:
+        if issues := _unknown_nested_resource_issues(resource, resource_type, error.args[0]):
+            return issues
+        raise
     except ValidationError as error:
         issues = []
         for issue in error.errors(include_url=False, include_context=False, include_input=False):
@@ -52,6 +56,29 @@ def validate_resource(resource: dict[str, Any]) -> list[dict[str, Any]]:
             issues.append(_issue(path, "structure" if is_structure else "invalid", message))
         return issues
     return _encoded_complex_issues(resource, parsed, resource_type)
+
+
+def _unknown_nested_resource_issues(value: Any, path: str, model_key: Any) -> list[dict[str, Any]]:
+    if isinstance(value, dict):
+        resource_type = value.get("resourceType")
+        if isinstance(resource_type, str) and model_key == f"{resource_type}Type":
+            return [
+                _issue(
+                    f"{path}.resourceType", "structure", f"unknown resource type {resource_type!r}"
+                )
+            ]
+        return [
+            issue
+            for key, child in value.items()
+            for issue in _unknown_nested_resource_issues(child, f"{path}.{key}", model_key)
+        ]
+    if isinstance(value, list):
+        return [
+            issue
+            for index, child in enumerate(value)
+            for issue in _unknown_nested_resource_issues(child, f"{path}[{index}]", model_key)
+        ]
+    return []
 
 
 def _encoded_complex_issues(value: Any, parsed: Any, path: str) -> list[dict[str, Any]]:

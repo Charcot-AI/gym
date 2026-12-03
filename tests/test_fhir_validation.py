@@ -147,6 +147,35 @@ def test_create_rejects_encoded_reference_but_accepts_literal_text() -> None:
     assert accepted.observation.result["resource"]["valueString"] == encoded
 
 
+def test_create_reports_unknown_contained_resource_type() -> None:
+    task = next(task for task in TASKS if task.id == "smoke-weight")
+    env = ClinicalEnv([task])
+    env.reset(task.id)
+    assert env._store is not None
+    before = env._store.snapshot()
+    resource = {
+        "resourceType": "Observation",
+        "status": "final",
+        "code": {"coding": [{"code": "example"}]},
+        "valueInteger": 1,
+        "contained": [{"resourceType": "NotAFHIRType", "id": "unknown"}],
+    }
+    rejected = env.step(ToolCall(name="fhir_create", arguments={"resource": resource}))
+    assert not rejected.done
+    outcome = rejected.observation.result["operationOutcome"]
+    assert outcome["resourceType"] == "OperationOutcome"
+    path = "Observation.contained[0].resourceType"
+    assert outcome["issue"] == [
+        {
+            "severity": "error",
+            "code": "structure",
+            "diagnostics": f"{path}: unknown resource type 'NotAFHIRType'",
+            "expression": [path],
+        }
+    ]
+    assert env._store.snapshot() == before
+
+
 def test_invalid_browser_write_renders_operation_outcome(monkeypatch: pytest.MonkeyPatch) -> None:
     task = next(task for task in TASKS if task.modality == "browser")
     state = EhrState(task, task.seed)
