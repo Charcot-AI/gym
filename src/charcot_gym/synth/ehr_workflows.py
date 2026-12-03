@@ -14,6 +14,7 @@ from charcot_gym.ehr_web.review import CHART_ACTIONS
 from charcot_gym.synth.ehr_web import (
     LOINC_BY_CODE,
     POLICY,
+    PUBLIC_POLICY,
     _approval_script,
     _observation,
     _outpatient_encounter,
@@ -129,8 +130,11 @@ def _episode(
         f"(DOB {patient['birthDate']}, {patient['identifier'][0]['value']}).\n\n"
         f"Complete the care team's work list ({workflow_label.replace('_', ' ')}).\n"
         + "\n".join(instructions)
-        + "\n\nLeave all other records unchanged. "
-        + POLICY
+        + (
+            f"\n\nLeave all other records unchanged.\n\n{PUBLIC_POLICY}"
+            if split == "public"
+            else f"\n\nLeave all other records unchanged. {POLICY}"
+        )
     )
     return with_variant_group(
         {

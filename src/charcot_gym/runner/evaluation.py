@@ -17,6 +17,7 @@ from charcot_gym.runner.client import ChatClient, ModelConfig
 from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.runner.episode import EpisodeResult, run_episode
 from charcot_gym.runner.metrics import summarize_episodes
+from charcot_gym.runner.submission import read_submission_metadata, validate_training_declaration
 from charcot_gym.task import Task
 
 CALL_METRICS = ("prompt_tokens", "completion_tokens", "malformed_tool_calls")
@@ -48,7 +49,7 @@ def public_pass_counts(
     model = summary["model"]
     if summary.get("split") != "public" or not isinstance(model, str) or not model.strip():
         raise ValueError("expected a public evaluation with a model name")
-    submission = json.loads((run_dir / "submission.json").read_text(encoding="utf-8"))
+    submission = read_submission_metadata(run_dir / "submission.json")
     if submission.get("availability") != "weights":
         raise ValueError("expected a public evaluation with open weights")
     counts: dict[str, PublicCounts] = {}
@@ -242,13 +243,14 @@ def evaluate(  # noqa: PLR0913
     return summary
 
 
-def write_submission(
+def write_submission(  # noqa: PLR0913
     output: Path,
     *,
     submitter: str,
     organization: str,
     submitted: str | None,
     availability: str,
+    trained_on_public_split: str | None = None,
 ) -> dict[str, Any]:
     """Write submission metadata to a run directory."""
     submission = _submission_record(
@@ -257,6 +259,9 @@ def write_submission(
         submitted if submitted is not None else date.today().isoformat(),
         availability,
     )
+    if trained_on_public_split is not None:
+        validate_training_declaration(trained_on_public_split)
+        submission["trained_on_public_split"] = trained_on_public_split
     (output / "submission.json").write_text(
         json.dumps(submission, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
