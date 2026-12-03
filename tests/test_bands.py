@@ -206,7 +206,7 @@ def test_report_band_and_skeleton_sections():
     ]
 
 
-def test_bands_command_writes_and_checks_task_files(tmp_path):
+def test_bands_command_writes_and_checks_task_files(tmp_path, capsys):
     tasks_dir = tmp_path / "tasks"
     family_dir = tasks_dir / "document_fhir"
     family_dir.mkdir(parents=True)
@@ -224,6 +224,7 @@ def test_bands_command_writes_and_checks_task_files(tmp_path):
     )
 
     assert maintenance.bands(tasks_dir, None, models=None, check=True) == 0
+    assert "0 calibrated; 2 uncalibrated." in capsys.readouterr().out
     assert maintenance.bands(tasks_dir, results.parent, models=None, check=True) == 1
     assert maintenance.bands(tasks_dir, results.parent, models=None, check=False) == 0
 

@@ -190,7 +190,7 @@ def test_report_records_public_counts_and_detects_changed_input(tmp_path, monkey
     report = (docs / "quality-report.md").read_text()
     assert "| fixture/model-a | 1 | 20.0% (1) | 100.0% (1) | 1 | unknown: 1 | unknown |" in report
     assert "| fixture/model-b | 1 | 60.0% (1) | 100.0% (1) | 1 | unknown: 1 | unknown |" in report
-    assert f"**d1 (1):** `{task.id}`" in report
+    assert f"**uncalibrated (1):** `{task.id}`" in report
 
     data = json.loads(recorded.read_text())
     data["fixture/model-a"][task.id]["passed"] = 0
@@ -254,7 +254,7 @@ def test_report_includes_interpretation_gate_flagged_in_task_metadata():
     }
 
 
-def test_report_does_not_band_tasks_without_five_scores_per_recorded_model(tmp_path):
+def test_report_does_not_assign_shipped_bands_from_recorded_model_scores(tmp_path):
     from scripts.validation_report import model_lines  # noqa: PLC0415
 
     task = next(t for t in load_tasks() if t.split == "public" and t.family == "claims")
@@ -263,12 +263,12 @@ def test_report_does_not_band_tasks_without_five_scores_per_recorded_model(tmp_p
         json.dumps(
             {
                 "model-a": {task.id: {"scored": 5, "passed": 5, "unscored": 0}},
-                "model-b": {task.id: {"scored": 1, "passed": 1, "unscored": 4}},
+                "model-b": {task.id: {"scored": 5, "passed": 5, "unscored": 0}},
             }
         )
     )
     report = "\n".join(model_lines(recorded, [task]))
-    assert f"**not enough scored attempts for band (1):** `{task.id}`" in report
+    assert f"**uncalibrated (1):** `{task.id}`" in report
     assert "**d0 (1):**" not in report
 
 
@@ -296,7 +296,7 @@ def test_calibration_uses_same_controls_as_the_report(monkeypatch):
     assert replayed == [task.id]
 
 
-def test_band_ignores_models_without_attempts_on_the_task(tmp_path):
+def test_report_keeps_shipped_bands_even_without_matching_attempts(tmp_path):
     from scripts.validation_report import model_lines  # noqa: PLC0415
 
     text_task, browser_task = (
@@ -308,13 +308,15 @@ def test_band_ignores_models_without_attempts_on_the_task(tmp_path):
     path.write_text(
         json.dumps(
             {
-                "a": {text_task.id: counts},
-                "b": {text_task.id: counts},
-                "c": {browser_task.id: counts},
+                "a": {browser_task.id: counts},
+                "b": {browser_task.id: counts},
             }
         )
     )
-    assert f"- **d0 (1):** `{text_task.id}`" in model_lines(path, [text_task, browser_task])
+    text_task = text_task.model_copy(update={"band": "d0"})
+    report = model_lines(path, [text_task, browser_task])
+    assert f"- **d0 (1):** `{text_task.id}`" in report
+    assert f"- **uncalibrated (1):** `{browser_task.id}`" in report
 
 
 @pytest.mark.parametrize("kind", ["request_error", "invalid_response"])
