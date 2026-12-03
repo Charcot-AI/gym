@@ -1,0 +1,212 @@
+{
+  "id": "outpatient-oncology",
+  "version": "1.0.0",
+  "terminology": [
+    {
+      "resourceType": "CodeSystem",
+      "url": "http://loinc.org",
+      "version": "2.78",
+      "status": "active",
+      "content": "fragment",
+      "concept": [
+        {"code": "718-7", "display": "Hemoglobin [Mass/volume] in Blood"},
+        {"code": "777-3", "display": "Platelets [#/volume] in Blood by Automated count"}
+      ]
+    },
+    {
+      "resourceType": "CodeSystem",
+      "url": "http://hl7.org/fhir/sid/icd-10-cm",
+      "version": "2026",
+      "status": "active",
+      "content": "fragment",
+      "concept": [{"code": "C50.919", "display": "Malignant neoplasm of unspecified site of unspecified female breast"}]
+    },
+    {
+      "resourceType": "ValueSet",
+      "url": "https://charcot.ai/gym/ValueSet/oncology-monitoring",
+      "version": "1",
+      "status": "active",
+      "compose": {
+        "include": [
+          {"system": "http://loinc.org", "version": "2.78", "concept": [{"code": "718-7"}, {"code": "777-3"}]}
+        ]
+      }
+    }
+  ],
+  "pathways": [
+    {
+      "plan": {
+        "resourceType": "PlanDefinition",
+        "url": "https://charcot.ai/gym/PlanDefinition/outpatient-monitoring",
+        "version": "1",
+        "status": "active",
+        "action": [
+          {
+            "id": "follow-up",
+            "definitionCanonical": "https://charcot.ai/gym/ActivityDefinition/platelet-sample|1",
+            "relatedAction": [{"targetId": "monitor-hemoglobin", "relationship": "after-end"}],
+            "condition": [
+              {
+                "kind": "applicability",
+                "expression": {"language": "text/x-charcot-condition", "expression": "completed:monitor-hemoglobin"}
+              }
+            ]
+          },
+          {
+            "id": "monitor-hemoglobin",
+            "definitionCanonical": "https://charcot.ai/gym/ActivityDefinition/hemoglobin-sample|1",
+            "timingTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d"}},
+            "extension": [
+              {"url": "https://charcot.ai/gym/StructureDefinition/max_repeats", "valuePositiveInt": 3}
+            ]
+          }
+        ]
+      },
+      "initial_state": {
+        "bundle": {
+          "resourceType": "Bundle",
+          "type": "collection",
+          "entry": [
+            {"resource": {"resourceType": "Patient", "id": "outpatient", "gender": "female"}},
+            {
+              "resource": {
+                "resourceType": "Encounter",
+                "id": "oncology-visit",
+                "status": "completed",
+                "class": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/v3-ActCode", "code": "AMB"}]}],
+                "subject": {"reference": "Patient/outpatient"}
+              }
+            },
+            {
+              "resource": {
+                "resourceType": "Condition",
+                "id": "oncology-diagnosis",
+                "clinicalStatus": {
+                  "coding": [{"system": "http://terminology.hl7.org/CodeSystem/condition-clinical", "code": "active"}]
+                },
+                "code": {
+                  "coding": [{"system": "http://hl7.org/fhir/sid/icd-10-cm", "version": "2026", "code": "C50.919"}]
+                },
+                "subject": {"reference": "Patient/outpatient"},
+                "encounter": {"reference": "Encounter/oncology-visit"}
+              }
+            },
+            {"resource": {"resourceType": "Organization", "id": "synthetic-plan", "name": "Example Health Plan"}},
+            {"resource": {"resourceType": "Organization", "id": "oncology-practice", "name": "Example Oncology Practice"}},
+            {
+              "resource": {
+                "resourceType": "Coverage",
+                "id": "outpatient-coverage",
+                "status": "active",
+                "kind": "insurance",
+                "beneficiary": {"reference": "Patient/outpatient"},
+                "insurer": {"reference": "Organization/synthetic-plan"}
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "activities": [
+    {
+      "resourceType": "ActivityDefinition",
+      "url": "https://charcot.ai/gym/ActivityDefinition/hemoglobin-sample",
+      "version": "1",
+      "status": "active",
+      "kind": "ServiceRequest",
+      "code": {"coding": [{"system": "http://loinc.org", "version": "2.78", "code": "718-7"}]},
+      "extension": [
+        {"url": "https://charcot.ai/gym/StructureDefinition/activity-handler", "valueCode": "sample-quantity"},
+        {
+          "url": "https://charcot.ai/gym/StructureDefinition/sample-range",
+          "valueRange": {
+            "low": {"value": 10, "system": "http://unitsofmeasure.org", "code": "g/dL", "unit": "g/dL"},
+            "high": {"value": 13, "system": "http://unitsofmeasure.org", "code": "g/dL", "unit": "g/dL"}
+          }
+        }
+      ]
+    },
+    {
+      "resourceType": "ActivityDefinition",
+      "url": "https://charcot.ai/gym/ActivityDefinition/platelet-sample",
+      "version": "1",
+      "status": "active",
+      "kind": "ServiceRequest",
+      "code": {"coding": [{"system": "http://loinc.org", "version": "2.78", "code": "777-3"}]},
+      "extension": [
+        {"url": "https://charcot.ai/gym/StructureDefinition/activity-handler", "valueCode": "sample-quantity"},
+        {
+          "url": "https://charcot.ai/gym/StructureDefinition/sample-range",
+          "valueRange": {
+            "low": {"value": 140, "system": "http://unitsofmeasure.org", "code": "10*3/uL", "unit": "10³/µL"},
+            "high": {"value": 320, "system": "http://unitsofmeasure.org", "code": "10*3/uL", "unit": "10³/µL"}
+          }
+        }
+      ]
+    }
+  ],
+  "policy_artifacts": [
+    {
+      "resourceType": "InsurancePlan",
+      "id": "outpatient-plan",
+      "meta": {"versionId": "1"},
+      "status": "active",
+      "name": "Example Outpatient Plan",
+      "ownedBy": {"reference": "Organization/synthetic-plan"}
+    },
+    {
+      "resourceType": "Questionnaire",
+      "url": "https://charcot.ai/gym/Questionnaire/oncology-evidence",
+      "version": "1",
+      "status": "active",
+      "item": [{"linkId": "hemoglobin", "text": "Most recent measured hemoglobin", "type": "quantity", "required": true}]
+    }
+  ],
+  "policies": {
+    "requirements": {
+      "rule": "discover-requirements",
+      "plan": "InsurancePlan/outpatient-plan|1",
+      "questionnaire": "https://charcot.ai/gym/Questionnaire/oncology-evidence|1",
+      "measurement": {"system": "http://loinc.org", "version": "2.78", "code": "718-7"},
+      "effective_from": "2026-01-01",
+      "effective_through": "2027-12-31"
+    },
+    "evidence": {
+      "rule": "collect-evidence",
+      "plan": "InsurancePlan/outpatient-plan|1",
+      "questionnaire": "https://charcot.ai/gym/Questionnaire/oncology-evidence|1",
+      "measurement": {"system": "http://loinc.org", "version": "2.78", "code": "718-7"},
+      "effective_from": "2026-01-01",
+      "effective_through": "2027-12-31"
+    },
+    "authorization": {
+      "rule": "authorize",
+      "plan": "InsurancePlan/outpatient-plan|1",
+      "questionnaire": "https://charcot.ai/gym/Questionnaire/oncology-evidence|1",
+      "measurement": {"system": "http://loinc.org", "version": "2.78", "code": "718-7"},
+      "effective_from": "2026-01-01",
+      "effective_through": "2027-12-31"
+    }
+  },
+  "actors": {
+    "outpatient": {"role": "patient", "messages": ["I attended the follow-up visit.", "My blood was drawn at the clinic."]},
+    "oncology-clinician": {"role": "clinician"},
+    "plan-reviewer": {"role": "payer"}
+  },
+  "surfaces": ["fhir_tools", "document_inbox", "payer_portal"],
+  "families": {
+    "claims": {
+      "pathway": "https://charcot.ai/gym/PlanDefinition/outpatient-monitoring|1",
+      "surfaces": ["fhir_tools", "document_inbox", "payer_portal"],
+      "policies": {
+        "discover-requirements": "requirements",
+        "collect-evidence": "evidence",
+        "authorize": "authorization"
+      },
+      "actors": {"patient": "outpatient", "clinician": "oncology-clinician", "payer": "plan-reviewer"},
+      "readable": ["Patient", "Encounter", "Condition", "Observation", "Coverage", "QuestionnaireResponse"],
+      "writable": ["Observation", "QuestionnaireResponse"]
+    }
+  }
+}
