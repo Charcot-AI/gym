@@ -144,9 +144,10 @@ def evaluate(  # noqa: PLR0913
         raise ValueError("evaluation tasks must match one requested modality")
     if episode_timeout_s <= 0:
         raise ValueError("episode_timeout_s must be positive")
-    if model is not None:
+    if model is None:
+        load_model(config)
+    else:
         validate_native_template(config)
-    chat_model = model if model is not None else load_model(config)
     submission = _submission_record(
         submitter,
         organization,
@@ -189,7 +190,7 @@ def evaluate(  # noqa: PLR0913
                             run_episode,
                             task,
                             config,
-                            model=chat_model,
+                            model=model,
                             attempt=attempt,
                             episode_timeout_s=episode_timeout_s,
                         )

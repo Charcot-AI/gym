@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import subprocess
 import sys
 import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
@@ -109,17 +109,17 @@ class ErrorModel(FakeModel):
         raise RuntimeError("provider unavailable")
 
 
-class HangOnceTransport(httpx.BaseTransport):
+class HangOnceTransport(httpx.AsyncBaseTransport):
     def __init__(self) -> None:
         self.calls = 0
         self.phase_timeouts: list[dict[str, float]] = []
 
-    def handle_request(self, request: httpx.Request) -> httpx.Response:
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         self.calls += 1
         self.phase_timeouts.append(request.extensions["timeout"])
         if self.calls == 1:
             read_timeout = request.extensions["timeout"]["read"]
-            time.sleep(min(read_timeout + 0.01, 0.35))
+            await asyncio.sleep(min(read_timeout + 0.01, 0.35))
             raise httpx.ReadTimeout("test timeout", request=request)
         return httpx.Response(
             200,
@@ -133,7 +133,7 @@ class HangOnceTransport(httpx.BaseTransport):
 
 
 def transport_model(
-    transport: httpx.BaseTransport, *, timeout: float = 5
+    transport: httpx.AsyncBaseTransport, *, timeout: float = 5
 ) -> tuple[ModelConfig, Any]:
     config = ModelConfig(
         model=ModelSpec(
@@ -142,7 +142,7 @@ def transport_model(
             timeout=timeout,
             base_url="https://example.invalid/v1",
             api_key="test-key",
-            http_client=httpx.Client(transport=transport),
+            http_async_client=httpx.AsyncClient(transport=transport),
         ),
         retry_attempts=1,
     )
@@ -418,6 +418,26 @@ def test_cli_timeout_classifies_the_expired_budget(
     assert row["error_kind"] == kind
     _, counts = public_pass_counts(tmp_path, {task.id})
     assert counts[task.id]["diagnostics"].get("provider_unscored:timeout", 0) == (kind == "timeout")
+
+
+def test_episode_deadline_cancels_the_openai_transport() -> None:
+    started = False
+    cancelled = False
+
+    async def respond(request: httpx.Request) -> httpx.Response:
+        nonlocal started, cancelled
+        started = True
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            cancelled = True
+            raise
+        pytest.fail("The deadline should cancel the in-flight request")
+
+    config, model = transport_model(httpx.MockTransport(respond))
+    result = run_episode(task_for("claims"), config, model=model, episode_timeout_s=0.25)
+    assert result.error_kind == "episode_deadline"
+    assert started and cancelled
 
 
 def test_episodes_jsonl_is_flushed_while_evaluation_is_running(tmp_path: Path) -> None:

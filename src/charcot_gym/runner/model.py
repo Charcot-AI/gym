@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, cast
@@ -106,13 +107,13 @@ def bind_model(
     kwargs = {"retries": None} if config.model.provider == "openrouter" else {}
     bound = model.bind_tools([convert_to_openai_tool(schema) for schema in schemas], **kwargs)
 
-    def invoke_before_deadline(messages: LanguageModelInput) -> BaseMessage:
+    async def invoke_before_deadline(messages: LanguageModelInput) -> BaseMessage:
         if deadline is None:
-            return bound.invoke(messages)
+            return await bound.ainvoke(messages)
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise EpisodeDeadlineError("episode deadline exceeded")
-        return bound.invoke(messages, **_request_timeout(config.model, remaining))
+        return await bound.ainvoke(messages, **_request_timeout(config.model, remaining))
 
     return (bound if deadline is None else RunnableLambda(invoke_before_deadline)).with_retry(
         retry_if_exception_type=(
@@ -129,6 +130,24 @@ def bind_model(
         ),
         stop_after_attempt=config.retry_attempts,
     )
+
+
+async def invoke_with_deadline(
+    model: Runnable[LanguageModelInput, BaseMessage],
+    messages: LanguageModelInput,
+    deadline: float,
+) -> BaseMessage:
+    """Cancel the model invocation, including retries, when the episode budget expires."""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise EpisodeDeadlineError("episode deadline exceeded")
+    try:
+        async with asyncio.timeout(remaining) as budget:
+            return await model.ainvoke(messages)
+    except TimeoutError as exc:
+        if budget.expired():
+            raise EpisodeDeadlineError("episode deadline exceeded") from exc
+        raise
 
 
 def _request_timeout(spec: ModelSpec, remaining: float) -> dict[str, Any]:

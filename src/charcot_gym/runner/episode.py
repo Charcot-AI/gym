@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -17,6 +17,7 @@ from charcot_gym.runner.model import (
     EpisodeDeadlineError,
     ModelConfig,
     bind_model,
+    invoke_with_deadline,
     load_model,
     validate_native_template,
 )
@@ -147,21 +148,15 @@ def run_episode(
     error: str | None = None
     error_kind: str | None = None
     http_status: int | None = None
-    worker = ThreadPoolExecutor(max_workers=1)
+    loop = asyncio.Runner()
     try:
-        invoke = bind_model(chat, tools, config, deadline=deadline).invoke
+        bound = bind_model(chat, tools, config, deadline=deadline)
         while not env.done:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise EpisodeDeadlineError("episode deadline exceeded")
             turns += 1
-            pending = worker.submit(invoke, history.copy())
-            try:
-                response = pending.result(timeout=remaining)
-            except TimeoutError:
-                if not pending.done() or time.monotonic() >= deadline:
-                    raise EpisodeDeadlineError("episode deadline exceeded") from None
-                raise
+            response = loop.run(invoke_with_deadline(bound, history, deadline))
             if not isinstance(response, AIMessage):
                 raise TypeError("model did not return an AIMessage")
             provider = response.response_metadata.get("provider") or response.response_metadata.get(
@@ -320,7 +315,7 @@ def run_episode(
             error = type(exc).__name__
             error_kind = "episode_error"
     finally:
-        worker.shutdown(wait=False, cancel_futures=True)
+        loop.close()
     return EpisodeResult(
         task=task,
         attempt=attempt,
