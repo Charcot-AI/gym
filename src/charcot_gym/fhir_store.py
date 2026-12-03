@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from copy import deepcopy
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -185,6 +186,15 @@ class FHIRStore:
     def snapshot(self) -> dict[str, Any]:
         """Return a detached FHIR collection bundle."""
         return _collection_bundle(deepcopy(resource) for resource in self._resources.values())
+
+    @contextmanager
+    def _atomic_write(self) -> Iterator[None]:
+        resources, counters = self._resources.copy(), self._counters.copy()
+        try:
+            yield
+        except BaseException:
+            self._resources, self._counters = resources, counters
+            raise
 
     def _canonical_snapshot(self) -> str:
         return json.dumps(
