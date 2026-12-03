@@ -46,13 +46,18 @@ class EpisodeDeadlineError(TimeoutError):
 
 
 def validate_native_template(config: ModelConfig) -> None:
-    """Reject parity claims that are not backed by a recorded serving route."""
-    if config.native_template_parity:
-        if config.model.provider == "openai":
-            raise ValueError("ChatOpenAI does not preserve native reasoning in standard blocks")
+    """Require offline adapter evidence for native-template parity claims."""
+    if not config.native_template_parity:
+        return
+    if config.model.provider == "openai" and (
+        config.model.kwargs.get("base_url") or config.model.kwargs.get("openai_api_base")
+    ):
         raise ValueError(
-            f"No recorded native template evidence for {config.model.provider}/{config.model.model}"
+            "ChatOpenAI with a vLLM endpoint drops native reasoning from Chat Completions"
         )
+    from charcot_gym.runner._native_templates import require_parity_evidence  # noqa: PLC0415
+
+    require_parity_evidence(config.model.provider, config.model.model)
 
 
 def load_model(config: ModelConfig) -> BaseChatModel:

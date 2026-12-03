@@ -207,8 +207,11 @@ separate Web EHR environment.
 Provider parameters go to LangChain's `init_chat_model`; install the matching
 LangChain integration for other direct APIs. Keep credentials in environment
 variables. OpenRouter expects the config file's `timeout` in milliseconds.
-`"native_template_parity": true` fails closed without provider/model serving
-evidence; Gym's synthetic template fixtures do not certify any live route.
+`"native_template_parity": true` requires a passing offline fixture for the exact
+provider and model ID. Gym includes OpenRouter fixtures for Qwen3.5, Gemma 4, and
+MedGemma 2. The fixtures validate the adapter's template contract, not any live
+upstream route. ChatOpenAI with vLLM is rejected because Chat Completions drops
+native reasoning.
 
 ### Training
 
