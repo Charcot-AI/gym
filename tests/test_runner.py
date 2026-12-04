@@ -16,7 +16,7 @@ from langchain import chat_models
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 
-from charcot_gym import cli, oracle_turns
+from charcot_gym import cli
 from charcot_gym.env import ClinicalEnv
 from charcot_gym.formats import project_sft_chat
 from charcot_gym.runner.episode import SUBMIT_SCHEMA, _image_data_uri, run_episode
@@ -30,6 +30,7 @@ from charcot_gym.runner.metrics import (
 )
 from charcot_gym.runner.model import ModelConfig, ModelSpec, load_model
 from charcot_gym.task import load_tasks
+from charcot_gym.tasks.reference import oracle_turns
 from charcot_gym.trajectory import Trajectory, TrajectoryEntry, replay
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1261,7 +1262,7 @@ def test_runtime_modules_import_without_pillow() -> None:
         "charcot_gym.runner.model, charcot_gym.runner.episode, "
         "charcot_gym.runner.evaluation, charcot_gym.runner.leaderboard, "
         "charcot_gym.cli, charcot_gym.server; "
-        "assert 'charcot_gym.synth.hard_multimodal' not in sys.modules"
+        "assert 'charcot_gym.surfaces.scanned_pages' not in sys.modules"
     )
     subprocess.run([sys.executable, "-c", program], cwd=ROOT, check=True, capture_output=True)
 

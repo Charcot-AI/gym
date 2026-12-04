@@ -6,9 +6,10 @@ import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 
-from charcot_gym import OracleTurn, Task, load_tasks, oracle_answer, oracle_turns
 from charcot_gym.runner.episode import run_episode
 from charcot_gym.runner.model import ModelConfig, ModelSpec
+from charcot_gym.task import Task, load_tasks
+from charcot_gym.tasks.reference import OracleTurn, oracle_answer, oracle_turns
 
 
 class OracleModel:

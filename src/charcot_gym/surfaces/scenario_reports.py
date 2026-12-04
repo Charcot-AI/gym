@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from charcot_gym.synth.lab_values import _format_value, _reference_range, _sample_value
 from charcot_gym.terminology import UCUM_SYSTEM_URI
+from charcot_gym.world.lab_values import _format_value, _reference_range, _sample_value
 
 PRIVATE_UNITS = {"mg/dL": "mg/dl", "10*3/uL": "x10^3/uL"}
 

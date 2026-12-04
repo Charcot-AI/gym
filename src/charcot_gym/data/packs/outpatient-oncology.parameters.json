@@ -1,0 +1,32 @@
+{
+  "pack": "outpatient-oncology",
+  "parameters": [
+    {
+      "id": "sex_distribution",
+      "value": {
+        "female": 0.5,
+        "male": 0.5
+      },
+      "source": {
+        "kind": "synthetic",
+        "rationale": "Equal sex shares for public synthetic patients."
+      }
+    },
+    {
+      "id": "panel_weights",
+      "value": {
+        "BMP": 0.3,
+        "lipid": 0.2,
+        "CBC": 0.25,
+        "HbA1c": 0.1,
+        "TSH": 0.05,
+        "LFT": 0.05,
+        "POC glucose": 0.05
+      },
+      "source": {
+        "kind": "synthetic",
+        "rationale": "Default laboratory panel mix for public synthetic reports."
+      }
+    }
+  ]
+}

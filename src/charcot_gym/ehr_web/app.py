@@ -13,8 +13,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from charcot_gym.ehr_web.review import CHART_ACTIONS
 from charcot_gym.ehr_web.state import EhrError, EhrState
 from charcot_gym.fhir_validation import FHIRValidationError
-from charcot_gym.synth.ehr_web import LOINC_BY_CODE, ORDERABLE_CODES
 from charcot_gym.task import Task
+from charcot_gym.tasks.families.ehr_web import LOINC_BY_CODE, ORDERABLE_CODES
 
 ROOT = Path(__file__).resolve().parents[1]
 FONT_PATH = ROOT / "assets" / "fonts" / "DejaVuSans.ttf"

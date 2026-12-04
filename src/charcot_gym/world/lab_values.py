@@ -6,7 +6,7 @@ import random
 from collections.abc import Mapping
 from typing import Any, cast
 
-from charcot_gym.synth.priors import matching_percentiles, sample_prior_value
+from charcot_gym.world.parameters import matching_percentiles, sample_prior_value
 
 
 def _draw_value(  # noqa: PLR0913, PLR0917

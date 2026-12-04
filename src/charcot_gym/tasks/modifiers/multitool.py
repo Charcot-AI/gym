@@ -14,7 +14,11 @@ _FEE_ROW = re.compile(
     r"^([A-Z0-9]+) fee schedule: (.+?)=(\d+(?:\.\d+)?); (.+?) onward=(\d+(?:\.\d+)?)\.$"
 )
 _HELDOUT_GROUPS = set(
-    json.loads((Path(__file__).parent / "heldout_scenarios.json").read_text(encoding="utf-8"))
+    json.loads(
+        (
+            Path(__file__).resolve().parents[2] / "data" / "families" / "heldout_scenarios.json"
+        ).read_text(encoding="utf-8")
+    )
 )
 
 
@@ -94,7 +98,9 @@ def _prepare_claims_task(task: dict[str, Any]) -> None:
         if entry["resource"].get("resourceType") == "Organization"
     }
     plan_catalog = json.loads(
-        (Path(__file__).parent / "healthplans.json").read_text(encoding="utf-8")
+        (Path(__file__).resolve().parents[2] / "data" / "families" / "healthplans.json").read_text(
+            encoding="utf-8"
+        )
     )["plans"]
     plans = {plan["healthplan_id"]: plan for plan in plan_catalog}
     for entry in entries:
