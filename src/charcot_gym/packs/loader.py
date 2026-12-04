@@ -9,6 +9,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from charcot_gym.domain.access import (
+    DEFAULT_REQUESTER,
+    AccessPolicies,
+    EpisodeAudit,
+    RequesterContext,
+)
 from charcot_gym.domain.actors import ActorContext, ActorSpec, EventKind, Role
 from charcot_gym.domain.policies import FhirResource, PolicyContext, PolicySpec, validate_policy
 from charcot_gym.domain.store import PatientStore
@@ -47,6 +53,7 @@ class FamilySpec(BaseModel):
     actors: dict[Role, str]
     readable: frozenset[str]
     writable: frozenset[str] = frozenset()
+    access_policy: str = "permit-all"
 
 
 class PackSpec(BaseModel):
@@ -88,8 +95,9 @@ def _policy_artifacts(resources: Iterable[FhirResource]) -> dict[str, FhirResour
 class Pack:
     """An isolated pack with all world and domain bindings resolved."""
 
-    def __init__(self, spec: PackSpec) -> None:
+    def __init__(self, spec: PackSpec, *, access_policies: AccessPolicies | None = None) -> None:
         self._spec = spec.model_copy(deep=True)
+        self._access_policies = access_policies if access_policies is not None else AccessPolicies()
         self.id, self.version = spec.id, spec.version
         self.terminology = Terminology(self._spec.terminology)
         self._activities = ActivityCatalog(self._spec.activities, self.terminology)
@@ -108,6 +116,7 @@ class Pack:
             self._check_family(family)
 
     def _check_family(self, family: FamilySpec) -> None:
+        self._access_policies.resolve(family.access_policy)
         if family.pathway not in self._pathways or family.surfaces - self._spec.surfaces:
             raise ValueError("A family references an unknown pathway or surface")
         _, initial = self._pathways[family.pathway]
@@ -151,7 +160,15 @@ class Pack:
             simulate(plan, self._activities, seed=seed, clock=clock), at=at, initial_state=initial
         )
 
-    def store(self, family: str, store: FHIRStore, *, subject: str) -> PatientStore:
+    def store(
+        self,
+        family: str,
+        store: FHIRStore,
+        *,
+        subject: str,
+        requester: RequesterContext = DEFAULT_REQUESTER,
+        audit: EpisodeAudit | None = None,
+    ) -> PatientStore:
         """Expose the family capabilities for an already-authorized patient."""
         config = self.family(family)
         return PatientStore(
@@ -160,6 +177,9 @@ class Pack:
             readable=config.readable,
             writable=config.writable,
             shared_resources=self._shared_resources(config),
+            requester=requester,
+            access_policy=self._access_policies.resolve(config.access_policy),
+            audit=audit,
         )
 
     def open_store(self, family: str, bundle: dict[str, Any], *, seed: int = 0) -> FHIRStore:
@@ -232,9 +252,9 @@ class Pack:
         )
 
 
-def load_pack(path: Path) -> Pack:
+def load_pack(path: Path, *, access_policies: AccessPolicies | None = None) -> Pack:
     """Load one caller-selected local pack file."""
-    return Pack(PackSpec.model_validate_json(path.read_bytes()))
+    return Pack(PackSpec.model_validate_json(path.read_bytes()), access_policies=access_policies)
 
 
 def outpatient_oncology() -> Pack:

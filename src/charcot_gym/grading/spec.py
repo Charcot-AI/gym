@@ -39,6 +39,13 @@ class GradingSpec:
     score: ScoreRule
     variables: Mapping[str, Any] = field(default_factory=dict)
 
+    @property
+    def requires_audit(self) -> bool:
+        """Whether a matcher opts in to receipt capture before the episode starts."""
+        return any(
+            getattr(assertion.matcher, "requires_audit", False) for assertion in self.assertions
+        )
+
     def compile(self) -> CompiledSpec:
         return CompiledSpec(self)
 
