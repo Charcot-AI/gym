@@ -939,7 +939,16 @@ def _maintain_private_acute_care(
             for path in sorted(set(images.glob("*.png")) - expected)
         )
     problems.extend(
-        _write_or_check(family, tasks, "private", "acute_care", check, private_root, canary)
+        _write_or_check(
+            family,
+            tasks,
+            "private",
+            "acute_care",
+            check,
+            private_root,
+            canary,
+            _read_bands(tasks_root),
+        )
     )
     return len(tasks), problems
 

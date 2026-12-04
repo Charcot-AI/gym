@@ -73,6 +73,17 @@ def test_private_acute_refresh_artifacts_round_trip(tmp_path):
     )
 
 
+def test_private_acute_refresh_preserves_recorded_band(tmp_path):
+    tasks_root = tmp_path / "private" / "refreshes" / "2027Q1" / "tasks"
+    tasks_root.mkdir(parents=True)
+    task_id = "acute_care-standard-private-001"
+    (tasks_root / maintenance.BANDS_FILENAME).write_text(json.dumps({task_id: "d2"}))
+    maintain = maintenance._maintain_private_acute_care
+    assert maintain(12, tasks_root, tmp_path, "fixture", check=False) == (5, [])
+    assert {task.id: task.band for task in load_tasks(tasks_root)}[task_id] == "d2"
+    assert maintain(12, tasks_root, tmp_path, "fixture", check=True) == (5, [])
+
+
 def test_pack_calibration_reports_versioned_intervals(tmp_path, monkeypatch, capsys):
     target = tmp_path / "targets.json"
     targets = {
