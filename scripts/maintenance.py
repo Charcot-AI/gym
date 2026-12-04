@@ -29,6 +29,7 @@ from charcot_gym.skeleton import (  # noqa: E402
     MAX_DUPLICATE_RATE,
     dedup_findings,
     duplicate_rate,
+    prompt_answer_leaks,
     raw_duplicate_rate,
     skeleton_hash,
     split_duplication,
@@ -149,6 +150,8 @@ def main() -> int:
     canary_parser.add_argument("path", type=Path)
     canary_parser.add_argument("--private-root", type=Path)
     subparsers.add_parser("check")
+    leakage_parser = subparsers.add_parser("leakage")
+    leakage_parser.add_argument("--private-root", type=Path, required=True)
     report_parser = subparsers.add_parser("report")
     report_parser.add_argument("--check", action="store_true")
     report_parser.add_argument("--report-only", action="store_true")
@@ -170,6 +173,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.command == "check":
         return check()
+    if args.command == "leakage":
+        return cross_split_check(args.private_root.resolve())
     if args.command == "canary-scan":
         return canary_scan(args.path, args.private_root)
     if args.command == "report":
@@ -239,7 +244,7 @@ def main() -> int:
 
     if args.refresh is not None:
         refresh_seed = _refresh_seed(private_seed, args.refresh)
-        return _maintain_tasks(
+        result = _maintain_tasks(
             refresh_seed,
             private_root=private_root,
             private_canary=private_canary,
@@ -250,6 +255,7 @@ def main() -> int:
             refresh_label=args.refresh,
             include_public=False,
         )
+        return result or cross_split_check(private_root)
 
     result = _maintain_tasks(
         private_seed if private_seed is not None else public_seed,
@@ -261,10 +267,10 @@ def main() -> int:
         check=args.check,
         include_public=True,
     )
-    if result != 0 or not args.check or private_root is None:
+    if result != 0 or private_root is None:
         return result
     refresh_root = private_root / "private" / "refreshes"
-    for path in sorted(refresh_root.iterdir()) if refresh_root.exists() else []:
+    for path in sorted(refresh_root.iterdir()) if args.check and refresh_root.exists() else []:
         if not path.is_dir():
             continue
         if re.fullmatch(r"\d{4}Q[1-4]", path.name) is None:
@@ -283,7 +289,22 @@ def main() -> int:
         )
         if result != 0:
             return result
-    return 0
+    return cross_split_check(private_root)
+
+
+def cross_split_check(private_root: Path) -> int:
+    """Fail when a public task shares its prompt and answer with a private task."""
+    public = [task for task in load_tasks() if task.split == "public"]
+    refreshes = sorted((private_root / "private" / "refreshes").glob("*/tasks"))
+    failed = False
+    for directory in (private_root / "private" / "tasks", *refreshes):
+        label = "base" if directory.parent.name == "private" else directory.parent.name
+        leaks = prompt_answer_leaks(public, load_tasks(directory))
+        print(f"Cross-split prompt and answer check ({label}): {len(leaks)} public tasks leak.")
+        if leaks:
+            print("\n".join(leaks))
+            failed = True
+    return int(failed)
 
 
 def _maintain_tasks(  # noqa: PLR0913

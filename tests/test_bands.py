@@ -7,7 +7,13 @@ import pytest
 
 from charcot_gym import Task, load_tasks
 from charcot_gym.bands import PassCount, assign_bands, band_for, pass_counts
-from charcot_gym.skeleton import dedup_findings, duplicate_rate, skeleton_hash, skeleton_overlap
+from charcot_gym.skeleton import (
+    dedup_findings,
+    duplicate_rate,
+    prompt_answer_leaks,
+    skeleton_hash,
+    skeleton_overlap,
+)
 
 spec = importlib.util.spec_from_file_location(
     "gym_maintenance_bands",
@@ -174,6 +180,17 @@ def test_dedup_fails_above_limit():
     assert dedup_findings([*distinct, base, same_group_private]) == [
         "private and public share 1 skeletons"
     ]
+
+
+def test_prompt_answer_leaks_ignore_case_and_whitespace():
+    base = TASKS["document-fhir-public-001"]
+    restyled = _variant(
+        base, id="private-copy", split="private", prompt=f"  {base.prompt.upper()}\n"
+    )
+    new_answer = _variant(base, id="private-new", split="private", gold={**base.gold, "x": 1})
+
+    assert prompt_answer_leaks([base], [restyled, new_answer]) == [base.id]
+    assert prompt_answer_leaks([base], [new_answer]) == []
 
 
 def test_report_band_and_skeleton_sections():
