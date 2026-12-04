@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from base64 import b64decode
+from hashlib import sha256
+from json import dumps
 
 import pytest
 
@@ -45,7 +47,13 @@ def test_verify_action_hash_preserves_number_types(monkeypatch: pytest.MonkeyPat
             json=request | {"trajectory": [{"action": action, "observation_hash": "", "info": {}}]},
         )
         assert response.status_code == 200
-        results.append(response.json()["payload"])
+        payload = response.json()["payload"]
+        assert payload["schema_version"] == "charcot.eval.result/1"
+        assert (
+            payload["action_hash"]
+            == sha256(dumps([action], separators=(",", ":")).encode()).hexdigest()
+        )
+        results.append(payload)
     assert [result["score"] for result in results] == [1, 0]
     assert results[0]["action_hash"] != results[1]["action_hash"]
     entry = {"action": action, "observation_hash": "", "info": {}}
@@ -83,7 +91,18 @@ def test_verify_action_hash_distinguishes_ecg_delivery_turns() -> None:
             },
         )
         assert response.status_code == 200
-        results.append(response.json()["payload"])
+        payload = response.json()["payload"]
+        assert payload["schema_version"] == "charcot.eval.result/2"
+        replay_input = {
+            "actions": env.trajectory.actions(),
+            "assistant_turns": [turn for turn, calls in enumerate(turns, 1) for _ in calls]
+            + [None],
+        }
+        assert (
+            payload["action_hash"]
+            == sha256(dumps(replay_input, separators=(",", ":")).encode("ascii")).hexdigest()
+        )
+        results.append(payload)
     assert [result["score"] for result in results] == [1.0, 0.75]
     assert [result["passed"] for result in results] == [True, False]
     assert results[0]["action_hash"] != results[1]["action_hash"]
