@@ -19,10 +19,6 @@
       "oncology_precycle": 4
     }
   },
-  "sex_distribution": {
-    "female": 0.5,
-    "male": 0.5
-  },
   "sex_specific_reference_ranges": {
     "718-7": {
       "female": {"min": 12.0, "max": 15.5},
@@ -77,15 +73,6 @@
   "age_range": {
     "min": 18,
     "max": 90
-  },
-  "panel_weights": {
-    "BMP": 0.3,
-    "lipid": 0.2,
-    "CBC": 0.25,
-    "HbA1c": 0.1,
-    "TSH": 0.05,
-    "LFT": 0.05,
-    "POC glucose": 0.05
   },
   "panels_per_report": {
     "min": 1,

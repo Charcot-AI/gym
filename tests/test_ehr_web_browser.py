@@ -11,8 +11,8 @@ from fastapi.testclient import TestClient
 from charcot_gym.ehr_web.actions import Goto, Key, LeftClick, RightClick, Scroll, TypeText
 from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
 from charcot_gym.ehr_web.oracle import oracle_plan, run_oracle
-from charcot_gym.synth.ehr_web import generate_ehr_web_task_sets
 from charcot_gym.task import Task, load_tasks
+from charcot_gym.tasks.families.ehr_web import generate_ehr_web_task_sets
 
 ROOT = Path(__file__).resolve().parents[1]
 

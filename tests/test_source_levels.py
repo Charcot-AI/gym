@@ -14,8 +14,8 @@ from typing import Any
 import pytest
 
 from charcot_gym import ClinicalEnv, Submit, Task, ToolCall, load_tasks, oracle_turns
-from charcot_gym.synth.source_formats import LEVEL_FORMATS, build_facts, render_report
-from charcot_gym.synth.source_tasks import generate_source_tasks
+from charcot_gym.tasks.families.document_fhir import generate_source_tasks
+from charcot_gym.tasks.modifiers.source_formats import LEVEL_FORMATS, build_facts, render_report
 
 TASKS = [task for task in load_tasks() if "source_format" in task.metadata]
 FORMATS = [(level, format) for level, formats in LEVEL_FORMATS.items() for format in formats]
@@ -201,7 +201,9 @@ def test_formats_exercise_varied_facts(level: str, format: str) -> None:
 
 def _assert_flags_and_physiology(text: str, format: str) -> None:
     calibration = json.loads(
-        (Path(__file__).resolve().parents[1] / "src/charcot_gym/synth/calibration.json").read_text()
+        (
+            Path(__file__).resolve().parents[1] / "src/charcot_gym/data/families/calibration.json"
+        ).read_text()
     )
     sections = re.split(r"(?=Synthetic Laboratory Report \| )", text)
     outside = []

@@ -12,7 +12,8 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from charcot_gym.synth.generator_rendering import (
+from charcot_gym.suites.metadata import with_variant_group
+from charcot_gym.surfaces.scenario_reports import (
     _coding_expected,
     _CodingNoteContext,
     _observation,
@@ -20,7 +21,12 @@ from charcot_gym.synth.generator_rendering import (
     _render_report,
     _ReportContext,
 )
-from charcot_gym.synth.lab_generation import (
+from charcot_gym.terminology import (
+    CONDITION_CLINICAL_SYSTEM_URI,
+    ICD10CM_SYSTEM_URI,
+    V3_ACT_CODE_SYSTEM_URI,
+)
+from charcot_gym.world.lab_generation import (
     _apply_history_relationships,
     _collection_date,
     _CurrentContext,
@@ -29,12 +35,7 @@ from charcot_gym.synth.lab_generation import (
     _HistoryContext,
     _validate_generated_values,
 )
-from charcot_gym.synth.metadata import with_variant_group
-from charcot_gym.terminology import (
-    CONDITION_CLINICAL_SYSTEM_URI,
-    ICD10CM_SYSTEM_URI,
-    V3_ACT_CODE_SYSTEM_URI,
-)
+from charcot_gym.world.parameters import load_calibration, pack_parameters
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 NAMES = (
@@ -69,22 +70,22 @@ def generate_task_sets(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Build one public and held-out family set from checked-in configuration."""
     if family == "claims":
-        from charcot_gym.synth.claims_generator import generate_claim_task_sets  # noqa: PLC0415
+        from charcot_gym.tasks.families.claims import generate_claim_task_sets  # noqa: PLC0415
 
         return generate_claim_task_sets(private_seed)
     if family not in {"document_fhir", "clinical_coding"}:
         raise ValueError(f"unsupported task family: {family}")
-    calibration = _read_json(Path(__file__).with_name("calibration.json"))
-    scenarios = _read_json(Path(__file__).with_name("scenarios.json"))["scenarios"]
+    calibration = load_calibration()
+    scenarios = _read_json(PACKAGE_ROOT / "data" / "families" / "scenarios.json")["scenarios"]
     analytes = _read_json(PACKAGE_ROOT / "data" / "loinc_subset.json")
-    scenario_data = _read_json(Path(__file__).with_name("heldout_scenario_data.json"))
+    scenario_data = _read_json(PACKAGE_ROOT / "data" / "families" / "heldout_scenario_data.json")
     isolated_codes = set(scenario_data["isolated_analyte_codes"])
     analytes = [entry for entry in analytes if entry["code"] not in isolated_codes]
     for entry in analytes:
         parameters = calibration["analyte_parameters"].get(entry["code"])
         if parameters is not None:
             entry["precision"] = parameters["precision"]
-    coding = _read_json(Path(__file__).with_name("clinical_coding.json"))
+    coding = _read_json(PACKAGE_ROOT / "data" / "families" / "clinical_coding.json")
     generation_data = _GenerationData(calibration, scenarios, analytes, coding)
     if public_seed is None:
         public_seed = int(calibration["public_seed"])
@@ -108,9 +109,10 @@ def generate_task_sets(
         private_scenarios,
         family,
     )
+    digest = pack_parameters().sha256()
     return (
-        [with_variant_group(task) for task in public],
-        [with_variant_group(task) for task in private],
+        [with_variant_group(task) | {"parameters_sha256": digest} for task in public],
+        [with_variant_group(task) | {"parameters_sha256": digest} for task in private],
     )
 
 
@@ -120,15 +122,15 @@ def generate_public_scenario_tasks(
     """Generate public tasks for the requested scenarios."""
     if family not in {"document_fhir", "clinical_coding"}:
         raise ValueError(f"unsupported task family: {family}")
-    calibration = _read_json(Path(__file__).with_name("calibration.json"))
-    scenarios = _read_json(Path(__file__).with_name("scenarios.json"))["scenarios"]
+    calibration = load_calibration()
+    scenarios = _read_json(PACKAGE_ROOT / "data" / "families" / "scenarios.json")["scenarios"]
     analytes = _read_json(PACKAGE_ROOT / "data" / "loinc_subset.json")
     for entry in analytes:
         parameters = calibration["analyte_parameters"].get(entry["code"])
         if parameters is not None:
             entry["precision"] = parameters["precision"]
-    coding = _read_json(Path(__file__).with_name("clinical_coding.json"))
-    scenario_config = _read_json(Path(__file__).with_name("heldout_scenario_data.json"))
+    coding = _read_json(PACKAGE_ROOT / "data" / "families" / "clinical_coding.json")
+    scenario_config = _read_json(PACKAGE_ROOT / "data" / "families" / "heldout_scenario_data.json")
     configured = {scenario["id"]: scenario for scenario in scenario_config["scenarios"]}
     data = _GenerationData(calibration, scenarios, analytes, coding)
     generated = []

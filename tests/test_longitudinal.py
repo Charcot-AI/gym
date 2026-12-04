@@ -8,10 +8,10 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from charcot_gym.synth.longitudinal import generate_longitudinal_record
+from charcot_gym.world.longitudinal import generate_longitudinal_record
 
 ROOT = Path(__file__).resolve().parents[1]
-SYNTH = ROOT / "src" / "charcot_gym" / "synth"
+SYNTH = ROOT / "src" / "charcot_gym" / "data" / "families"
 CALIBRATION = json.loads((SYNTH / "calibration.json").read_text(encoding="utf-8"))
 ANALYTES = json.loads((ROOT / "src" / "charcot_gym" / "data" / "loinc_subset.json").read_text())
 PROFILES = json.loads((SYNTH / "longitudinal.json").read_text(encoding="utf-8"))["profiles"]

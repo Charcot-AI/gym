@@ -20,7 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 LOINC_SYSTEM = "http://loinc.org"
 UCUM_SYSTEM = "http://unitsofmeasure.org"
 HARD_CONFIG = json.loads(
-    (ROOT / "src" / "charcot_gym" / "synth" / "hard_document_fhir.json").read_text(encoding="utf-8")
+    (ROOT / "src" / "charcot_gym" / "data" / "families" / "document_fhir.json").read_text(
+        encoding="utf-8"
+    )
 )
 SHORT_NAME_TO_CODE = {
     name: code for code, names in HARD_CONFIG["short_names"].items() for name in names

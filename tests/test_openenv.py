@@ -11,8 +11,8 @@ import uvicorn
 
 from charcot_gym.env import ClinicalEnv, Submit, ToolCall
 from charcot_gym.images import read_task_image
-from charcot_gym.oracle import oracle_answer, oracle_turns
 from charcot_gym.task import Task, load_tasks
+from charcot_gym.tasks.reference import oracle_answer, oracle_turns
 
 pytest.importorskip("openenv")
 openenv = import_module("openenv.core")

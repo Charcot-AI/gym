@@ -13,8 +13,9 @@ from charcot_gym.clinical_case import CaseEpisode
 from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.fhir_validation import FHIRValidationError
 from charcot_gym.grading import GRADERS, Check, GraderRegistry, Score
+from charcot_gym.surfaces.tool_spec import ToolExecutionError
 from charcot_gym.task import Task
-from charcot_gym.tools import CORE_TOOLS, ToolExecutionError, ToolRegistry, tool_schemas
+from charcot_gym.tools import CORE_TOOLS, ToolRegistry, tool_schemas
 from charcot_gym.trajectory import Trajectory
 
 
