@@ -47,3 +47,33 @@ jobs:
                   names = sdist.getnames()
               assert not any(set(name.split("/")) & {"private", "internal"} for name in names)
           PY
+
+  unlocked-install:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install without the lock file
+        run: python -m pip install ".[server,ehr-web]"
+      - name: Render the EHR app
+        working-directory: ${{ runner.temp }}
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+
+          from charcot_gym import load_tasks
+          from charcot_gym.ehr_web.app import create_ehr_app
+          from charcot_gym.ehr_web.state import EhrState
+
+          task = next(task for task in load_tasks() if task.family == "ehr_web")
+          client = TestClient(create_ehr_app(EhrState(task, task.seed), task))
+          response = client.get("/schedule")
+          assert response.status_code == 200, response.status_code
+          assert 'data-testid="nav-inbox"' in response.text
+          PY

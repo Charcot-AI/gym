@@ -673,7 +673,7 @@ wheels = [
 
 [[package]]
 name = "charcot-gym"
-version = "2.0.0"
+version = "2.0.1"
 source = { editable = "." }
 dependencies = [
     { name = "fhir-resources" },
@@ -684,6 +684,7 @@ dependencies = [
 [package.optional-dependencies]
 ehr-web = [
     { name = "fastapi" },
+    { name = "opentelemetry-api" },
     { name = "pillow" },
     { name = "playwright" },
     { name = "uvicorn" },
@@ -691,6 +692,7 @@ ehr-web = [
 ehr-web-daytona = [
     { name = "daytona" },
     { name = "fastapi" },
+    { name = "opentelemetry-api" },
     { name = "pillow" },
     { name = "playwright" },
     { name = "uvicorn" },
@@ -698,6 +700,7 @@ ehr-web-daytona = [
 ehr-web-vm = [
     { name = "e2b" },
     { name = "fastapi" },
+    { name = "opentelemetry-api" },
     { name = "pillow" },
     { name = "playwright" },
     { name = "uvicorn" },
@@ -714,6 +717,7 @@ openenv = [
 server = [
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "opentelemetry-api" },
     { name = "rfc8785" },
     { name = "uvicorn" },
 ]
@@ -750,6 +754,8 @@ requires-dist = [
     { name = "langchain-openai", marker = "extra == 'langchain'", specifier = "==1.2.2" },
     { name = "langchain-openrouter", marker = "extra == 'langchain'", specifier = "==0.2.9" },
     { name = "openenv-core", marker = "extra == 'openenv'", specifier = "==0.3.0" },
+    { name = "opentelemetry-api", marker = "extra == 'ehr-web'", specifier = ">=1.44,<1.46" },
+    { name = "opentelemetry-api", marker = "extra == 'server'", specifier = ">=1.44,<1.46" },
     { name = "pillow", marker = "extra == 'ehr-web'", specifier = ">=11" },
     { name = "playwright", marker = "extra == 'ehr-web'", specifier = ">=1.55" },
     { name = "pydantic", specifier = ">=2" },
