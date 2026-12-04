@@ -230,10 +230,8 @@ class EhrWebEnv:
             info["error"] = _safe_error(error)
         if not submitted and not self._done and self._step_count >= self._task.max_steps:
             info["termination"] = "max_steps"
-            self._finish()
         elif not self._done and self._invalid_actions >= 5:
             info["termination"] = "invalid_actions"
-            self._finish()
         observation = self._observation(error=info.get("error"))
         screenshot_digest = (
             hashlib.sha256(observation.screenshot).hexdigest()
@@ -256,7 +254,7 @@ class EhrWebEnv:
                 "info": dict(info),
             }
         )
-        if submitted:
+        if submitted or "termination" in info:
             self._finish()
         return EhrStepResult(
             observation=observation,
