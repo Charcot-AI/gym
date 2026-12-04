@@ -9,8 +9,6 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
-from charcot_gym.surfaces.claim_documents import _rules_text
-
 _CONTENT = re.compile(r"^[A-Za-z0-9+/]*={0,2}$")
 _FEE_ROW = re.compile(
     r"^([A-Z0-9]+) fee schedule: (.+?)=(\d+(?:\.\d+)?); (.+?) onward=(\d+(?:\.\d+)?)\.$"
@@ -91,7 +89,7 @@ def _prepare_claims_task(task: dict[str, Any]) -> None:
         "eligibility": {},
         "authorizations": {},
         "fee_schedule": {},
-        "plan_rules": {},
+        "plan_rules": dict(task.get("environment", {}).get("portal", {}).get("plan_rules", {})),
         "claim_status": {},
     }
     orgs = {
@@ -210,7 +208,6 @@ def _prepare_claims_task(task: dict[str, Any]) -> None:
                 authorization["authorized_units"] = _current_units(kept, patient_id)
     plan_id = task["metadata"]["healthplan_id"]
     plan = plans[plan_id]
-    portal["plan_rules"].setdefault(plan_id, _rules_text(plan, {}))
     medication_codes = {
         "docetaxel": "J9171",
         "ondansetron": "J2405",
