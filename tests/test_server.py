@@ -4,7 +4,7 @@ from base64 import b64decode
 
 import pytest
 
-from charcot_gym import load_tasks
+from charcot_gym import ClinicalEnv, Submit, load_tasks, oracle_turns
 
 
 def test_verify_action_hash_preserves_number_types(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -50,6 +50,43 @@ def test_verify_action_hash_preserves_number_types(monkeypatch: pytest.MonkeyPat
     assert results[0]["action_hash"] != results[1]["action_hash"]
     entry = {"action": action, "observation_hash": "", "info": {}}
     assert client.post("/verify", json=request | {"trajectory": [entry, entry]}).status_code == 422
+
+
+def test_verify_action_hash_distinguishes_ecg_delivery_turns() -> None:
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+    from fastapi.testclient import TestClient  # noqa: PLC0415
+
+    from charcot_gym.server import create_app  # noqa: PLC0415
+
+    task = next(item for item in load_tasks() if item.family == "acute_care")
+    client = TestClient(create_app([task], signing_key=Ed25519PrivateKey.generate()))
+    triage, acquire, stabilize, management = oracle_turns(task)
+    env = ClinicalEnv([task])
+    results = []
+    for turns in (
+        [triage, acquire, stabilize, management],
+        [triage, [*acquire, *stabilize], management],
+    ):
+        env.reset(task.id, seed=task.seed)
+        for assistant_turn, calls in enumerate(turns, 1):
+            for call in calls:
+                env.step(call, assistant_turn=assistant_turn)
+        env.step(Submit())
+        response = client.post(
+            "/verify",
+            json={
+                "schema_version": "charcot.verify/1",
+                "task_id": task.id,
+                "task_version": task.version,
+                "seed": task.seed,
+                "trajectory": [entry.model_dump(mode="json") for entry in env.trajectory.entries],
+            },
+        )
+        assert response.status_code == 200
+        results.append(response.json()["payload"])
+    assert [result["score"] for result in results] == [1.0, 0.75]
+    assert [result["passed"] for result in results] == [True, False]
+    assert results[0]["action_hash"] != results[1]["action_hash"]
 
 
 def test_verify_signs_only_replayed_public_result() -> None:
