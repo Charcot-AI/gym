@@ -46,7 +46,7 @@ def outpatient_encounter(bundle: dict[str, Any]) -> dict[str, Any]:
 
 
 def export_r5(timeline: Timeline, *, at: datetime, initial_state: WorldSlice) -> WorldSlice:
-    """Export occurrences at or before an explicit cutoff for one outpatient encounter."""
+    """Export whole resources, including security labels and inline extensions, at a cutoff."""
     if at.utcoffset() is None or at < timeline.start:
         raise ValueError("Export cutoff must be timezone-aware and not precede the timeline")
     bundle = deepcopy(initial_state.bundle)
@@ -61,7 +61,16 @@ def export_r5(timeline: Timeline, *, at: datetime, initial_state: WorldSlice) ->
     for index, event in enumerate(timeline.events, start=1):
         if event.at > at:
             break
-        resource = deepcopy(dict(event.resource)) | references | {"id": f"simulation-{index}"}
+        resource = deepcopy(dict(event.resource))
+        for field, reference in references.items():
+            original = resource.get(field, {})
+            annotations = {
+                key: original[key]
+                for key in ("extension", "_reference")
+                if isinstance(original, dict) and key in original
+            }
+            resource[field] = reference | annotations
+        resource["id"] = f"simulation-{index}"
         key = (resource["resourceType"], resource["id"])
         if key in keys:
             raise ValueError("A simulated resource ID collides with the initial state")

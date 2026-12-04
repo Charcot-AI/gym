@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from copy import deepcopy
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from charcot_gym.domain.store import PatientStore
+from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.grading import GRADERS, Check, GraderRegistry, Score
 from charcot_gym.task import Task
 from charcot_gym.tools import CORE_TOOLS, ToolRegistry
@@ -89,6 +91,7 @@ def replay(  # noqa: PLR0913
     graders: GraderRegistry | None = None,
     tools: ToolRegistry | None = None,
     require_all_actions: bool = False,
+    patient_port: Callable[[Task, FHIRStore], PatientStore] | None = None,
 ) -> Score:
     """Replay actions from a fresh reset and return the resulting score."""
     from charcot_gym.env import ClinicalEnv  # noqa: PLC0415
@@ -98,6 +101,7 @@ def replay(  # noqa: PLR0913
         [task],
         graders=graders or GRADERS,
         tools=tools or CORE_TOOLS,
+        patient_port=patient_port,
     )
     environment.reset(task.id, seed=seed)
     for entry, action in zip(recorded.entries, recorded.actions(), strict=True):
@@ -127,7 +131,7 @@ def _decode_action(action: dict[str, Any]) -> Any:
     if action.get("type") == "tool":
         return ToolCall(name=action["name"], arguments=action["arguments"])
     if action.get("type") == "submit":
-        return Submit(answer=action.get("answer"))
+        return Submit.model_validate(action)
     if action.get("type") == "invalid_submit_batch":
         return InvalidSubmitBatch(count=action["count"])
     if action.get("type") == "invalid" and action.get("value") == "None":

@@ -3,28 +3,87 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Callable, Mapping
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, TypeVar
 
+from charcot_gym.domain.access import AccessRequest, EpisodeAudit, Operation, RequesterContext
 from charcot_gym.ehr_web.review import CHART_ACTIONS, WORKFLOW_SYSTEM
 from charcot_gym.fhir_store import FHIRStore
+from charcot_gym.fhir_validation import FHIRValidationError
 from charcot_gym.task import Task
 from charcot_gym.tasks.families.ehr_web import LOINC_BY_CODE
 from charcot_gym.terminology import LOINC_SYSTEM_URI, UCUM_SYSTEM_URI
 
 ACTION_SYSTEM = "https://charcot-gym.example/ehr-action"
 PENDING_SIGNATURE = "pending-signature"
+T = TypeVar("T")
 
 
 class EhrError(ValueError):
     """A rejected service-layer request."""
 
 
+class _AuditedChart:
+    def __init__(self, store: FHIRStore, audit: EpisodeAudit, requester: RequesterContext) -> None:
+        self._store = store
+        self._audit = audit
+        self._requester = requester
+
+    def _call(
+        self, operation: Operation, kind: str, identifier: str | None, call: Callable[[], T]
+    ) -> T:
+        request = AccessRequest(self._requester, operation, "", kind, identifier)
+        try:
+            result = call()
+        except FHIRValidationError as error:
+            outcome: Mapping[str, Any] = error.outcome
+            self._audit.record(request, outcome["issue"][0]["code"])
+            raise
+        except ValueError:
+            self._audit.record(request, "not-found" if operation == "read" else "invalid")
+            raise
+        if operation == "create" and isinstance(result, dict):
+            request = AccessRequest(self._requester, operation, "", kind, result.get("id"))
+        self._audit.record(request, None)
+        return result
+
+    def read(self, resource_type: str, resource_id: str) -> dict[str, Any]:
+        return self._call(
+            "read", resource_type, resource_id, lambda: self._store.read(resource_type, resource_id)
+        )
+
+    def search(
+        self, resource_type: str, params: dict[str, Any] | None = None
+    ) -> list[dict[str, Any]]:
+        return self._call(
+            "search", resource_type, None, lambda: self._store.search(resource_type, params)
+        )
+
+    def create(self, resource: dict[str, Any]) -> dict[str, Any]:
+        return self._call(
+            "create",
+            str(resource.get("resourceType") or "Resource"),
+            None,
+            lambda: self._store.create(resource),
+        )
+
+    def update(
+        self, resource_type: str, resource_id: str, resource: dict[str, Any]
+    ) -> dict[str, Any]:
+        return self._call(
+            "update",
+            resource_type,
+            resource_id,
+            lambda: self._store.update(resource_type, resource_id, resource),
+        )
+
+
 class EhrState:
     """Manage one task's chart and hidden approval simulation."""
 
-    def __init__(self, task: Task, seed: int) -> None:
+    def __init__(self, task: Task, seed: int, *, requester: RequesterContext | None = None) -> None:
         self.task = task
         self.store = FHIRStore.from_template(task.initial_state, seed=seed)
         self.environment = deepcopy(task.environment)
@@ -33,6 +92,16 @@ class EhrState:
         )
         self._decision_indexes: dict[str, int] = {}
         self._expected_replies: dict[str, str] = {}
+        self._audit = EpisodeAudit(lambda: self._clock) if requester is not None else None
+        self._chart = (
+            _AuditedChart(self.store, self._audit, requester)
+            if self._audit is not None and requester is not None
+            else self.store
+        )
+
+    def audit_events(self) -> tuple[dict[str, Any], ...] | None:
+        """Return the local chart receipts, when recording is enabled."""
+        return self._audit.snapshot() if self._audit is not None else None
 
     def snapshot(self) -> dict[str, Any]:
         return self.store.snapshot()
@@ -40,19 +109,19 @@ class EhrState:
     def search(
         self, resource_type: str, params: dict[str, Any] | None = None
     ) -> list[dict[str, Any]]:
-        return self.store.search(resource_type, params)
+        return self._chart.search(resource_type, params)
 
     def read(self, resource_type: str, resource_id: str) -> dict[str, Any]:
-        return self.store.read(resource_type, resource_id)
+        return self._chart.read(resource_type, resource_id)
 
     def patients(self) -> list[dict[str, Any]]:
-        return self.store.search("Patient")
+        return self._chart.search("Patient")
 
     def patient_resources(self, resource_type: str, patient_id: str) -> list[dict[str, Any]]:
         if resource_type == "Appointment":
             return [
                 appointment
-                for appointment in self.store.search("Appointment")
+                for appointment in self._chart.search("Appointment")
                 if any(
                     participant.get("actor", {}).get("reference") == f"Patient/{patient_id}"
                     for participant in appointment.get("participant", [])
@@ -64,7 +133,7 @@ class EhrState:
             "Claim": "patient",
             "ClaimResponse": "patient",
         }.get(resource_type, "subject")
-        return self.store.search(resource_type, {field: f"Patient/{patient_id}"})
+        return self._chart.search(resource_type, {field: f"Patient/{patient_id}"})
 
     def apply_chart_action(self, patient_id: str, panel: str, action: str, record_id: str) -> None:
         spec = CHART_ACTIONS.get(action)
@@ -81,7 +150,7 @@ class EhrState:
         updated = spec.apply(record, action) if record is not None else None
         if updated is None:
             raise EhrError("This record cannot be updated.")
-        self.store.update(spec.resource_type, record_id, updated)
+        self._chart.update(spec.resource_type, record_id, updated)
 
     def file_result(
         self, patient_id: str, code: str, value: float, unit: str, effective: str
@@ -93,7 +162,7 @@ class EhrState:
             raise EhrError("Result value must be numeric.")
         _parse_datetime(f"{effective}T00:00:00Z")
         timestamp = self._tick()
-        return self.store.create(
+        return self._chart.create(
             {
                 "resourceType": "Observation",
                 "status": "final",
@@ -115,12 +184,12 @@ class EhrState:
         )
 
     def complete_inbox_item(self, communication_id: str) -> dict[str, Any]:
-        resource = self.store.read("Communication", communication_id)
+        resource = self._chart.read("Communication", communication_id)
         if resource.get("status") != "in-progress":
             raise EhrError("This inbox item is not open.")
         resource["status"] = "completed"
         resource["received"] = self._tick()
-        return self.store.update("Communication", communication_id, resource)
+        return self._chart.update("Communication", communication_id, resource)
 
     def draft_order(self, patient_id: str, code: str, priority: str) -> dict[str, Any]:
         entry = LOINC_BY_CODE.get(code)
@@ -129,7 +198,7 @@ class EhrState:
         if priority not in {"routine", "urgent", "asap", "stat"}:
             raise EhrError("Select a supported priority.")
         timestamp = self._tick()
-        return self.store.create(
+        return self._chart.create(
             {
                 "resourceType": "ServiceRequest",
                 "status": "draft",
@@ -149,15 +218,15 @@ class EhrState:
         )
 
     def submit_order(self, service_request_id: str) -> dict[str, Any]:
-        order = self.store.read("ServiceRequest", service_request_id)
+        order = self._chart.read("ServiceRequest", service_request_id)
         if order.get("status") != "draft":
             raise EhrError("Only a draft order can be submitted.")
         order["meta"] = _with_workflow_tag(order.get("meta", {}), PENDING_SIGNATURE)
         order["meta"]["lastUpdated"] = self._tick()
-        return self.store.update("ServiceRequest", service_request_id, order)
+        return self._chart.update("ServiceRequest", service_request_id, order)
 
     def sign_order(self, service_request_id: str) -> dict[str, Any]:
-        order = self.store.read("ServiceRequest", service_request_id)
+        order = self._chart.read("ServiceRequest", service_request_id)
         if order.get("status") != "draft" or not _has_workflow_tag(
             order.get("meta", {}), PENDING_SIGNATURE
         ):
@@ -165,27 +234,27 @@ class EhrState:
         patient_id = _patient_id(order)
         order["status"] = "active"
         order["meta"]["lastUpdated"] = self._tick()
-        updated = self.store.update("ServiceRequest", service_request_id, order)
+        updated = self._chart.update("ServiceRequest", service_request_id, order)
         self._record_provenance(
             updated, "sign-order", patient_id, str(updated["meta"]["lastUpdated"])
         )
         return updated
 
     def cancel_order(self, service_request_id: str) -> dict[str, Any]:
-        order = self.store.read("ServiceRequest", service_request_id)
+        order = self._chart.read("ServiceRequest", service_request_id)
         if order.get("status") not in {"draft", "active"}:
             raise EhrError("This order cannot be cancelled.")
         order["status"] = "revoked"
         order["meta"] = dict(order.get("meta", {}))
         order["meta"]["lastUpdated"] = self._tick()
-        return self.store.update("ServiceRequest", service_request_id, order)
+        return self._chart.update("ServiceRequest", service_request_id, order)
 
     def draft_note(self, patient_id: str, title: str, text: str) -> dict[str, Any]:
         if not title.strip() or not text.strip():
             raise EhrError("Enter a note title and note text.")
         timestamp = self._tick()
         encoded = base64.b64encode(text.encode("utf-8")).decode("ascii")
-        return self.store.create(
+        return self._chart.create(
             {
                 "resourceType": "DocumentReference",
                 "status": "current",
@@ -208,43 +277,43 @@ class EhrState:
     def update_note(self, document_id: str, text: str) -> dict[str, Any]:
         if not text.strip():
             raise EhrError("Note text cannot be empty.")
-        note = self.store.read("DocumentReference", document_id)
+        note = self._chart.read("DocumentReference", document_id)
         if note.get("docStatus") != "preliminary":
             raise EhrError("Only a preliminary note can be edited.")
         attachment = note["content"][0]["attachment"]
         attachment["data"] = base64.b64encode(text.encode("utf-8")).decode("ascii")
         note["date"] = self._tick()
-        return self.store.update("DocumentReference", document_id, note)
+        return self._chart.update("DocumentReference", document_id, note)
 
     def sign_note(self, document_id: str) -> dict[str, Any]:
-        note = self.store.read("DocumentReference", document_id)
+        note = self._chart.read("DocumentReference", document_id)
         if note.get("docStatus") != "preliminary":
             raise EhrError("Only a preliminary note can be signed.")
         patient_id = _patient_id(note)
         note["docStatus"] = "final"
         note["date"] = self._tick()
-        updated = self.store.update("DocumentReference", document_id, note)
+        updated = self._chart.update("DocumentReference", document_id, note)
         self._record_provenance(updated, "sign-note", patient_id, str(updated["date"]))
         return updated
 
     def discontinue_medication(self, medication_id: str) -> dict[str, Any]:
-        medication = self.store.read("MedicationRequest", medication_id)
+        medication = self._chart.read("MedicationRequest", medication_id)
         if medication.get("status") != "active":
             raise EhrError("Only an active medication can be discontinued.")
         patient_id = _patient_id(medication)
         medication["status"] = "stopped"
         medication["authoredOn"] = self._tick()
-        updated = self.store.update("MedicationRequest", medication_id, medication)
+        updated = self._chart.update("MedicationRequest", medication_id, medication)
         self._record_provenance(
             updated, "discontinue-medication", patient_id, str(updated["authoredOn"])
         )
         return updated
 
     def release_result(self, observation_id: str) -> dict[str, Any]:
-        observation = self.store.read("Observation", observation_id)
+        observation = self._chart.read("Observation", observation_id)
         patient_id = _patient_id(observation)
         timestamp = self._tick()
-        communication = self.store.create(
+        communication = self._chart.create(
             {
                 "resourceType": "Communication",
                 "status": "completed",
@@ -274,10 +343,10 @@ class EhrState:
         resource_type, separator, resource_id = focus_ref.partition("/")
         if not separator:
             raise EhrError("Approval focus must be a FHIR reference.")
-        focus = self.store.read(resource_type, resource_id)
+        focus = self._chart.read(resource_type, resource_id)
         patient_id = _patient_id(focus)
         timestamp = self._tick()
-        task = self.store.create(
+        task = self._chart.create(
             {
                 "resourceType": "Task",
                 "status": "requested",
@@ -304,10 +373,10 @@ class EhrState:
                 "concept": {"text": str(decision.get("reason") or "Request not approved.")}
             }
         task["lastModified"] = timestamp
-        return self.store.update("Task", str(task["id"]), task)
+        return self._chart.update("Task", str(task["id"]), task)
 
     def reply_to_approval(self, task_id: str, text: str) -> dict[str, Any]:
-        task = self.store.read("Task", task_id)
+        task = self._chart.read("Task", task_id)
         if task.get("status") != "on-hold":
             raise EhrError("This approval is not waiting for a reply.")
         expected = self._expected_replies.pop(task_id, "")
@@ -320,7 +389,7 @@ class EhrState:
                 "concept": {"text": "The reply did not answer the clarification."}
             }
         task["lastModified"] = self._tick()
-        return self.store.update("Task", task_id, task)
+        return self._chart.update("Task", task_id, task)
 
     def _next_decision(self, action: str) -> dict[str, Any]:
         script = next(
@@ -346,7 +415,7 @@ class EhrState:
         focus = f"{resource['resourceType']}/{resource['id']}"
         matches = [
             approval
-            for approval in self.store.search("Task")
+            for approval in self._chart.search("Task")
             if approval.get("status") == "accepted"
             and _task_action(approval) == action
             and approval.get("focus", {}).get("reference") == focus
@@ -362,7 +431,7 @@ class EhrState:
         }
         if matches:
             provenance["basedOn"] = [{"reference": f"Task/{matches[-1]['id']}"}]
-        return self.store.create(provenance)
+        return self._chart.create(provenance)
 
     def _tick(self) -> str:
         self._clock += timedelta(seconds=1)

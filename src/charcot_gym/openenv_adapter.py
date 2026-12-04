@@ -124,7 +124,7 @@ class ClinicalOpenEnv(Environment[ClinicalAction, OpenEnvObservation, OpenEnvSta
         native_action = (
             ToolCall(name=call.name, arguments=call.arguments)
             if isinstance(call, ToolAction)
-            else Submit(answer=call.answer)
+            else Submit(answer=call.answer, finish=call.finish)
         )
         result = self._env.step(native_action)
         reward = self._env.score().value if result.done else None
