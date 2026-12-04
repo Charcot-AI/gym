@@ -92,12 +92,12 @@ def replay(  # noqa: PLR0913
         tools=tools or CORE_TOOLS,
     )
     environment.reset(task.id, seed=seed)
-    for action in recorded.actions():
+    for entry, action in zip(recorded.entries, recorded.actions(), strict=True):
         if environment.done:
             if require_all_actions:
                 raise ValueError("trajectory contains actions after the episode ended")
             break
-        environment.step(_decode_action(action))
+        environment.step(_decode_action(action), assistant_turn=entry.info.get("assistant_turn"))
     if not environment.done:
         return Score(
             value=0.0,
