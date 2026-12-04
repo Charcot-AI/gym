@@ -39,13 +39,13 @@ RISK_COST_USD = {"none": 0.0, "low": 5.0, "moderate": 50.0, "high": 200.0}
 UNLISTED_TEST_COST_USD = 25.0
 
 
-def acquisition_phase(fact: CaseFact) -> int:
+def acquisition_phase(fact: CaseFact, phases: tuple[CasePhase, ...] = CASE_PHASES) -> int:
     """Index of the phase whose assessment should follow the reveal of a fact.
 
     Presentation facts can only be acquired after the presentation assessment, and
     diagnosis facts must be in hand before the diagnosis is closed.
     """
-    return min(max(CASE_PHASES.index(fact.phase), 1), len(CASE_PHASES) - 2)
+    return max(1, min(phases.index(fact.phase), len(phases) - 2))
 
 
 def necessary_facts(case: ClinicalCase) -> tuple[CaseFact, ...]:
@@ -127,6 +127,7 @@ class CaseEpisode:
         self.phase_index = 0
         self.revealed: dict[str, int] = {}
         self.performed: list[str] = []
+        self.suppressed_events: list[str] = []
         self.asked_topics: list[str] = []
         self.assessments: list[dict[str, Any]] = []
         self.death: dict[str, str] | None = None
@@ -135,18 +136,19 @@ class CaseEpisode:
         self._start = datetime.fromisoformat(case.start.replace("Z", "+00:00"))
         self._pending: list[tuple[int, str, str]] = []
         self._delivered_events: set[str] = set()
+        self._new_images: dict[str, None] = {}
         self._facts = {fact.id: fact for fact in case.facts}
         self._actions = {(action.tool, action.code): action for action in case.actions}
 
     @property
     def phase(self) -> CasePhase:
         """The phase the next assessment closes."""
-        return CASE_PHASES[self.phase_index]
+        return self.case.phase_order[self.phase_index]
 
     @property
     def finished(self) -> bool:
         """Whether the episode ended by death or by closing every phase."""
-        return self.death is not None or self.phase_index >= len(CASE_PHASES)
+        return self.death is not None or self.phase_index >= len(self.case.phase_order)
 
     @property
     def results_due(self) -> int | None:
@@ -178,9 +180,11 @@ class CaseEpisode:
         self._begin("ask_patient")
         self.asked_topics.extend(chosen)
         answers = [
-            {"topic": topic, "answer": answer}
+            {"topic": topic, **answer}
             for topic in chosen
-            for answer in self._reveal("ask_patient", topic, vocabulary[topic]["negative"])
+            for answer in self._reveal(
+                "ask_patient", topic, "answer", vocabulary[topic]["negative"]
+            )
         ]
         return self._result({"answers": answers})
 
@@ -194,9 +198,9 @@ class CaseEpisode:
             raise CaseError("systems must not be empty")
         self._begin("examine")
         findings = [
-            {"system": system, "finding": finding}
+            {"system": system, **finding}
             for system in dict.fromkeys(systems)
-            for finding in self._reveal("examine", system, vocabulary[system]["normal"])
+            for finding in self._reveal("examine", system, "finding", vocabulary[system]["normal"])
         ]
         return self._result({"findings": findings})
 
@@ -235,7 +239,10 @@ class CaseEpisode:
         if resource_id not in records:
             raise CaseError(f"no prior record: {resource_id}")
         self._begin("review_prior")
-        contents = self._reveal("review_prior", resource_id, "No relevant findings.")
+        contents = [
+            entry if "image_ref" in entry else entry["text"]
+            for entry in self._reveal("review_prior", resource_id, "text", "No relevant findings.")
+        ]
         return self._result({"resource_id": resource_id, "contents": contents})
 
     def search_references(self, query: str) -> dict[str, Any]:
@@ -251,8 +258,6 @@ class CaseEpisode:
         if action is None or action.kind != kind:
             raise CaseError(f"unknown {kind} intervention code: {code}")
         self._begin("intervene", action)
-        if action.kind in {"stabilize", "refer_emergency"}:
-            self.stabilized = True
         resource: dict[str, Any] = {
             "status": "active",
             "intent": "order",
@@ -276,6 +281,7 @@ class CaseEpisode:
             raise CaseError("minutes must be positive")
         self._require_commit()
         self.minutes += minutes
+        self._check_stabilization_deadline()
         return self._result({})
 
     def record_assessment(self, store: FHIRStore, assessment: Mapping[str, Any]) -> dict[str, Any]:
@@ -303,6 +309,7 @@ class CaseEpisode:
             }
         )
         self._close_phase(phase, {item["code"] for item in assessment["differential"]})
+        self._check_stabilization_deadline()
         if self.death is None:
             self.phase_index += 1
         return self._result({"clinical_impression": reference, "conditions": conditions})
@@ -424,61 +431,88 @@ class CaseEpisode:
 
     def _begin(self, tool: str, action: CaseAction | None = None) -> None:
         self._require_commit()
+        if tool == "intervene" and action and action.kind in ("stabilize", "refer_emergency"):
+            self.stabilized = True
         minutes = action.minutes if action is not None and action.minutes is not None else None
         self.minutes += ACTION_MINUTES[tool] if minutes is None else minutes
         if action is not None:
             self.performed.append(action.id)
         if tool != "intervene" or action is None or action.kind == "treat":
             self._acquisitions += 1
-        if not self.stabilized and self._acquisitions > self.case.stabilize_within:
+        if self.case.stabilize_within_minutes is not None:
+            self._check_stabilization_deadline()
+        elif not self.stabilized and self._acquisitions > self.case.stabilize_within:
             self._die(
                 "unstable_not_stabilized",
                 f"no stabilization within {self.case.stabilize_within} actions",
             )
 
-    def _reveal(self, source: str, topic: str, negative: str) -> list[str]:
-        facts = [fact for fact in self.case.facts if fact.source == source and topic in fact.topics]
-        for fact in facts:
-            self.revealed.setdefault(fact.id, self.minutes)
-        return [_fact_text(fact) for fact in facts] or [negative]
+    def _check_stabilization_deadline(self) -> None:
+        limit = self.case.stabilize_within_minutes
+        if limit is not None and not self.stabilized and self.minutes > limit:
+            self._die("unstable_not_stabilized", f"no stabilization within {limit} minutes")
+
+    def _reveal(
+        self, source: str, topic: str, text_key: str, negative: str, *, at: int | None = None
+    ) -> list[dict[str, str]]:
+        return [
+            self._reveal_fact(fact, self.minutes if at is None else at, text_key)
+            for fact in self.case.facts
+            if fact.source == source and topic in fact.topics
+        ] or [{text_key: negative}]
+
+    def _reveal_fact(self, fact: CaseFact, at: int, text_key: str) -> dict[str, str]:
+        entry = {text_key: _fact_text(fact)}
+        if fact.image_ref is not None:
+            entry["image_ref"] = fact.image_ref
+            if fact.id not in self.revealed:
+                self._new_images[fact.image_ref] = None
+        self.revealed.setdefault(fact.id, at)
+        return entry
 
     def _result(self, payload: dict[str, Any]) -> dict[str, Any]:
         updates = self._deliver()
         result: dict[str, Any] = {**payload, "clock": self.now(), "phase": self.phase_label()}
         if updates:
             result["updates"] = updates
+        if self._new_images:
+            result["images"] = list(self._new_images)
+            self._new_images.clear()
         if self.death is not None:
             result["episode_over"] = self.death
         return result
 
     def phase_label(self) -> str:
         """Return the current phase, or `complete` after the last one."""
-        return "complete" if self.phase_index >= len(CASE_PHASES) else self.phase
+        return "complete" if self.phase_index >= len(self.case.phase_order) else self.phase
 
     def _deliver(self) -> list[dict[str, str]]:
         updates = []
         due = [item for item in self._pending if item[0] <= self.minutes]
         self._pending = [item for item in self._pending if item[0] > self.minutes]
         for at, code, display in due:
-            texts = self._reveal_at("order_test", code, at)
-            for text in texts or [f"{display}: within the reference range."]:
-                updates.append({"type": "result", "code": code, "at": self._at(at), "text": text})
+            for entry in self._reveal(
+                "order_test", code, "text", f"{display}: within the reference range.", at=at
+            ):
+                updates.append({"type": "result", "code": code, "at": self._at(at), **entry})
         for event in sorted(self.case.events, key=lambda item: (item.at_minutes, item.id)):
             if event.id in self._delivered_events or event.at_minutes > self.minutes:
                 continue
             self._delivered_events.add(event.id)
+            if any(action in self.performed for action in event.unless_actions):
+                self.suppressed_events.append(event.id)
+                continue
             fact = self._facts[event.fact]
-            self.revealed.setdefault(fact.id, event.at_minutes)
             updates.append(
-                {"type": "event", "at": self._at(event.at_minutes), "text": _fact_text(fact)}
+                {
+                    "type": "event",
+                    "at": self._at(event.at_minutes),
+                    **self._reveal_fact(fact, event.at_minutes, "text"),
+                }
             )
+            if event.fatal:
+                self._die("deterioration_timeout", f"{event.id} at minute {event.at_minutes}")
         return updates
-
-    def _reveal_at(self, source: str, topic: str, at: int) -> list[str]:
-        facts = [fact for fact in self.case.facts if fact.source == source and topic in fact.topics]
-        for fact in facts:
-            self.revealed.setdefault(fact.id, at)
-        return [_fact_text(fact) for fact in facts]
 
     def _at(self, minutes: int) -> str:
         moment = self._start + timedelta(minutes=minutes)
