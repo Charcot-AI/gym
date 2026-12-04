@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -161,9 +161,9 @@ def _credits(case: ClinicalCase, episode: _Episode, timing: float) -> dict[str, 
         )
     )
     plans = {
-        (item["kind"], item["code"]["system"], item["code"]["code"])
+        (item["kind"], code.get("system"), code.get("code"))
         for item in management.get("plan", [])
-        if item.get("code")
+        if isinstance(code := item.get("code"), Mapping)
     }
     followup = bool(management) and all(
         item.code is not None and (item.kind, item.code.system, item.code.code) in plans
