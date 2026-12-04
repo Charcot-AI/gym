@@ -88,8 +88,8 @@ In the private workspace, keep the base seed, private canary, and cached
 rewrites out of the public repo. Generate and verify a quarterly refresh with:
 
 ```sh
-uv run python scripts/maintenance.py tasks --private-root PRIVATE_ROOT --refresh 2026Q4
-uv run python scripts/maintenance.py tasks --private-root PRIVATE_ROOT --refresh 2026Q4 --check
+uv run python scripts/maintenance.py tasks --private-root PRIVATE_ROOT --refresh 2027Q1
+uv run python scripts/maintenance.py tasks --private-root PRIVATE_ROOT --refresh 2027Q1 --check
 ```
 
 Use a new `YYYYQn` label each quarter, not a new base seed. The generator derives
@@ -112,5 +112,5 @@ revision with:
 
 ```sh
 uv run --group hf python scripts/hf_datasets.py push --public
-uv run --group hf python scripts/hf_datasets.py verify --repo charcot-ai/gym --revision v1.1.0
+uv run --group hf python scripts/hf_datasets.py verify --repo charcot-ai/gym --revision v2.0.0
 ```

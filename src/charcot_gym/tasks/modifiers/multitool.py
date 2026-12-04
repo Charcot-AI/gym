@@ -89,7 +89,7 @@ def _prepare_claims_task(task: dict[str, Any]) -> None:
         "eligibility": {},
         "authorizations": {},
         "fee_schedule": {},
-        "plan_rules": {},
+        "plan_rules": dict(task.get("environment", {}).get("portal", {}).get("plan_rules", {})),
         "claim_status": {},
     }
     orgs = {
@@ -287,6 +287,7 @@ def _prepare_claims_task(task: dict[str, Any]) -> None:
                 "eligibility, authorization, fee schedule, plan rules, and claim status."
             )
             attachment["data"] = base64.b64encode(updated.encode()).decode()
+    task["prompt"] = task["prompt"].replace("`healthplan_rules`", "`portal_plan_rules`")
     task["prompt"] += (
         " Supporting documents arrive in the clinic inbox; plan information is available in "
         "the healthplan portal."
