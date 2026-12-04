@@ -1,0 +1,166 @@
+"""Configuration for the optional LangChain model integrations."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, Any, cast
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+if TYPE_CHECKING:
+    from langchain_core.language_models import BaseChatModel, LanguageModelInput
+    from langchain_core.messages import BaseMessage
+    from langchain_core.runnables import Runnable
+
+
+class ModelSpec(BaseModel):
+    """Provider and model names with provider-owned constructor arguments."""
+
+    model_config = ConfigDict(extra="allow", hide_input_in_errors=True)
+
+    provider: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=1)]
+    model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+    @property
+    def kwargs(self) -> dict[str, Any]:
+        """Return the provider constructor arguments."""
+        return self.model_extra or {}
+
+
+class ModelConfig(BaseModel):
+    """Runner settings kept separate from provider constructor arguments."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    model: ModelSpec
+    native_template_parity: bool = False
+    retry_attempts: int = Field(default=4, ge=1)
+    price_table: dict[str, dict[str, float]] = Field(default_factory=dict)
+    supports_images: bool = True
+    tasks_dir: Path | None = None
+
+
+class EpisodeDeadlineError(TimeoutError):
+    """The episode exhausted its wall-clock budget."""
+
+
+def validate_native_template(config: ModelConfig) -> None:
+    """Require offline adapter evidence for native-template parity claims."""
+    if not config.native_template_parity:
+        return
+    if config.model.provider == "openai" and (
+        config.model.kwargs.get("base_url") or config.model.kwargs.get("openai_api_base")
+    ):
+        raise ValueError(
+            "ChatOpenAI with a vLLM endpoint drops native reasoning from Chat Completions"
+        )
+    from charcot_gym.runner._native_templates import require_parity_evidence  # noqa: PLC0415
+
+    require_parity_evidence(config.model.provider, config.model.model)
+
+
+def load_model(config: ModelConfig) -> BaseChatModel:
+    """Construct and validate a model before scheduling any episodes."""
+    validate_native_template(config)
+    from langchain.chat_models import init_chat_model  # noqa: PLC0415
+
+    kwargs = dict(config.model.kwargs)
+    if {"model_provider", "configurable_fields", "config_prefix"} & kwargs.keys():
+        raise ValueError("model arguments may not override LangChain provider selection")
+    provider_retries_off = 1 if config.model.provider == "google_genai" else 0
+    if kwargs.pop("max_retries", provider_retries_off) != provider_retries_off:
+        raise ValueError("provider retries must be disabled; use retry_attempts instead")
+    if "retries" in kwargs:
+        raise ValueError("provider retries must be disabled; use retry_attempts instead")
+    model = init_chat_model(
+        config.model.model,
+        model_provider=config.model.provider,
+        max_retries=provider_retries_off,
+        **kwargs,
+    )
+    return cast("BaseChatModel", model)
+
+
+def bind_model(
+    model: BaseChatModel,
+    schemas: list[dict[str, Any]],
+    config: ModelConfig,
+    *,
+    deadline: float | None = None,
+) -> Runnable[LanguageModelInput, BaseMessage]:
+    """Bind schemas and retry only the model request."""
+    from httpx import TransportError  # noqa: PLC0415
+    from langchain_core.runnables import RunnableLambda  # noqa: PLC0415
+    from langchain_core.utils.function_calling import convert_to_openai_tool  # noqa: PLC0415
+    from openai import APIConnectionError, InternalServerError, RateLimitError  # noqa: PLC0415
+    from openrouter.errors import (  # noqa: PLC0415
+        BadGatewayResponseError,
+        InternalServerResponseError,
+        ProviderOverloadedResponseError,
+        RequestTimeoutResponseError,
+        ServiceUnavailableResponseError,
+        TooManyRequestsResponseError,
+    )
+
+    kwargs = {"retries": None} if config.model.provider == "openrouter" else {}
+    bound = model.bind_tools([convert_to_openai_tool(schema) for schema in schemas], **kwargs)
+
+    async def invoke_before_deadline(messages: LanguageModelInput) -> BaseMessage:
+        if deadline is None:
+            return await bound.ainvoke(messages)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise EpisodeDeadlineError("episode deadline exceeded")
+        return await bound.ainvoke(messages, **_request_timeout(config.model, remaining))
+
+    return (bound if deadline is None else RunnableLambda(invoke_before_deadline)).with_retry(
+        retry_if_exception_type=(
+            TransportError,
+            APIConnectionError,
+            InternalServerError,
+            RateLimitError,
+            BadGatewayResponseError,
+            InternalServerResponseError,
+            ProviderOverloadedResponseError,
+            RequestTimeoutResponseError,
+            ServiceUnavailableResponseError,
+            TooManyRequestsResponseError,
+        ),
+        stop_after_attempt=config.retry_attempts,
+    )
+
+
+async def invoke_with_deadline(
+    model: Runnable[LanguageModelInput, BaseMessage],
+    messages: LanguageModelInput,
+    deadline: float,
+) -> BaseMessage:
+    """Cancel the model invocation, including retries, when the episode budget expires."""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise EpisodeDeadlineError("episode deadline exceeded")
+    try:
+        async with asyncio.timeout(remaining) as budget:
+            return await model.ainvoke(messages)
+    except TimeoutError as exc:
+        if budget.expired():
+            raise EpisodeDeadlineError("episode deadline exceeded") from exc
+        raise
+
+
+def _request_timeout(spec: ModelSpec, remaining: float) -> dict[str, Any]:
+    """Cap supported provider request timeouts at the remaining episode budget."""
+    timeout = spec.kwargs.get("timeout")
+    if spec.provider == "openai":
+        return {
+            "timeout": min(timeout, remaining) if isinstance(timeout, (int, float)) else remaining
+        }
+    if spec.provider == "openrouter":
+        timeout = spec.kwargs.get("request_timeout", timeout)
+        remaining_ms = max(1, int(remaining * 1000))
+        return {
+            "timeout_ms": min(timeout, remaining_ms) if isinstance(timeout, int) else remaining_ms
+        }
+    return {}

@@ -22,13 +22,19 @@ ehr-web = ["fastapi>=0.115", "uvicorn>=0.34", "playwright>=1.55", "Pillow>=11"]
 ehr-web-vm = ["charcot-gym[ehr-web]", "e2b==2.67.1"]
 ehr-web-daytona = ["charcot-gym[ehr-web]", "daytona==0.234.1"]
 openenv = ["openenv-core==0.3.0"]
+langchain = [
+    "langchain==1.4.6",
+    "langchain-core==1.6.11",
+    "langchain-openai==1.2.2",
+    "langchain-openrouter==0.2.9",
+]
 
 [project.scripts]
 charcot-gym = "charcot_gym.cli:main"
 
 [dependency-groups]
 dev = [
-    "charcot-gym[server]",
+    "charcot-gym[langchain,server]",
     "fastapi>=0.115",
     "mypy>=1.13",
     "Pillow==11.3.0",
