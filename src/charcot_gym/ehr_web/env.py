@@ -137,7 +137,15 @@ class EhrWebEnv:
             headless=self.config.headless,
         )
         try:
-            self._driver = self._backend.reset(task, seed, browser_config)
+            if isinstance(self._backend, LocalBackend):
+                self._driver = self._backend.reset(
+                    task,
+                    seed,
+                    browser_config,
+                    capture_audit=GRADERS.compile(task).spec.requires_audit,
+                )
+            else:
+                self._driver = self._backend.reset(task, seed, browser_config)
             return self._observation()
         except BackendUnavailableError as error:
             self._abort(error)

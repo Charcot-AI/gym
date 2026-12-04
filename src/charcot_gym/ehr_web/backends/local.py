@@ -24,7 +24,9 @@ class LocalBackend:
         self._server_socket: socket.socket | None = None
         self.cold_start_seconds = 0.0
 
-    def reset(self, task: Task, seed: int, config: BrowserConfig) -> BrowserDriver:
+    def reset(
+        self, task: Task, seed: int, config: BrowserConfig, *, capture_audit: bool = False
+    ) -> BrowserDriver:
         """Serve the task state on an ephemeral loopback port."""
         try:
             import uvicorn
@@ -32,7 +34,7 @@ class LocalBackend:
             raise RuntimeError("Install the ehr-web extra to run the browser EHR.") from error
         from charcot_gym.ehr_web.app import create_ehr_app
 
-        self._state = EhrState(task, seed, requester=self._requester)
+        self._state = EhrState(task, seed, requester=self._requester if capture_audit else None)
         try:
             server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             self._server_socket = server_socket
