@@ -128,7 +128,7 @@ STYLE_TERMS = (
     re.compile(r"\bPRD\b", re.IGNORECASE),
     re.compile(r"\b[SH][1-7][bc]?\b", re.IGNORECASE),
     re.compile(r"\blegacy\b", re.IGNORECASE),
-    re.compile(r"\bv2\b", re.IGNORECASE),
+    re.compile(r"\bv2\b(?!\.\d)", re.IGNORECASE),
     re.compile(r"\bTODO\b", re.IGNORECASE),
     re.compile(r"\bFIXME\b", re.IGNORECASE),
     re.compile(r"\bfor now\b", re.IGNORECASE),
