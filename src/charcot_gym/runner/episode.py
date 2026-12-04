@@ -259,7 +259,10 @@ def run_episode(
                     answer = arguments.get("answer") if isinstance(arguments, dict) else None
                     result = env.step(Submit(answer=answer if isinstance(answer, dict) else None))
                 else:
-                    result = env.step(ToolCall(name=name, arguments=arguments))
+                    result = env.step(
+                        ToolCall(name=name, arguments=arguments),
+                        assistant_turn=turns if task.family == "acute_care" else None,
+                    )
                 replayed_calls.append(dict(call))
                 tool_result = result.observation.result
                 pages = (

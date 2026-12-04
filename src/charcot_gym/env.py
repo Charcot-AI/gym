@@ -137,8 +137,13 @@ class ClinicalEnv:
         )
         return _copy_observation(self._last_observation)
 
-    def step(self, action: ToolCall | Submit | InvalidSubmitBatch | None) -> StepResult:
-        """Apply an action and return a detached observation and metadata."""
+    def step(
+        self,
+        action: ToolCall | Submit | InvalidSubmitBatch | None,
+        *,
+        assistant_turn: int | None = None,
+    ) -> StepResult:
+        """Apply an action, recording the assistant turn when one includes multiple calls."""
         if self._task is None or self._store is None or self._last_observation is None:
             raise RuntimeError("reset must be called before step")
         if self._done:
@@ -146,6 +151,8 @@ class ClinicalEnv:
         if not isinstance(action, InvalidSubmitBatch):
             self._step_count += 1
         info: dict[str, Any] = {"invalid_actions": self._invalid_actions}
+        if assistant_turn is not None:
+            info["assistant_turn"] = assistant_turn
         action_record = _encode_action(action)
         result: Any
         if isinstance(action, ToolCall):
