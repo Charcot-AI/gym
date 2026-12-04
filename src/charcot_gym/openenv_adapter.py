@@ -160,7 +160,8 @@ class ClinicalOpenEnv(Environment[ClinicalAction, OpenEnvObservation, OpenEnvSta
             and self._tasks[task_id].modality == "image"
             and isinstance(observation.result, dict)
         ):
-            images = [image_data_uri(page) for page in observation.result.get("pages", [])]
+            refs = observation.result.get("pages") or observation.image_refs
+            images = [image_data_uri(reference) for reference in refs]
         return OpenEnvObservation(
             **observation.model_dump(), images=images, reward=reward, done=self._state.done
         )

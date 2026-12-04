@@ -29,6 +29,13 @@ class Observation(BaseModel):
     step_count: int
     result: Any = None
 
+    @property
+    def image_refs(self) -> tuple[str, ...]:
+        """Return image references revealed in the latest result."""
+        if not isinstance(self.result, dict):
+            return ()
+        return tuple(self.result.get("images", ()))
+
 
 class ToolCall(BaseModel):
     """Request to invoke a named tool with JSON arguments."""
