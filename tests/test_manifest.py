@@ -9,11 +9,13 @@ from charcot_gym.cli import main
 from charcot_gym.task import load_tasks
 
 
+@pytest.mark.parametrize("family", ["acute_care", "document_fhir"])
 def test_task_set_hashes_are_split_scoped_and_include_images(
     monkeypatch: pytest.MonkeyPatch,
+    family: str,
 ) -> None:
     tasks = load_tasks()
-    image = next(task for task in tasks if task.split == "public" and task.modality == "image")
+    image = next(task for task in tasks if task.family == family and task.modality == "image")
     text = next(task for task in tasks if task.split == "public" and task.modality == "text")
     holdout = text.model_copy(update={"id": "manifest-test-task", "split": "private"})
     local = [image, text, holdout]
