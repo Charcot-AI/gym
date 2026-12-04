@@ -1,6 +1,6 @@
 """Execution backends for browser EHR episodes."""
 
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 from charcot_gym.ehr_web.browser import BrowserConfig, BrowserDriver
 from charcot_gym.task import Task
@@ -8,6 +8,14 @@ from charcot_gym.task import Task
 
 class BackendUnavailableError(RuntimeError):
     """An infrastructure failure that leaves the episode unscored."""
+
+
+@runtime_checkable
+class AuditBackend(Protocol):
+    """Optional in-process access to trusted chart receipts."""
+
+    def audit_events(self) -> tuple[dict[str, Any], ...] | None:
+        """Return detached receipts, or None when the backend cannot supply them."""
 
 
 class Backend(Protocol):

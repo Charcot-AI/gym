@@ -8,7 +8,7 @@ from typing import Any
 
 from charcot_gym.grading.results import Score
 from charcot_gym.grading.spec import CompiledSpec, GradingSpec
-from charcot_gym.grading.state import GradingState
+from charcot_gym.grading.state import AuditEvidence, GradingState
 from charcot_gym.task import Task
 
 SpecBuilder = Callable[[Task], GradingSpec]
@@ -63,5 +63,9 @@ class GraderRegistry:
         final_state: Mapping[str, Any],
         answer: dict[str, Any] | None,
         trajectory: Sequence[dict[str, Any]],
+        *,
+        audit: AuditEvidence = None,
     ) -> Score:
-        return self.compile(task).grade(GradingState(task, final_state, answer, trajectory))
+        return self.compile(task).grade(
+            GradingState(task, final_state, answer, trajectory, audit=audit)
+        )

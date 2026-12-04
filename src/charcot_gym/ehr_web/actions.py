@@ -6,6 +6,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from charcot_gym.domain.access import Finish
+
 
 class _Action(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -116,6 +118,7 @@ class Submit(_Action):
 
     type: Literal["submit"] = "submit"
     answer: dict[str, object] | None = None
+    finish: Finish | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 EhrAction = Annotated[

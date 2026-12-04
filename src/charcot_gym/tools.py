@@ -7,6 +7,7 @@ from copy import deepcopy
 from typing import Any
 
 from charcot_gym.clinical_case import CaseEpisode
+from charcot_gym.domain.store import PatientStore
 from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.surfaces import clinical_tools, document_inbox, fhir_tools, payer_portal
 from charcot_gym.surfaces.tool_spec import (
@@ -51,6 +52,7 @@ class ToolRegistry:
         environment: Mapping[str, Any] | None = None,
         *,
         case: CaseEpisode | None = None,
+        patient_port: PatientStore | None = None,
     ) -> Any:
         """Validate and execute a named tool for a single task."""
         if name not in allowed:
@@ -64,6 +66,8 @@ class ToolRegistry:
                 result = spec.case_handler(case, store, arguments)
             elif spec.environment_handler is not None:
                 result = spec.environment_handler(environment or {}, arguments)
+            elif patient_port is not None and name in fhir_tools.SCOPED_HANDLERS:
+                result = fhir_tools.SCOPED_HANDLERS[name](patient_port, arguments)
             else:
                 result = spec.handler(store, arguments)
             return deepcopy(result)

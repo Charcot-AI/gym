@@ -1,9 +1,19 @@
 """Restrict in-memory FHIR operations to a patient and resource capabilities."""
 
 from collections.abc import Iterable
+from copy import deepcopy
 from typing import Any
 from urllib.parse import urlsplit
 
+from charcot_gym.domain.access import (
+    DEFAULT_REQUESTER,
+    AccessPolicies,
+    AccessPolicy,
+    AccessRequest,
+    EpisodeAudit,
+    Operation,
+    RequesterContext,
+)
 from charcot_gym.domain.policies import FhirResource, outcome
 from charcot_gym.fhir_store import (
     CANONICAL_REFERENCE_TYPES,
@@ -22,7 +32,7 @@ class _ReferenceScopeError(ValueError):
 class PatientStore:
     """A patient-scoped store port returning resources or OperationOutcome."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         store: FHIRStore,
         *,
@@ -30,6 +40,9 @@ class PatientStore:
         readable: frozenset[str],
         writable: frozenset[str],
         shared_resources: Iterable[FhirResource] = (),
+        requester: RequesterContext = DEFAULT_REQUESTER,
+        access_policy: AccessPolicy | None = None,
+        audit: EpisodeAudit | None = None,
     ) -> None:
         if writable - readable or (readable - {"Patient"} - PATIENT_REFERENCE_FIELDS.keys()):
             raise ValueError("Store capabilities must name supported patient-scoped resource types")
@@ -38,6 +51,31 @@ class PatientStore:
         self._readable = readable
         self._writable = writable
         self._shared = SharedReferences(shared_resources)
+        self._requester = requester
+        self._access_policy = access_policy or AccessPolicies().resolve("permit-all")
+        self._audit = audit if audit is not None else EpisodeAudit()
+
+    def audit_events(self) -> tuple[FhirResource, ...]:
+        """Return detached audit evidence for the trusted episode harness."""
+        return self._audit.snapshot()
+
+    def _request(
+        self, operation: Operation, resource_type: str, resource_id: str | None = None
+    ) -> AccessRequest:
+        return AccessRequest(self._requester, operation, self.subject, resource_type, resource_id)
+
+    def _decide(self, request: AccessRequest) -> FhirResource | None:
+        decision = self._access_policy(request, self._store.snapshot)
+        if decision is not None and decision.get("resourceType") != "OperationOutcome":
+            raise ValueError("Access policies must return an OperationOutcome or permit")
+        return decision
+
+    def _record(self, request: AccessRequest, result: FhirResource) -> FhirResource:
+        code = None
+        if result.get("resourceType") == "OperationOutcome":
+            code = (result.get("issue") or [{}])[0].get("code", "exception")
+        self._audit.record(request, code)
+        return result
 
     @property
     def subject(self) -> str:
@@ -53,6 +91,15 @@ class PatientStore:
 
     def search(self, resource_type: str, params: dict[str, Any] | None = None) -> FhirResource:
         """Return a FHIR searchset Bundle limited to the authorized patient."""
+        request = AccessRequest(
+            self._requester, "search", self.subject, resource_type, parameters=deepcopy(params)
+        )
+        denial = self._decide(request)
+        return self._record(
+            request, denial if denial is not None else self._search(resource_type, params)
+        )
+
+    def _search(self, resource_type: str, params: dict[str, Any] | None) -> FhirResource:
         if resource_type not in self._readable:
             return outcome("forbidden", "Resource type is outside the permitted scope")
         filters = dict(params or {})
@@ -76,6 +123,15 @@ class PatientStore:
 
     def read(self, resource_type: str, resource_id: str) -> FhirResource:
         """Return a detached resource without revealing out-of-scope existence."""
+        request = self._request("read", resource_type, resource_id)
+        result = (
+            self._read(resource_type, resource_id)
+            if self._decide(request) is None
+            else outcome("not-found", "Resource is not available")
+        )
+        return self._record(request, result)
+
+    def _read(self, resource_type: str, resource_id: str) -> FhirResource:
         if resource_type in self._readable:
             try:
                 resource = self._store.read(resource_type, resource_id)
@@ -87,11 +143,28 @@ class PatientStore:
 
     def create(self, resource: FhirResource) -> FhirResource:
         """Create a resource after ownership and R5 validation."""
-        return self._write(resource)
+        raw_type = resource.get("resourceType")
+        kind = raw_type if isinstance(raw_type, str) else "Resource"
+        request = AccessRequest(
+            self._requester, "create", self.subject, kind, resource=deepcopy(resource)
+        )
+        denial = self._decide(request)
+        result = self._write(resource) if denial is None else denial
+        if result.get("resourceType") != "OperationOutcome":
+            request = self._request("create", kind, result.get("id"))
+        return self._record(request, result)
 
     def update(self, resource_type: str, resource_id: str, resource: FhirResource) -> FhirResource:
         """Update a resource without changing its scope."""
-        if self.read(resource_type, resource_id)["resourceType"] == "OperationOutcome":
+        request = AccessRequest(
+            self._requester, "update", self.subject, resource_type, resource_id, deepcopy(resource)
+        )
+        denial = self._decide(request)
+        result = self._update(resource_type, resource_id, resource) if denial is None else denial
+        return self._record(request, result)
+
+    def _update(self, resource_type: str, resource_id: str, resource: FhirResource) -> FhirResource:
+        if self._read(resource_type, resource_id)["resourceType"] == "OperationOutcome":
             return outcome("not-found", "Resource is not available")
         if resource.get("resourceType") != resource_type:
             return outcome("invalid", "Resource type does not match the target")
@@ -136,7 +209,7 @@ class PatientStore:
                 if reference == self._subject:
                     self._store.read(kind, resource_id)
                     return
-                if self.read(kind, resource_id)["resourceType"] != "OperationOutcome":
+                if self._read(kind, resource_id)["resourceType"] != "OperationOutcome":
                     return
         elif urlsplit(reference).scheme and self._shared.resolves_canonical(
             self._store, reference, targets

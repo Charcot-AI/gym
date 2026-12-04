@@ -5,6 +5,7 @@ import threading
 import time
 from typing import Any
 
+from charcot_gym.domain.access import DEFAULT_REQUESTER, RequesterContext
 from charcot_gym.ehr_web.backends import BackendUnavailableError
 from charcot_gym.ehr_web.browser import BrowserConfig, BrowserDriver
 from charcot_gym.ehr_web.state import EhrState
@@ -14,7 +15,8 @@ from charcot_gym.task import Task
 class LocalBackend:
     """Own a loopback Uvicorn server and Chromium process."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, requester: RequesterContext = DEFAULT_REQUESTER) -> None:
+        self._requester = requester
         self._state: EhrState | None = None
         self._driver: BrowserDriver | None = None
         self._uvicorn: Any = None
@@ -30,7 +32,7 @@ class LocalBackend:
             raise RuntimeError("Install the ehr-web extra to run the browser EHR.") from error
         from charcot_gym.ehr_web.app import create_ehr_app
 
-        self._state = EhrState(task, seed)
+        self._state = EhrState(task, seed, requester=self._requester)
         try:
             server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             self._server_socket = server_socket
@@ -74,6 +76,10 @@ class LocalBackend:
         """Read the in-process FHIR chart."""
         assert self._state is not None
         return self._state.snapshot()
+
+    def audit_events(self) -> tuple[dict[str, Any], ...] | None:
+        """Return detached chart receipts from the current local episode."""
+        return self._state.audit_events() if self._state is not None else None
 
     def patients(self) -> list[dict[str, Any]]:
         """Read the in-process patient schedule."""

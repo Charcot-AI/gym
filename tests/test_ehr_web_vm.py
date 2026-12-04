@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import pytest
 
+from charcot_gym.ehr_web import env as ehr_env
 from charcot_gym.ehr_web.backends import BackendUnavailableError
 from charcot_gym.ehr_web.backends import local as locals_
 from charcot_gym.ehr_web.backends import vm as vms
@@ -20,6 +21,8 @@ from charcot_gym.ehr_web.backends.local import LocalBackend
 from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
 from charcot_gym.ehr_web.oracle import oracle_plan, run_oracle
 from charcot_gym.ehr_web.state import EhrState
+from charcot_gym.grading import Assertion, GraderRegistry, GradingSpec, Score
+from charcot_gym.grading.rules import required_audit
 from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.task import Task
 
@@ -55,6 +58,26 @@ def test_backend_lifecycle_and_chart_scoring() -> None:
         assert backend.reset.call_count == 2
         assert backend.close.call_count == 2
     assert backend.close.call_count == 3
+
+
+def test_backend_without_receipts_fails_required_audit(monkeypatch) -> None:
+    backend = MagicMock(spec=vms.VMBackend)
+    backend.reset.return_value.url.return_value = "/schedule"
+    backend.snapshot.return_value = EhrState(NOTE_TASK, 7).snapshot()
+    registry = GraderRegistry()
+    registry.register(
+        NOTE_TASK.verifier,
+        lambda _: GradingSpec(
+            (Assertion("audit", "%events", required_audit(lambda _: True), halt=True),),
+            lambda checks, _: Score(value=1, passed=True, checks=list(checks)),
+        ),
+    )
+    monkeypatch.setattr(ehr_env, "GRADERS", registry)
+    with EhrWebEnv([NOTE_TASK], config=EhrWebConfig(observation=()), backend=backend) as env:
+        env.reset(NOTE_TASK.id)
+        assert env.step({"type": "submit"}).done
+        assert not env.score().passed
+        assert env.score().checks[0].detail == "audit unavailable"
 
 
 def test_infrastructure_failure_is_unscored_and_closes() -> None:

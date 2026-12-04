@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
+from charcot_gym.domain.store import PatientStore
 from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.surfaces.tool_spec import (
     ToolSpec,
@@ -16,17 +17,17 @@ def _search(store: FHIRStore, arguments: Mapping[str, Any]) -> dict[str, Any]:
     return {"resources": store.search(arguments["resource_type"], arguments.get("params"))}
 
 
-def _read(store: FHIRStore, arguments: Mapping[str, Any]) -> dict[str, Any]:
+def _read(store: FHIRStore | PatientStore, arguments: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "resource": store.read(arguments["resource_type"], arguments["id"]),
     }
 
 
-def _create(store: FHIRStore, arguments: Mapping[str, Any]) -> dict[str, Any]:
+def _create(store: FHIRStore | PatientStore, arguments: Mapping[str, Any]) -> dict[str, Any]:
     return {"resource": store.create(arguments["resource"])}
 
 
-def _update(store: FHIRStore, arguments: Mapping[str, Any]) -> dict[str, Any]:
+def _update(store: FHIRStore | PatientStore, arguments: Mapping[str, Any]) -> dict[str, Any]:
     resource = arguments["resource"]
     return {
         "resource": store.update(arguments["resource_type"], arguments["id"], resource),
@@ -39,6 +40,21 @@ def _search_terminology(_store: FHIRStore, arguments: Mapping[str, Any]) -> list
         arguments["query"],
         arguments.get("limit", 10),
     )
+
+
+def _scoped_search(port: PatientStore, arguments: Mapping[str, Any]) -> dict[str, Any]:
+    result = port.search(arguments["resource_type"], arguments.get("params"))
+    if result["resourceType"] == "OperationOutcome":
+        return {"operationOutcome": result}
+    return {"resources": [entry["resource"] for entry in result["entry"]]}
+
+
+SCOPED_HANDLERS: dict[str, Callable[[PatientStore, Mapping[str, Any]], dict[str, Any]]] = {
+    "fhir_search": _scoped_search,
+    "fhir_read": _read,
+    "fhir_create": _create,
+    "fhir_update": _update,
+}
 
 
 TOOLS = (

@@ -129,7 +129,7 @@ def create_app(
                 raise HTTPException(status_code=422, detail="invalid tool action") from error
         elif action.get("type") == "submit":
             try:
-                parsed_action = Submit(answer=action.get("answer"))
+                parsed_action = Submit.model_validate(action)
             except ValueError as error:
                 raise HTTPException(status_code=422, detail="invalid submit action") from error
         else:
