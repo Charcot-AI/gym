@@ -5220,10 +5220,16 @@
           "actualPeriod": {
             "start": "2025-09-09"
           },
-          "class": {
-            "code": "AMB",
-            "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode"
-          },
+          "class": [
+            {
+              "coding": [
+                {
+                  "code": "AMB",
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode"
+                }
+              ]
+            }
+          ],
           "id": "encounter-hard-public-003",
           "resourceType": "Encounter",
           "status": "completed",
@@ -5242,13 +5248,11 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-hard-public-003"
-              }
-            ]
-          },
+          "context": [
+            {
+              "reference": "Encounter/encounter-hard-public-003"
+            }
+          ],
           "date": "2025-09-09T09:00:00-05:00",
           "id": "document-hard-public-003",
           "resourceType": "DocumentReference",

@@ -22,13 +22,14 @@ from charcot_gym import (
     oracle_turns,
     terminology_search,
 )
-from charcot_gym.synth.generator import generate_task_sets
+from charcot_gym.fhir_store import FHIRStore
+from charcot_gym.tasks.scenarios import generate_task_sets
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_SEED = int(
-    json.loads((ROOT / "src" / "charcot_gym" / "synth" / "calibration.json").read_text())[
-        "public_seed"
-    ]
+    json.loads(
+        (ROOT / "src" / "charcot_gym" / "data" / "families" / "calibration.json").read_text()
+    )["public_seed"]
 )
 
 
@@ -233,6 +234,9 @@ def test_every_task_starts_with_an_outpatient_encounter() -> None:
             }
         ]
         assert encounter["subject"]["reference"] == f"Patient/{task.gold['patient_id']}"
+        if task.gold.get("strict_chart"):
+            store = FHIRStore(task.initial_state)
+            assert store.search("Encounter", {"date": "2026-03-08"}) == [encounter]
         document = next(
             (
                 entry["resource"]
@@ -242,10 +246,8 @@ def test_every_task_starts_with_an_outpatient_encounter() -> None:
             None,
         )
         if document is not None:
-            assert encounter["actualPeriod"]["start"] == document["date"]
-            assert document["context"]["encounter"][0]["reference"] == (
-                f"Encounter/{encounter['id']}"
-            )
+            assert encounter["actualPeriod"]["start"] == document["date"].split("T", 1)[0]
+            assert document["context"][0]["reference"] == (f"Encounter/{encounter['id']}")
 
 
 def test_synthesis_is_deterministic_and_scenario_rules_hold() -> None:
@@ -300,8 +302,8 @@ def test_synthesis_is_deterministic_and_scenario_rules_hold() -> None:
             "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
             "code": "AMB",
         }
-        assert encounter["actualPeriod"]["start"] == document["date"]
-        assert document["context"]["encounter"][0]["reference"] == f"Encounter/{encounter['id']}"
+        assert encounter["actualPeriod"]["start"] == document["date"].split("T", 1)[0]
+        assert document["context"][0]["reference"] == f"Encounter/{encounter['id']}"
         if scenario == "oncology_precycle":
             variant = task["metadata"]["variant"]
             subvariant = task["metadata"]["subvariant"]
@@ -330,7 +332,7 @@ def test_synthesis_is_deterministic_and_scenario_rules_hold() -> None:
             cycle_count = task["metadata"]["history_cycles"]
             cycle_number = int(re.search(r"cycle (\d+)", encounter["type"][0]["text"])[1])
             assert cycle_number == cycle_count + 1
-            collected = date.fromisoformat(document["date"])
+            collected = date.fromisoformat(document["date"].split("T", 1)[0])
             history_by_code: dict[str, list[dict[str, Any]]] = {}
             for entry in task["initial_state"]["entry"]:
                 resource = entry["resource"]
@@ -377,7 +379,7 @@ def test_oncology_prior_cycles_are_chronological() -> None:
             for entry in task["initial_state"]["entry"]
             if entry["resource"]["resourceType"] == "DocumentReference"
         )
-        collection_date = date.fromisoformat(document["date"])
+        collection_date = date.fromisoformat(document["date"].split("T", 1)[0])
         expected_cycle_dates = [
             collection_date - timedelta(days=21 * (current_cycle - cycle))
             for cycle in range(1, current_cycle)

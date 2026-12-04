@@ -382,11 +382,10 @@
             "reference": "Patient/patient-p-002"
           },
           "id": "coverage-public-1010",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-cedar"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-cedar"
+          },
+          "kind": "insurance",
           "resourceType": "Coverage",
           "status": "active"
         }
@@ -399,7 +398,6 @@
               "value": 750.0
             }
           },
-          "effectiveDateTime": "2024-06-05",
           "encounter": {
             "reference": "Encounter/encounter-p-002"
           },
@@ -409,6 +407,7 @@
               "text": "Abatacept"
             }
           },
+          "occurenceDateTime": "2024-06-05",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {

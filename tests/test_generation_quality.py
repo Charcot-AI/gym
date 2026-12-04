@@ -56,7 +56,7 @@ def test_claims_visit_notes_and_evidence_are_supported() -> None:
 
 def test_routine_claims_have_age_appropriate_awv_history_and_fees() -> None:
     healthplans = json.loads(
-        (ROOT / "src/charcot_gym/synth/healthplans.json").read_text(encoding="utf-8")
+        (ROOT / "src/charcot_gym/data/families/healthplans.json").read_text(encoding="utf-8")
     )["plans"]
     hcpcs = json.loads(
         (ROOT / "src/charcot_gym/data/hcpcs_subset.json").read_text(encoding="utf-8")

@@ -137,14 +137,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-source-public-003"
-              }
-            ]
-          },
-          "date": "2024-03-18",
+          "context": [
+            {
+              "reference": "Encounter/encounter-source-public-003"
+            }
+          ],
+          "date": "2024-03-18T00:00:00Z",
           "id": "document-source-public-003",
           "resourceType": "DocumentReference",
           "status": "current",

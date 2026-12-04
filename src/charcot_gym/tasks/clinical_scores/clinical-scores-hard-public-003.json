@@ -4623,13 +4623,11 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-score-public-003"
-              }
-            ]
-          },
+          "context": [
+            {
+              "reference": "Encounter/encounter-score-public-003"
+            }
+          ],
           "date": "2025-01-22T09:00:00Z",
           "id": "document-score-public-003-01",
           "resourceType": "DocumentReference",

@@ -8,9 +8,11 @@ from pathlib import Path
 import pytest
 
 from charcot_gym import (
-    Check,
+    Assertion,
     ClinicalEnv,
     FHIRStore,
+    GraderRegistry,
+    GradingSpec,
     Score,
     Submit,
     Task,
@@ -18,12 +20,12 @@ from charcot_gym import (
     ToolRegistry,
     ToolSpec,
     Trajectory,
-    VerifierRegistry,
     cli,
     load_tasks,
     replay,
 )
 from charcot_gym.cli import main as cli_main
+from charcot_gym.grading import Compare
 
 ROOT = Path(__file__).resolve().parents[1]
 WEIGHT = {
@@ -193,6 +195,44 @@ def test_observation_mutation_does_not_change_store_or_gold() -> None:
     assert "gold" not in task.public_view()
 
 
+def test_reset_isolates_seeded_resources_and_compares_assigned_ids() -> None:
+    task = task_by_id("smoke-weight")
+    patient = {"resourceType": "Patient", "name": [{"text": "Synthetic patient"}]}
+    task.initial_state["entry"].append({"resource": patient})
+    env = ClinicalEnv([task])
+    env.reset(task.id, seed=7)
+
+    assert "id" not in patient
+    patient["name"][0]["text"] = "Changed after reset"
+    result = env.step(ToolCall(name="fhir_search", arguments={"resource_type": "Patient"}))
+    assert {
+        "resourceType": "Patient",
+        "id": "patient-7-1",
+        "name": [{"text": "Synthetic patient"}],
+    } in result.observation.result["resources"]
+    env.step(Submit())
+    assert [check.name for check in env.score().checks] == ["non_empty_episode"]
+
+
+def test_reset_template_isolated_after_store_mutation() -> None:
+    task = task_by_id("smoke-weight")
+    env = ClinicalEnv([task])
+    env.reset(task.id, seed=7)
+    action = ToolCall(
+        name="fhir_create",
+        arguments={"resource": observation_for(task.gold["patient_id"])},
+    )
+    created = env.step(action).observation.result["resource"]
+
+    env.reset(task.id, seed=7)
+    other = ClinicalEnv([task])
+    other.reset(task.id, seed=7)
+    search = ToolCall(name="fhir_search", arguments={"resource_type": "Observation"})
+    assert env.step(search).observation.result["resources"] == []
+    assert other.step(search).observation.result["resources"] == []
+    assert env.step(action).observation.result["resource"] == created
+
+
 def test_store_create_read_update_search_and_reference_validation() -> None:
     task = task_by_id("smoke-weight")
     store = FHIRStore(task.initial_state, seed=9)
@@ -327,8 +367,8 @@ def _date_search_store() -> FHIRStore:
             "id": "document-date",
             "status": "current",
             "subject": {"reference": f"Patient/{patient_id}"},
-            "date": "2025-01-03",
-            "context": {"encounter": [{"reference": f"Encounter/{encounter_id}"}]},
+            "date": "2025-01-03T00:00:00Z",
+            "context": [{"reference": f"Encounter/{encounter_id}"}],
             "content": [{"attachment": {"contentType": "text/plain"}}],
         },
         {
@@ -549,20 +589,20 @@ def test_cli_replays_trajectory_from_the_task_seed(
     assert json.loads(capsys.readouterr().out)["value"] == 1.0
 
 
-def test_task_families_can_register_tools_and_verifiers() -> None:
+def test_task_families_can_register_tools_and_graders() -> None:
     source = task_by_id("smoke-weight").model_dump(mode="json")
     source.update({"tools": ["record_note"], "verifier": "note_check"})
     task = Task.model_validate(source)
 
-    class NoteVerifier:
-        def verify(
-            self, task: Task, final_state: object, answer: object, trajectory: object
-        ) -> Score:
-            return Score(
-                value=1.0,
-                passed=True,
-                checks=[Check(name="note", passed=True, detail="Recorded.")],
-            )
+    def note_spec(_task: Task) -> GradingSpec:
+        return GradingSpec(
+            assertions=(Assertion("note", "%answer.done", Compare("eq", True)),),
+            score=lambda checks, _state: Score(
+                value=float(all(check.passed for check in checks)),
+                passed=all(check.passed for check in checks),
+                checks=list(checks),
+            ),
+        )
 
     tools = ToolRegistry()
     tools.register(
@@ -578,9 +618,9 @@ def test_task_families_can_register_tools_and_verifiers() -> None:
             handler=lambda store, arguments: {"recorded": arguments["text"]},
         )
     )
-    verifiers = VerifierRegistry()
-    verifiers.register("note_check", NoteVerifier())
-    environment = ClinicalEnv([task], tools=tools, verifiers=verifiers)
+    graders = GraderRegistry()
+    graders.register("note_check", note_spec)
+    environment = ClinicalEnv([task], tools=tools, graders=graders)
     initial = environment.reset(task.id)
     assert initial.tools[0]["function"]["name"] == "record_note"
     result = environment.step(ToolCall(name="record_note", arguments={"text": "synthetic"}))

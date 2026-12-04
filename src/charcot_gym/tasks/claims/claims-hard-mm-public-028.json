@@ -4979,11 +4979,10 @@
             "reference": "Patient/patient-hard-claims-public-007"
           },
           "id": "coverage-employer-public-007",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-northstar-select"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-northstar-select"
+          },
+          "kind": "insurance",
           "period": {
             "end": "2027-12-31",
             "start": "2020-01-01"
@@ -4998,11 +4997,10 @@
             "reference": "Patient/patient-hard-claims-public-007"
           },
           "id": "coverage-medicare-public-007",
-          "payor": [
-            {
-              "reference": "Organization/healthplan-medicare"
-            }
-          ],
+          "insurer": {
+            "reference": "Organization/healthplan-medicare"
+          },
+          "kind": "insurance",
           "period": {
             "end": "2027-12-31",
             "start": "2020-01-01"
@@ -5044,14 +5042,12 @@
               }
             }
           ],
-          "context": {
-            "encounter": [
-              {
-                "reference": "Encounter/encounter-hard-claims-public-007"
-              }
-            ]
-          },
-          "date": "2026-01-03",
+          "context": [
+            {
+              "reference": "Encounter/encounter-hard-claims-public-007"
+            }
+          ],
+          "date": "2026-01-03T00:00:00Z",
           "description": "Clinic billing SOP",
           "id": "clinic-billing-sop-public-007",
           "resourceType": "DocumentReference",
@@ -5069,7 +5065,6 @@
               "value": 153.0
             }
           },
-          "effectiveDateTime": "2026-01-03",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-007"
           },
@@ -5079,6 +5074,7 @@
               "text": "Docetaxel"
             }
           },
+          "occurenceDateTime": "2026-01-03",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5094,7 +5090,6 @@
               "value": 153.0
             }
           },
-          "effectiveDateTime": "2025-12-13",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-007"
           },
@@ -5104,6 +5099,7 @@
               "text": "Docetaxel"
             }
           },
+          "occurenceDateTime": "2025-12-13",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5119,7 +5115,6 @@
               "value": 735.0
             }
           },
-          "effectiveDateTime": "2026-01-03",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-007"
           },
@@ -5129,6 +5124,7 @@
               "text": "Herzuma (trastuzumab-pkrb)"
             }
           },
+          "occurenceDateTime": "2026-01-03",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5144,7 +5140,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2026-01-03",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-007"
           },
@@ -5154,6 +5149,7 @@
               "text": "Ondansetron"
             }
           },
+          "occurenceDateTime": "2026-01-03",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {
@@ -5169,7 +5165,6 @@
               "value": 8.0
             }
           },
-          "effectiveDateTime": "2025-12-13",
           "encounter": {
             "reference": "Encounter/encounter-hard-claims-public-007"
           },
@@ -5179,6 +5174,7 @@
               "text": "Ondansetron"
             }
           },
+          "occurenceDateTime": "2025-12-13",
           "resourceType": "MedicationAdministration",
           "status": "completed",
           "subject": {

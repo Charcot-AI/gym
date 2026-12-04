@@ -10,9 +10,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from charcot_gym.grading import GRADERS, Check, GraderRegistry, Score
 from charcot_gym.task import Task
 from charcot_gym.tools import CORE_TOOLS, ToolRegistry
-from charcot_gym.verifier import VERIFIERS, Check, Score, VerifierRegistry
 
 
 class TrajectoryEntry(BaseModel):
@@ -73,13 +73,14 @@ def _canonical_json(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def replay(
+def replay(  # noqa: PLR0913
     task: Task,
     seed: int,
     trajectory: Trajectory | str,
     *,
-    verifiers: VerifierRegistry | None = None,
+    graders: GraderRegistry | None = None,
     tools: ToolRegistry | None = None,
+    require_all_actions: bool = False,
 ) -> Score:
     """Replay actions from a fresh reset and return the resulting score."""
     from charcot_gym.env import ClinicalEnv  # noqa: PLC0415
@@ -87,14 +88,16 @@ def replay(
     recorded = Trajectory.from_jsonl(trajectory) if isinstance(trajectory, str) else trajectory
     environment = ClinicalEnv(
         [task],
-        verifiers=verifiers or VERIFIERS,
+        graders=graders or GRADERS,
         tools=tools or CORE_TOOLS,
     )
     environment.reset(task.id, seed=seed)
     for action in recorded.actions():
-        environment.step(_decode_action(action))
         if environment.done:
+            if require_all_actions:
+                raise ValueError("trajectory contains actions after the episode ended")
             break
+        environment.step(_decode_action(action))
     if not environment.done:
         return Score(
             value=0.0,
@@ -111,10 +114,14 @@ def replay(
 
 
 def _decode_action(action: dict[str, Any]) -> Any:
-    from charcot_gym.env import Submit, ToolCall  # noqa: PLC0415
+    from charcot_gym.env import InvalidSubmitBatch, Submit, ToolCall  # noqa: PLC0415
 
     if action.get("type") == "tool":
         return ToolCall(name=action["name"], arguments=action["arguments"])
     if action.get("type") == "submit":
         return Submit(answer=action.get("answer"))
+    if action.get("type") == "invalid_submit_batch":
+        return InvalidSubmitBatch(count=action["count"])
+    if action.get("type") == "invalid" and action.get("value") == "None":
+        return None
     return action

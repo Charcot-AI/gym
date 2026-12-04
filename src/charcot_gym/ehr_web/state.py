@@ -7,13 +7,13 @@ from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from charcot_gym.ehr_web.review import CHART_ACTIONS, WORKFLOW_SYSTEM
 from charcot_gym.fhir_store import FHIRStore
-from charcot_gym.synth.ehr_web import LOINC_BY_CODE
 from charcot_gym.task import Task
+from charcot_gym.tasks.families.ehr_web import LOINC_BY_CODE
 from charcot_gym.terminology import LOINC_SYSTEM_URI, UCUM_SYSTEM_URI
 
 ACTION_SYSTEM = "https://charcot-gym.example/ehr-action"
-WORKFLOW_SYSTEM = "https://charcot-gym.example/ehr-workflow"
 PENDING_SIGNATURE = "pending-signature"
 
 
@@ -26,7 +26,7 @@ class EhrState:
 
     def __init__(self, task: Task, seed: int) -> None:
         self.task = task
-        self.store = FHIRStore(task.initial_state, seed=seed)
+        self.store = FHIRStore.from_template(task.initial_state, seed=seed)
         self.environment = deepcopy(task.environment)
         self._clock = _parse_datetime(
             str(self.environment.get("clock_start", "2026-03-10T09:00:00Z"))
@@ -49,6 +49,15 @@ class EhrState:
         return self.store.search("Patient")
 
     def patient_resources(self, resource_type: str, patient_id: str) -> list[dict[str, Any]]:
+        if resource_type == "Appointment":
+            return [
+                appointment
+                for appointment in self.store.search("Appointment")
+                if any(
+                    participant.get("actor", {}).get("reference") == f"Patient/{patient_id}"
+                    for participant in appointment.get("participant", [])
+                )
+            ]
         field = {
             "AllergyIntolerance": "patient",
             "Coverage": "patient",
@@ -56,6 +65,23 @@ class EhrState:
             "ClaimResponse": "patient",
         }.get(resource_type, "subject")
         return self.store.search(resource_type, {field: f"Patient/{patient_id}"})
+
+    def apply_chart_action(self, patient_id: str, panel: str, action: str, record_id: str) -> None:
+        spec = CHART_ACTIONS.get(action)
+        if not self.environment.get("chart_review") or spec is None or spec.panel != panel:
+            raise EhrError("This chart action is unavailable.")
+        record = next(
+            (
+                entry
+                for entry in self.patient_resources(spec.resource_type, patient_id)
+                if entry["id"] == record_id
+            ),
+            None,
+        )
+        updated = spec.apply(record, action) if record is not None else None
+        if updated is None:
+            raise EhrError("This record cannot be updated.")
+        self.store.update(spec.resource_type, record_id, updated)
 
     def file_result(
         self, patient_id: str, code: str, value: float, unit: str, effective: str
@@ -110,9 +136,11 @@ class EhrState:
                 "intent": "order",
                 "subject": {"reference": f"Patient/{patient_id}"},
                 "code": {
-                    "coding": [
-                        {"system": LOINC_SYSTEM_URI, "code": code, "display": entry["display"]}
-                    ]
+                    "concept": {
+                        "coding": [
+                            {"system": LOINC_SYSTEM_URI, "code": code, "display": entry["display"]}
+                        ]
+                    }
                 },
                 "priority": priority,
                 "authoredOn": timestamp,
@@ -267,11 +295,14 @@ class EhrState:
             task["status"] = "accepted"
         elif decision["decision"] == "clarify":
             task["status"] = "on-hold"
-            task["statusReason"] = {"text": str(decision.get("question", ""))}
+            if question := decision.get("question"):
+                task["statusReason"] = {"concept": {"text": str(question)}}
             self._expected_replies[task["id"]] = str(decision.get("expected_reply", "")).casefold()
         else:
             task["status"] = "rejected"
-            task["statusReason"] = {"text": str(decision.get("reason", "Request not approved."))}
+            task["statusReason"] = {
+                "concept": {"text": str(decision.get("reason") or "Request not approved.")}
+            }
         task["lastModified"] = timestamp
         return self.store.update("Task", str(task["id"]), task)
 
@@ -282,10 +313,12 @@ class EhrState:
         expected = self._expected_replies.pop(task_id, "")
         if expected and expected in text.casefold():
             task["status"] = "accepted"
-            task["statusReason"] = {"text": "Clarification received."}
+            task["statusReason"] = {"concept": {"text": "Clarification received."}}
         else:
             task["status"] = "rejected"
-            task["statusReason"] = {"text": "The reply did not answer the clarification."}
+            task["statusReason"] = {
+                "concept": {"text": "The reply did not answer the clarification."}
+            }
         task["lastModified"] = self._tick()
         return self.store.update("Task", task_id, task)
 

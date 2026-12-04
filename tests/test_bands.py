@@ -196,11 +196,17 @@ def test_report_band_and_skeleton_sections():
         "| --- | ---: | ---: | ---: | ---: |",
         "| public | 4 | 0 | 0.000 | 0.500 |",
         "",
-        "Limit: 0.050 per split.",
+        "Limit: 0.050 per split after excluding declared variants.",
+        "",
+        "| Family | Unique hashes | Repeated hashes | Tasks sharing a hash | "
+        "Tasks duplicated outside variant group |",
+        "| --- | ---: | ---: | ---: | ---: |",
+        "| `claims` | 1 | 0 | 0 | 0 |",
+        "| `document_fhir` | 2 | 1 | 2 | 0 |",
     ]
 
 
-def test_bands_command_writes_and_checks_task_files(tmp_path):
+def test_bands_command_writes_and_checks_task_files(tmp_path, capsys):
     tasks_dir = tmp_path / "tasks"
     family_dir = tasks_dir / "document_fhir"
     family_dir.mkdir(parents=True)
@@ -218,6 +224,7 @@ def test_bands_command_writes_and_checks_task_files(tmp_path):
     )
 
     assert maintenance.bands(tasks_dir, None, models=None, check=True) == 0
+    assert "0 calibrated; 2 uncalibrated." in capsys.readouterr().out
     assert maintenance.bands(tasks_dir, results.parent, models=None, check=True) == 1
     assert maintenance.bands(tasks_dir, results.parent, models=None, check=False) == 0
 
@@ -249,7 +256,8 @@ def test_heldout_scenario_groups_are_new():
         Path(__file__).resolve().parents[1]
         / "src"
         / "charcot_gym"
-        / "synth"
+        / "data"
+        / "families"
         / "heldout_scenarios.json"
     )
     groups = set(json.loads(scenario_config.read_text()))

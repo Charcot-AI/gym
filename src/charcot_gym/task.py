@@ -212,6 +212,7 @@ class Task(BaseModel):
     verifier: str = Field(min_length=1)
     max_steps: int = Field(gt=0)
     seed: int = 0
+    parameters_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     review: TaskReview = Field(default_factory=TaskReview)
     case: ClinicalCase | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)

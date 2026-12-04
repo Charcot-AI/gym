@@ -7,8 +7,8 @@ import pytest
 from quality import _case_events_refute_leader, _case_leaks, _case_pivots
 
 from charcot_gym import Task, load_tasks
-from charcot_gym.synth import clinical_reasoning
-from charcot_gym.synth.clinical_reasoning import (
+from charcot_gym.tasks.families import clinical_reasoning
+from charcot_gym.tasks.families.clinical_reasoning import (
     case_fingerprint,
     generate_clinical_reasoning_tasks,
     load_illness_scripts,

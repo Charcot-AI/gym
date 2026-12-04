@@ -10,13 +10,8 @@ from typing import Any
 from quality import PUBLIC_SETS
 
 from charcot_gym import ClinicalEnv, Submit, Task, ToolCall, load_tasks
-from charcot_gym.oracle import _observation_correction, _observations
-from charcot_gym.synth.hard_multimodal import (
-    _fax_number,
-    _footer_issuer,
-    _paginate,
-    render_page,
-)
+from charcot_gym.surfaces.scanned_pages import _fax_number, _footer_issuer, _paginate, render_page
+from charcot_gym.tasks.reference import _observation_correction, _observations
 
 ROOT = Path(__file__).resolve().parents[1]
 
