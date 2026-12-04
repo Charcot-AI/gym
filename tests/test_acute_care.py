@@ -225,3 +225,26 @@ def test_text_only_monitoring_plan_earns_no_coded_plan_credit() -> None:
     assert all(check.passed for check in score.checks)
     assert score.components["management"] == 0.0
     assert score.value == 0.75
+
+
+def test_explicit_first_rank_outranks_an_unranked_alternative() -> None:
+    task = TASKS[0]
+    triage, acquire, stabilize, (management,) = oracle_turns(task)
+    alternate = {"code": "R69", "status": "differential"}
+    ranked = ToolCall(
+        name=management.name,
+        arguments=management.arguments
+        | {
+            "differential": [alternate, *management.arguments["differential"]],
+        },
+    )
+    env = ClinicalEnv([task])
+    env.reset(task.id, seed=task.seed)
+    for call in (*triage, *acquire, *stabilize, ranked):
+        step = env.step(call)
+        assert "error" not in step.info
+        assert not step.done
+    env.step(Submit())
+    score = env.score()
+    assert score.components["diagnosis"] == score.components["grounding"] == 1.0
+    assert score.value == 1.0

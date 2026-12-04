@@ -139,11 +139,10 @@ def _seen_before_intervention(episode: _Episode, fact: str, treatment: int) -> b
 
 def _credits(case: ClinicalCase, episode: _Episode, timing: float) -> dict[str, float]:
     management, _ = episode.assessments.get("management", ({}, {}))
-    leaders = [
-        row
-        for row in management.get("differential", [])
-        if row.get("rank", 1) == 1 and row["status"] != "refuted"
-    ]
+    active = [row for row in management.get("differential", []) if row["status"] != "refuted"]
+    leaders = [row for row in active if row.get("rank") == 1]
+    if len(active) == 1 and "rank" not in active[0]:
+        leaders = active
     diagnosis = (
         len(leaders) == 1
         and leaders[0]["code"] == case.gold.diagnosis.code
