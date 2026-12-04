@@ -381,17 +381,17 @@ def test_mixed_submit_batch_honors_only_the_invalid_action_limit(
     assert result.trajectory[0]["info"]["invalid_actions"] == malformed_count
     tool_ids = [msg["tool_call_id"] for msg in result.messages if msg["role"] == "tool"]
     trajectory = Trajectory(TrajectoryEntry.model_validate(entry) for entry in result.trajectory)
+    assert result.status == "scored" and result.score is not None
+    assert replay(task, task.seed, trajectory) == result.score
     if malformed_count < 5:
-        assert result.status == "scored" and result.score is not None
         assert [entry["action"]["type"] for entry in result.trajectory] == [
             "invalid_submit_batch",
             "submit",
         ]
         assert result.trajectory[1]["info"]["submitted"]
         assert tool_ids == ["submit"]
-        assert replay(task, task.seed, trajectory) == result.score
     else:
-        assert result.status == "unscored" and result.score is None
+        assert result.score.value == 0.0 and not result.score.passed
         assert len(result.trajectory) == 1
         assert result.trajectory[0]["info"]["termination"] == "invalid_action_limit"
         assert tool_ids == []
