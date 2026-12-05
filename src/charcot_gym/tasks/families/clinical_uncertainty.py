@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from charcot_gym.uncertainty import FAMILY, REPEAT_TOOL
+from charcot_gym.uncertainty import seeded_draw as _draw
 
 SIMULATOR_VERSION = "1.0.0"
 SPLIT_VERSION = "public-1"
@@ -50,11 +51,6 @@ class Parameters:
         ("unaffordable-repeat", 0.50, 0.90, False),
     )
     outcome_risks: tuple[float, ...] = (0.2, 0.5, 0.8)
-
-
-def _draw(seed: int, label: str) -> float:
-    digest = hashlib.sha256(f"{seed}:{label}".encode()).digest()
-    return (int.from_bytes(digest[:8], "big") >> 11) / 2**53
 
 
 def _chart(task_id: str, day: date, lab: Lab, values: tuple[float, float, float]) -> dict[str, Any]:
