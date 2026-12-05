@@ -100,6 +100,53 @@ def test_create_validation_feedback(resource: dict[str, Any], path: str, code: s
     assert issue["diagnostics"].startswith(f"{path}:")
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "diagnostic"),
+    [
+        (
+            "verificationStatus",
+            "confirmed",
+            "Condition.verificationStatus: expected CodeableConcept object, got string",
+        ),
+        (
+            "category",
+            "problem-list-item",
+            "Condition.category: expected array of CodeableConcept, got string",
+        ),
+    ],
+)
+def test_create_type_mismatch_diagnostics_include_expected_and_actual(
+    field: str, value: str, diagnostic: str
+) -> None:
+    task = next(task for task in TASKS if task.id == "smoke-weight")
+    resource = {
+        "resourceType": "Condition",
+        "clinicalStatus": {"coding": [{"code": "active"}]},
+        "subject": {"reference": f"Patient/{task.gold['patient_id']}"},
+        "code": {"text": "Synthetic condition"},
+        field: value,
+    }
+    issues = validate_resource(resource)
+    (issue,) = [
+        item for item in issues if item["expression"] == [diagnostic.split(":", maxsplit=1)[0]]
+    ]
+    assert issue["diagnostics"] == diagnostic
+
+    env = ClinicalEnv([task])
+    env.reset(task.id)
+    assert env._store is not None
+    before = env._store.snapshot()
+    result = env.step(ToolCall(name="fhir_create", arguments={"resource": resource}))
+
+    assert not result.done and result.info["invalid_actions"] == 1
+    assert diagnostic in result.observation.result["error"]
+    assert diagnostic in [
+        outcome_issue["diagnostics"]
+        for outcome_issue in result.observation.result["operationOutcome"]["issue"]
+    ]
+    assert env._store.snapshot() == before
+
+
 def test_update_rejects_unknown_resource_type() -> None:
     task = next(task for task in TASKS if task.id == "smoke-weight")
     env = ClinicalEnv([task])

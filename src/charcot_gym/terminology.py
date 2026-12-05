@@ -84,50 +84,66 @@ TOKEN_PATTERN = re.compile(r"[\w*]+(?:[-/][\w*]+)*", re.UNICODE)
 
 
 def terminology_search(system: str, query: str, limit: int = 10) -> list[dict[str, Any]]:
-    """Prefer exact synonym matches, then search display and synonym tokens."""
+    """Prefer exact and prefix code matches before display and synonym matches."""
     if limit < 1:
         raise ValueError("limit must be a positive integer")
     query_tokens = _tokens(query)
     if not query_tokens:
         return []
-    entries = _entries()
-    exact_matches = [
+    normalized_query = query.strip().casefold()
+    entries = [entry for entry in _entries() if entry["system"] == system]
+    exact_code_matches = [
+        entry for entry in entries if entry["code"].casefold() == normalized_query
+    ]
+    prefix_code_matches = [
+        entry for entry in entries if entry["code"].casefold().startswith(normalized_query)
+    ]
+    exact_synonym_matches = [
         entry
         for entry in entries
-        if entry["system"] == system
-        and any(synonym.casefold() == query.strip().casefold() for synonym in entry["synonyms"])
+        if any(synonym.casefold() == normalized_query for synonym in entry["synonyms"])
     ]
-    search_entries = exact_matches or entries
+    text_matches = exact_synonym_matches or [
+        entry
+        for entry in entries
+        if query_tokens <= _tokens(" ".join([entry["display"], *entry["synonyms"]]))
+    ]
     matches = []
-    for entry in search_entries:
-        if entry["system"] != system:
+    seen: set[tuple[str, str]] = set()
+    for entry in [*exact_code_matches, *prefix_code_matches, *text_matches]:
+        key = (entry["system"], entry["code"])
+        if key in seen:
             continue
-        searchable = " ".join([entry["display"], *entry["synonyms"]])
-        if query_tokens <= _tokens(searchable):
-            today = date.today()
-            add_date = date.fromisoformat(entry["add_date"]) if entry.get("add_date") else None
-            termination_date = (
-                date.fromisoformat(entry["termination_date"])
-                if entry.get("termination_date")
-                else None
-            )
-            status = (
-                "active"
-                if (add_date is None or add_date <= today)
-                and (termination_date is None or today <= termination_date)
-                else "inactive"
-            )
-            matches.append(
-                {
-                    "system": entry["system"],
-                    "code": entry["code"],
-                    "display": entry["display"],
-                    "unit": entry.get("unit", ""),
-                    "status": status,
-                    "termination_date": termination_date.isoformat() if termination_date else None,
-                }
-            )
+        seen.add(key)
+        matches.append(
+            {
+                "system": entry["system"],
+                "code": entry["code"],
+                "display": entry["display"],
+                "unit": entry.get("unit", ""),
+                "status": _entry_status(entry),
+                "termination_date": (
+                    date.fromisoformat(entry["termination_date"]).isoformat()
+                    if entry.get("termination_date")
+                    else None
+                ),
+            }
+        )
     return matches[:limit]
+
+
+def _entry_status(entry: dict[str, Any]) -> str:
+    today = date.today()
+    add_date = date.fromisoformat(entry["add_date"]) if entry.get("add_date") else None
+    termination_date = (
+        date.fromisoformat(entry["termination_date"]) if entry.get("termination_date") else None
+    )
+    return (
+        "active"
+        if (add_date is None or add_date <= today)
+        and (termination_date is None or today <= termination_date)
+        else "inactive"
+    )
 
 
 def hcpcs_is_active_on(code: str, service_date: str) -> bool:

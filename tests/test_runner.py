@@ -127,7 +127,7 @@ class HangOnceTransport(httpx.AsyncBaseTransport):
             200,
             request=request,
             json={
-                "choices": [{"message": {"role": "assistant", "content": ""}}],
+                "choices": [{"message": {"role": "assistant", "content": "done"}}],
                 "provider": "router-test",
                 "usage": {},
             },
@@ -162,7 +162,7 @@ class BlockingModel(FakeModel):
         if self.calls == 2:
             self.second_started.set()
             self.release_second.wait(timeout=5)
-        return super().respond(messages)
+        return AIMessage(content="done")
 
 
 def task_for(family: str, split: str = "public") -> Any:
@@ -247,10 +247,102 @@ def test_noop_is_scored_zero_and_api_failure_is_errored() -> None:
     task = task_for("claims")
     no_op = run_episode(task, model_config("fake"), model=FakeModel())
     assert no_op.status == "scored" and no_op.score is not None and no_op.score.value == 0
-    assert no_op.turns == 1 and no_op.tool_calls == 0
+    assert no_op.turns == 5 and no_op.tool_calls == 0
+    assert no_op.termination == "invalid_action_limit"
     failed = run_episode(task, model_config("fake"), model=ErrorModel())
     assert failed.status == "errored" and failed.score is None
     assert failed.turns == 1 and failed.tool_calls == 0 and failed.providers == []
+    assert failed.termination == "api_error"
+
+
+def test_empty_turn_is_invalid_before_a_later_submit() -> None:
+    task = task_for("clinical_coding")
+    actions = oracle_tool_calls(task)
+    config = model_config("fake")
+    result = run_episode(
+        task,
+        config,
+        model=MultiTurnModel(
+            [
+                ([], "router-test"),
+                (actions, "router-test"),
+                ([("submit", {"answer": {}})], "router-test"),
+            ]
+        ),
+    )
+    submitted = run_episode(
+        task,
+        config,
+        model=MultiTurnModel(
+            [
+                (actions, "router-test"),
+                ([("submit", {"answer": {}})], "router-test"),
+            ]
+        ),
+    )
+
+    assert result.status == "scored" and result.score is not None
+    assert submitted.score is not None and result.score.value == submitted.score.value == 1.0
+    assert result.turns == 3
+    assert result.trajectory[0]["action"]["type"] == "invalid"
+    assert result.trajectory[0]["info"]["invalid_actions"] == 1
+    assert any(
+        message
+        == {
+            "role": "user",
+            "content": "Empty response. Call a tool, or call `submit` to finish.",
+        }
+        for message in result.messages
+    )
+    assert result.termination == "submitted"
+    assert result.failed_checks == [check.name for check in result.score.checks if not check.passed]
+    assert not result.failed_checks
+
+
+def test_five_empty_turns_stop_at_invalid_action_limit() -> None:
+    task = task_for("claims")
+    result = run_episode(
+        task,
+        model_config("fake"),
+        model=MultiTurnModel([([], "router-test")] * 5),
+    )
+
+    assert result.turns == 5
+    assert result.termination == "invalid_action_limit"
+    assert result.trajectory[-1]["info"]["invalid_actions"] == 5
+    assert result.score is not None
+    assert result.failed_checks == [check.name for check in result.score.checks if not check.passed]
+    assert result.failed_checks
+
+
+def test_empty_turns_honor_task_step_limit() -> None:
+    task = task_for("claims").model_copy(update={"max_steps": 2})
+    result = run_episode(
+        task,
+        model_config("fake"),
+        model=MultiTurnModel([([], "router-test")] * 2),
+    )
+
+    assert result.turns == 2
+    assert result.termination == "max_steps"
+    assert result.trajectory[-1]["info"]["invalid_actions"] == 2
+
+
+def test_nonempty_plain_text_still_submits() -> None:
+    class PlainTextModel(FakeModel):
+        def respond(self, messages: list[Any]) -> AIMessage:
+            return AIMessage(content="synthetic response")
+
+    result = run_episode(task_for("claims"), model_config("fake"), model=PlainTextModel())
+
+    assert result.termination == "submitted"
+    assert result.trajectory[-1]["action"] == {
+        "type": "submit",
+        "answer": {"response": "synthetic response"},
+    }
+    assert result.score is not None
+    assert result.failed_checks == [check.name for check in result.score.checks if not check.passed]
+    assert result.failed_checks
 
 
 @pytest.mark.parametrize("answer", ['{"codes": ["E11.9"]}', ["x"]])
@@ -727,6 +819,7 @@ def test_private_keep_episodes_writes_only_safe_record_fields(tmp_path: Path) ->
         "task_id_hash",
         "score",
         "status",
+        "termination",
         "failed_checks",
         "wall_time_s",
         "turns",
@@ -735,8 +828,9 @@ def test_private_keep_episodes_writes_only_safe_record_fields(tmp_path: Path) ->
     }
     assert record["task_id_hash"] != task.id
     assert isinstance(record["failed_checks"], list)
+    assert record["termination"] == "invalid_action_limit"
     assert record["wall_time_s"] > 0
-    assert record["turns"] == 1
+    assert record["turns"] == 5
     assert record["tool_calls"] == 0
     assert record["providers"] == []
     assert "task_id" not in record
@@ -772,6 +866,8 @@ def test_public_episode_record_includes_efficiency_metrics(tmp_path: Path) -> No
     assert record["turns"] == 1
     assert record["tool_calls"] == len(oracle_tool_calls(task)) + 1
     assert record["providers"] == ["router-test"]
+    assert record["termination"] == "submitted"
+    assert isinstance(record["failed_checks"], list)
     assert json.loads((output / "summary.json").read_text())["concurrency"] == 2
 
 
@@ -951,9 +1047,11 @@ def test_eval_cli_price_table_overrides_model_config(tmp_path: Path, monkeypatch
 
     class UnpricedModel(FakeModel):
         def respond(self, messages: list[Any]) -> AIMessage:
-            reply = assistant_message([], cost=0, provider=None, input_tokens=20, output_tokens=0)
-            del reply.response_metadata["cost"]
-            return reply
+            return AIMessage(
+                content="done",
+                usage_metadata={"input_tokens": 20, "output_tokens": 0, "total_tokens": 20},
+                response_metadata={"provider": None},
+            )
 
     monkeypatch.setattr(cli, "load_tasks", lambda _directory=None: [task])
     monkeypatch.setattr(
