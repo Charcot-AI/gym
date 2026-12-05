@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from charcot_gym.terminology import ICD10CM_SYSTEM_URI, terminology_search
+from charcot_gym.terminology import ICD10CM_SYSTEM_URI, UCUM_SYSTEM_URI, terminology_search
 
 
 def test_medication_only_condition_code_is_from_cms_subset() -> None:
@@ -25,3 +25,10 @@ def test_terminology_search_ranks_exact_and_prefix_codes() -> None:
     assert "E11.22" in codes
     assert len(codes) == len(set(codes))
     assert len(terminology_search(ICD10CM_SYSTEM_URI, "E11", limit=5)) <= 5
+
+
+def test_terminology_search_matches_ucum_percent_code() -> None:
+    matches = terminology_search(UCUM_SYSTEM_URI, "%")
+
+    assert matches and matches[0]["code"] == "%"
+    assert terminology_search(UCUM_SYSTEM_URI, "  ") == []

@@ -88,9 +88,9 @@ def terminology_search(system: str, query: str, limit: int = 10) -> list[dict[st
     if limit < 1:
         raise ValueError("limit must be a positive integer")
     query_tokens = _tokens(query)
-    if not query_tokens:
-        return []
     normalized_query = query.strip().casefold()
+    if not normalized_query:
+        return []
     entries = [entry for entry in _entries() if entry["system"] == system]
     exact_code_matches = [
         entry for entry in entries if entry["code"].casefold() == normalized_query
@@ -98,16 +98,19 @@ def terminology_search(system: str, query: str, limit: int = 10) -> list[dict[st
     prefix_code_matches = [
         entry for entry in entries if entry["code"].casefold().startswith(normalized_query)
     ]
-    exact_synonym_matches = [
-        entry
-        for entry in entries
-        if any(synonym.casefold() == normalized_query for synonym in entry["synonyms"])
-    ]
-    text_matches = exact_synonym_matches or [
-        entry
-        for entry in entries
-        if query_tokens <= _tokens(" ".join([entry["display"], *entry["synonyms"]]))
-    ]
+    if query_tokens:
+        exact_synonym_matches = [
+            entry
+            for entry in entries
+            if any(synonym.casefold() == normalized_query for synonym in entry["synonyms"])
+        ]
+        text_matches = exact_synonym_matches or [
+            entry
+            for entry in entries
+            if query_tokens <= _tokens(" ".join([entry["display"], *entry["synonyms"]]))
+        ]
+    else:
+        text_matches = []
     matches = []
     seen: set[tuple[str, str]] = set()
     for entry in [*exact_code_matches, *prefix_code_matches, *text_matches]:
