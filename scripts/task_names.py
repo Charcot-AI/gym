@@ -7,5 +7,6 @@ FAMILY_DISPLAY_NAMES = {
     "document_fhir": "Document → FHIR",
     "ehr_web": "Web EHR",
     "ips_summary": "IPS summary",
+    "pharma_uncertainty": "Pharma uncertainty",
     "smoke": "Smoke",
 }

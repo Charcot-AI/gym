@@ -4,8 +4,17 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Protocol
 
 from charcot_gym.uncertainty import ALPHA, Decision, LabInterval, best_decision, terminal_losses
+
+
+class Interval(Protocol):
+    @property
+    def lower(self) -> float: ...
+
+    @property
+    def upper(self) -> float: ...
 
 
 def pinball(prediction: float, actual: float, quantile: float) -> float:
@@ -13,7 +22,7 @@ def pinball(prediction: float, actual: float, quantile: float) -> float:
     return max(quantile * error, (quantile - 1) * error)
 
 
-def interval_score(interval: LabInterval, actual: float) -> float:
+def interval_score(interval: Interval, actual: float) -> float:
     return (2 / ALPHA) * (
         pinball(interval.lower, actual, ALPHA / 2) + pinball(interval.upper, actual, 1 - ALPHA / 2)
     )

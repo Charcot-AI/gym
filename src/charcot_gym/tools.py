@@ -14,7 +14,7 @@ from charcot_gym.surfaces.tool_spec import (
     ToolExecutionError,
     ToolSpec,
 )
-from charcot_gym.surfaces.uncertainty_tools import REPEAT_LAB
+from charcot_gym.surfaces.uncertainty_tools import READ_STUDY_TABLE, REPEAT_LAB
 from charcot_gym.task import Task
 
 
@@ -151,3 +151,4 @@ CORE_TOOLS = ToolRegistry()
 for _spec in (*clinical_tools.TOOLS, *document_inbox.TOOLS, *fhir_tools.TOOLS, *payer_portal.TOOLS):
     CORE_TOOLS.register(_spec)
 CORE_TOOLS.register(REPEAT_LAB)
+CORE_TOOLS.register(READ_STUDY_TABLE)
