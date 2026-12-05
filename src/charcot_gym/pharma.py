@@ -6,8 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 FAMILY = "pharma_uncertainty"
 READ_TOOL = "read_study_table"
+EFFECT_LIMIT = 100
 Count = Annotated[int, Field(strict=True, ge=0, le=1_000_000_000)]
-Effect = Annotated[float, Field(strict=True, ge=-100, le=100)]
+Effect = Annotated[float, Field(strict=True, ge=-EFFECT_LIMIT, le=EFFECT_LIMIT)]
 
 
 class EffectForecast(BaseModel):
