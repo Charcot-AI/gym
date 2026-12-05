@@ -152,6 +152,21 @@ def test_create_type_mismatch_diagnostics_include_expected_and_actual(
     assert env._store.snapshot() == before
 
 
+def test_unknown_root_element_keeps_its_path() -> None:
+    resource = {
+        "resourceType": "Condition",
+        "clinicalStatus": {"coding": [], "root": 1},
+        "subject": {"reference": "Patient/synthetic"},
+        "code": {"text": "Synthetic condition"},
+    }
+
+    assert any(
+        issue["expression"] == ["Condition.clinicalStatus.root"]
+        and issue["diagnostics"] == "Condition.clinicalStatus.root: unknown element"
+        for issue in validate_resource(resource)
+    )
+
+
 def test_update_rejects_unknown_resource_type() -> None:
     task = next(task for task in TASKS if task.id == "smoke-weight")
     env = ClinicalEnv([task])

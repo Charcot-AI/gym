@@ -54,12 +54,12 @@ def validate_resource(
     except ValidationError as error:
         issues = []
         for issue in error.errors(include_url=False, include_context=False, include_input=False):
+            kind = issue["type"]
             path = resource_type
             for part in issue["loc"]:
-                if part == "root":
+                if part == "root" and kind != "extra_forbidden":
                     continue
                 path += f"[{part}]" if isinstance(part, int) else f".{part}"
-            kind = issue["type"]
             is_structure = kind in {
                 "extra_forbidden",
                 "missing",
