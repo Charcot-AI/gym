@@ -25,15 +25,16 @@ class Lab:
     unit: str
     threshold: float
     step: float
+    precision: int
 
 
 @dataclass(frozen=True)
 class Parameters:
     """Replaceable synthetic simulator defaults."""
 
-    a1c: Lab = Lab("HbA1c", "4548-4", "%", 7.0, 0.23)
-    creatinine: Lab = Lab("Serum creatinine", "2160-0", "mg/dL", 0.3, 0.08)
-    egfr: Lab = Lab("eGFR", "98979-8", "mL/min/{1.73_m2}", 60, 3)
+    a1c: Lab = Lab("HbA1c", "4548-4", "%", 7.0, 0.2, 1)
+    creatinine: Lab = Lab("Serum creatinine", "2160-0", "mg/dL", 0.3, 0.08, 2)
+    egfr: Lab = Lab("eGFR", "98979-8", "mL/min/{1.73_m2}", 60, 3, 1)
     lab_window_days: int = 90
     condition_window_days: int = 180
     condition_code: str = "I48"
@@ -57,7 +58,11 @@ def _draw(seed: int, label: str) -> float:
 
 
 def _chart(task_id: str, day: date, lab: Lab, values: tuple[float, float, float]) -> dict[str, Any]:
-    patient = {"resourceType": "Patient", "id": task_id}
+    patient = {
+        "resourceType": "Patient",
+        "id": task_id,
+        "birthDate": day.replace(year=day.year - 60).isoformat(),
+    }
     encounter = {
         "resourceType": "Encounter",
         "id": task_id,
@@ -120,7 +125,8 @@ def _task(seed: int, index: int, case: _Scenario, parameters: Parameters) -> dic
         latest_creatinine + lab.threshold if scenario == "creatinine-worsening" else lab.threshold
     )
     history = tuple(
-        round(center + lab.step * (probability * 4 - 2 + offset), 2) for offset in (-0.3, 0.2, 0.0)
+        round(center + lab.step * (probability * 4 - 2 + offset), lab.precision)
+        for offset in (-0.3, 0.2, 0.0)
     )
     history = (
         (history[0], history[1], latest_creatinine)
@@ -146,7 +152,9 @@ def _task(seed: int, index: int, case: _Scenario, parameters: Parameters) -> dic
             "test_cost": parameters.test_cost,
             "budget": parameters.budget if affordable else 0,
         }
-        values = [round(center + lab.step * offset, 2) for offset in (-3, -2, -1, 1, 2, 3)]
+        values = [
+            round(center + lab.step * offset, lab.precision) for offset in (-3, -2, -1, 1, 2, 3)
+        ]
         jitter = int(_draw(seed, "measurement") * 3)
         gold.update(
             values=values,
@@ -212,7 +220,9 @@ def _task(seed: int, index: int, case: _Scenario, parameters: Parameters) -> dic
                 realized = int(code is not None)
             else:
                 direction = -1 if high == (scenario == "egfr-worsening") else 1
-                value = round(center + direction * lab.step * (1 + _draw(seed, "measurement")), 2)
+                value = round(
+                    center + direction * lab.step * (1 + _draw(seed, "measurement")), lab.precision
+                )
                 gold["follow_up_value"] = value
                 realized = int(value < center if scenario == "egfr-worsening" else value >= center)
             gold["realized"] = realized
