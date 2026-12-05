@@ -56,6 +56,8 @@ def validate_resource(
         for issue in error.errors(include_url=False, include_context=False, include_input=False):
             path = resource_type
             for part in issue["loc"]:
+                if part == "root":
+                    continue
                 path += f"[{part}]" if isinstance(part, int) else f".{part}"
             kind = issue["type"]
             is_structure = kind in {
@@ -101,6 +103,8 @@ def _type_mismatch_message(
     current_value: Any = resource
     annotation: Any = None
     for part in location:
+        if part == "root":
+            continue
         if isinstance(part, int):
             if not isinstance(current_value, list) or part >= len(current_value):
                 return None

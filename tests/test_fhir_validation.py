@@ -113,10 +113,15 @@ def test_create_validation_feedback(resource: dict[str, Any], path: str, code: s
             "problem-list-item",
             "Condition.category: expected array of CodeableConcept, got string",
         ),
+        (
+            "verificationStatus",
+            [{"coding": []}],
+            "Condition.verificationStatus: expected CodeableConcept object, got array",
+        ),
     ],
 )
 def test_create_type_mismatch_diagnostics_include_expected_and_actual(
-    field: str, value: str, diagnostic: str
+    field: str, value: Any, diagnostic: str
 ) -> None:
     task = next(task for task in TASKS if task.id == "smoke-weight")
     resource = {
