@@ -146,6 +146,16 @@ def test_columns_follow_task_model_fields() -> None:
     assert [column.name for column in COLUMNS] == [*Task.model_fields, "images"]
 
 
+def test_uncertainty_is_in_the_local_card_but_cannot_be_pushed() -> None:
+    tasks = [task for task in PUBLIC_TASKS if task.family == "clinical_uncertainty"]
+    assert tasks
+    assert "| Clinical uncertainty | Forecasts labs" in hf_datasets.render_card(
+        tasks, repo_id="charcot-ai/gym", version=hf_datasets.project_version()
+    )
+    with pytest.raises(ValueError, match="can be built locally only"):
+        hf_datasets.push_dataset("charcot-ai/gym", public=True)
+
+
 def test_public_dataset_round_trip_and_oracle(tmp_path: Path) -> None:
     write_dataset(PUBLIC_TASKS, tmp_path, split_name="public", tasks_dir=None)
     parquet_path = tmp_path / "data" / "public-00000-of-00001.parquet"
