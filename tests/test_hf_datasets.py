@@ -371,3 +371,32 @@ def test_verify_rejects_card_that_differs_from_generated_card(
             "charcot-ai/gym",
             f"v{hf_datasets.project_version()}",
         )
+
+
+def test_verify_uses_only_publishable_tasks_and_card(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    published = next(
+        task for task in PUBLIC_TASKS if task.family == "claims" and task.modality == "text"
+    )
+    local_only = next(
+        task for task in PUBLIC_TASKS if task.family == hf_datasets.UNCERTAINTY_FAMILY
+    )
+    repo_id = "charcot-ai/gym"
+    version = hf_datasets.project_version()
+    card = hf_datasets.render_card([published], repo_id=repo_id, version=version)
+    assert hf_datasets.UNCERTAINTY_FAMILY not in card
+    readme = tmp_path / "README.md"
+    readme.write_text(card, encoding="utf-8")
+    rows = [hf_datasets.task_row(published, None)]
+    monkeypatch.setenv("HF_TOKEN", "test-token")
+    monkeypatch.setattr(hf_datasets, "load_tasks", lambda: [published, local_only])
+    monkeypatch.setattr(datasets, "load_dataset", lambda *args, **kwargs: rows)
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", lambda *args, **kwargs: readme)
+    monkeypatch.setattr(hf_datasets, "wait_for_viewer", lambda *_: None)
+
+    assert hf_datasets.verify_dataset(repo_id, f"v{version}") == 0
+
+    rows.append(hf_datasets.task_row(local_only, None))
+    with pytest.raises(ValueError, match="dataset tasks differ"):
+        hf_datasets.verify_dataset(repo_id, f"v{version}")
