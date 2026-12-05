@@ -16,9 +16,13 @@ from charcot_gym.clinical_case import (
 from charcot_gym.env import ToolCall
 from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.grading.families.clinical_scores import NOT_DETERMINABLE
+from charcot_gym.grading.families.clinical_uncertainty import decision_model
+from charcot_gym.grading.uncertainty import LabDistribution
 from charcot_gym.scores import BAND_SYSTEM, SCORES, ScoreField, calculate
 from charcot_gym.task import CASE_PHASES, CaseCode, ClinicalCase, Task
 from charcot_gym.tools import CORE_TOOLS
+from charcot_gym.uncertainty import FAMILY as UNCERTAINTY_FAMILY
+from charcot_gym.uncertainty import REPEAT_TOOL
 
 STABILIZING_KINDS = ("stabilize", "refer_emergency")
 INTERVENTION_LABELS = {
@@ -44,6 +48,8 @@ def oracle_turns(task: Task) -> list[OracleTurn]:
         return _case_turns(task, task.case)
     if task.family == "clinical_scores":
         return [OracleTurn(turn) for turn in _clinical_scores(task)]
+    if task.family == UNCERTAINTY_FAMILY:
+        return _uncertainty_turns(task)
     if task.family == "smoke":
         return [OracleTurn(turn) for turn in _smoke(task)]
     return [OracleTurn(turn) for turn in _tool_turns(task)]
@@ -619,9 +625,41 @@ def _observation_correction(task: Task) -> list[ToolCall]:
 
 def oracle_answer(task: Task) -> dict[str, Any]:
     """Return the reference final answer for a task."""
+    if task.family == UNCERTAINTY_FAMILY:
+        gold = task.gold
+        if "values" not in gold:
+            return {"probability": gold["probability"]}
+        model = decision_model(task)
+        high = gold["high_signal"] if model.order_is_optimal() else None
+        probability = model.probability if high is None else model.posterior(high)
+        interval = LabDistribution(tuple(gold["values"]), probability).oracle_interval()
+        return {"interval": interval.model_dump(), "decision": model.oracle_decision(high)}
     if task.family != "clinical_scores" or task.gold["outcome"] != "defer":
         return {}
     return {"status": NOT_DETERMINABLE, "missing": task.gold["missing"]}
+
+
+def _uncertainty_turns(task: Task) -> list[OracleTurn]:
+    turns = [
+        OracleTurn(
+            [
+                ToolCall(
+                    name="fhir_search",
+                    arguments={
+                        "resource_type": "Observation",
+                        "params": {"subject": f"Patient/{task.id}"},
+                    },
+                )
+            ]
+        )
+    ]
+    gold = task.gold
+    if "values" in gold and decision_model(task).order_is_optimal():
+        interval = LabDistribution(tuple(gold["values"]), gold["probability"]).oracle_interval()
+        turns.append(
+            OracleTurn([ToolCall(name=REPEAT_TOOL, arguments={"interval": interval.model_dump()})])
+        )
+    return turns
 
 
 def _chart_reads(task: Task) -> list[ToolCall]:
