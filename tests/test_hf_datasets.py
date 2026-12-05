@@ -387,19 +387,18 @@ def test_verify_rejects_card_that_differs_from_generated_card(
         )
 
 
+@pytest.mark.parametrize("family", [hf_datasets.UNCERTAINTY_FAMILY, hf_datasets.PHARMA_FAMILY])
 def test_verify_uses_only_publishable_tasks_and_card(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, family: str
 ) -> None:
     published = next(
         task for task in PUBLIC_TASKS if task.family == "claims" and task.modality == "text"
     )
-    local_only = next(
-        task for task in PUBLIC_TASKS if task.family == hf_datasets.UNCERTAINTY_FAMILY
-    )
+    local_only = next(task for task in PUBLIC_TASKS if task.family == family)
     repo_id = "charcot-ai/gym"
     version = hf_datasets.project_version()
     card = hf_datasets.render_card([published], repo_id=repo_id, version=version)
-    assert hf_datasets.UNCERTAINTY_FAMILY not in card
+    assert family not in card
     readme = tmp_path / "README.md"
     readme.write_text(card, encoding="utf-8")
     rows = [hf_datasets.task_row(published, None)]
