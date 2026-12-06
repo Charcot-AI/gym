@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import re
-import time
 from math import sqrt
 from random import Random
 from statistics import NormalDist, correlation, mean, median, stdev
+from time import monotonic
 from typing import Any
 
 from charcot_gym.env import ClinicalEnv, Submit, ToolCall
 from charcot_gym.grading.uncertainty import DecisionModel
 from charcot_gym.pharma import FAMILY as PHARMA_FAMILY
 from charcot_gym.pharma import READ_TOOL
+from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.runner.episode import EpisodeResult
+from charcot_gym.runner.model import EpisodeDeadlineError
 from charcot_gym.surfaces.epicl_posterior import central_interval, joint_draws
 from charcot_gym.task import Task
 from charcot_gym.uncertainty import ALPHA, FAMILY, REPEAT_TOOL, Decision
@@ -38,37 +40,58 @@ def baseline_supports(task: Task, baseline: str) -> bool:
     return baseline in BASELINES
 
 
-def run_baseline_episode(task: Task, baseline: str, attempt: int = 1) -> EpisodeResult:
+def run_baseline_episode(
+    task: Task, baseline: str, attempt: int = 1, *, episode_timeout_s: float = EPISODE_TIMEOUT
+) -> EpisodeResult:
     """Execute the policy's tool actions and submit through the regular verifier."""
     if not baseline_supports(task, baseline):
         raise ValueError("The baseline does not support this task.")
-    started = time.monotonic()
+    if episode_timeout_s <= 0:
+        raise ValueError("episode_timeout_s must be positive")
+    started = monotonic()
+    deadline = started + episode_timeout_s
+
+    def check_deadline() -> None:
+        if monotonic() >= deadline:
+            raise EpisodeDeadlineError("episode deadline exceeded")
+
     env = ClinicalEnv([task])
     env.reset(task.id, seed=task.seed)
-    if task.family == FAMILY:
-        answer = _clinical(env, task.prompt, task.id, baseline)
-    else:
-        study = _read(env, READ_TOOL)
-        answer = (
-            _effect(study["arms"], baseline == "epicl")
-            if "arms" in study
-            else _cohort(study, task.prompt, baseline)
-        )
-    env.step(Submit(answer=answer))
+    error = None
+    try:
+        check_deadline()
+        if task.family == FAMILY:
+            answer = _clinical(env, task.prompt, task.id, baseline)
+        else:
+            study = _read(env, READ_TOOL)
+            answer = (
+                _effect(study["arms"], baseline == "epicl")
+                if "arms" in study
+                else _cohort(study, task.prompt, baseline)
+            )
+        check_deadline()
+        env.step(Submit(answer=answer))
+        score = env.score()
+        check_deadline()
+    except EpisodeDeadlineError as exc:
+        score = None
+        error = str(exc)
     trajectory = [entry.model_dump(mode="json") for entry in env.trajectory.entries]
     return EpisodeResult(
         task=task,
         attempt=attempt,
-        status="scored",
-        score=env.score(),
+        status="errored" if error else "scored",
+        score=score,
         usage={"prompt_tokens": 0, "completion_tokens": 0},
         cost_usd=0.0,
-        wall_time_s=time.monotonic() - started,
+        wall_time_s=monotonic() - started,
         turns=len(trajectory),
-        tool_calls=len(trajectory) - 1,
+        tool_calls=sum(entry["action"]["type"] == "tool" for entry in trajectory),
         providers=[],
         trajectory=trajectory,
         messages=[],
+        error=error,
+        error_kind="episode_deadline" if error else None,
     )
 
 

@@ -205,7 +205,13 @@ def evaluate(  # noqa: PLR0913
                     except StopIteration:
                         break
                     if baseline is not None:
-                        future = pool.submit(run_baseline_episode, task, baseline, attempt)
+                        future = pool.submit(
+                            run_baseline_episode,
+                            task,
+                            baseline,
+                            attempt,
+                            episode_timeout_s=episode_timeout_s,
+                        )
                     else:
                         future = pool.submit(
                             run_episode,

@@ -5,6 +5,7 @@ import pytest
 
 from charcot_gym.cli import main
 from charcot_gym.env import ClinicalEnv, ToolCall
+from charcot_gym.runner import uncertainty_baselines
 from charcot_gym.runner.uncertainty_baselines import run_baseline_episode
 from charcot_gym.surfaces.epicl_posterior import POSTERIOR_TOOL
 from charcot_gym.task import Task, load_tasks
@@ -64,6 +65,35 @@ def test_baseline_eval_is_a_replayable_leaderboard_submission(
     capsys.readouterr()
     assert main(["replay", episode["task_id"], str(run / episode["trajectory_path"])]) == 0
     assert json.loads(capsys.readouterr().out)["value"] == episode["score"]
+
+
+def test_baseline_eval_does_not_score_an_expired_episode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = iter((0.0, 0.0, 2.0, 2.0))
+    monkeypatch.setattr(uncertainty_baselines, "monotonic", lambda: next(clock))
+    assert (
+        main(
+            [
+                "eval",
+                "--baseline",
+                "bayesian",
+                "--family",
+                "clinical_uncertainty",
+                "--tasks-per-family",
+                "1",
+                "--episode-timeout-s",
+                "1",
+                "--out",
+                str(tmp_path),
+            ]
+        )
+        == 0
+    )
+    episode = json.loads((tmp_path / "episodes.jsonl").read_text())
+    assert episode["error_kind"] == "episode_deadline"
+    assert episode["status"] == "errored"
+    assert episode["score"] is None
 
 
 def test_epicl_tool_aggregates_aligned_draws(uncertainty_tasks: list[Task]) -> None:
