@@ -34,7 +34,9 @@ def test_bayesian_baseline_submits_valid_forecasts(
     assert run_baseline_episode(task, "bayesian").trajectory == result.trajectory
 
 
-def test_baseline_eval_is_a_leaderboard_submission(tmp_path: Path) -> None:
+def test_baseline_eval_is_a_replayable_leaderboard_submission(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     run = tmp_path / "bayesian"
     leaderboard = tmp_path / "board"
     assert (
@@ -58,6 +60,10 @@ def test_baseline_eval_is_a_leaderboard_submission(tmp_path: Path) -> None:
     data = json.loads((leaderboard / "leaderboard.json").read_text())
     assert data["models"][0]["model"] == "baseline/bayesian"
     assert set(data["models"][0]["families"]) == {"clinical_uncertainty", "pharma_uncertainty"}
+    episode = json.loads((run / "episodes.jsonl").read_text().splitlines()[0])
+    capsys.readouterr()
+    assert main(["replay", episode["task_id"], str(run / episode["trajectory_path"])]) == 0
+    assert json.loads(capsys.readouterr().out)["value"] == episode["score"]
 
 
 def test_epicl_tool_aggregates_aligned_draws(uncertainty_tasks: list[Task]) -> None:
