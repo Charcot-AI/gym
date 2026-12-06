@@ -40,6 +40,7 @@ class DecisionModel:
     false_action_cost: float
     test_cost: float
     budget: float
+    missing_rate: float = 0.0
 
     @property
     def can_order(self) -> bool:
@@ -59,9 +60,14 @@ class DecisionModel:
         return terminal_losses(p, self.false_action_cost)
 
     def order_loss(self) -> float:
-        return self.test_cost + sum(
+        measured = sum(
             self.signal_probability(high) * min(self.losses(high).values())
             for high in (False, True)
+        )
+        return (
+            self.test_cost
+            + (1 - self.missing_rate) * measured
+            + self.missing_rate * min(self.losses().values())
         )
 
     def baselines(self) -> dict[str, float]:
@@ -77,8 +83,10 @@ class DecisionModel:
     def order_is_optimal(self) -> bool:
         return self.can_order and self.order_loss() < min(self.losses().values())
 
-    def decision_loss(self, decision: Decision, high: bool | None = None) -> float:
-        if high is None:
+    def decision_loss(
+        self, decision: Decision, high: bool | None = None, *, ordered: bool = False
+    ) -> float:
+        if high is None and not ordered:
             return self.losses()[decision]
         losses = self.losses(high)
         return self.order_loss() + (losses[decision] - min(losses.values()))

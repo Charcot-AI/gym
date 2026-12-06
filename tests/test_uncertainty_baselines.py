@@ -22,7 +22,14 @@ def uncertainty_tasks() -> list[Task]:
 
 
 @pytest.mark.parametrize(
-    "scenario", ["informative-repeat", "egfr-worsening", "null-effect", "dependent-sources"]
+    "scenario",
+    [
+        "next_a1c-persistent-drift",
+        "egfr-worsening-heldout-acute-shock",
+        "new-condition-persistent-drift",
+        "null-effect",
+        "dependent-sources",
+    ],
 )
 def test_bayesian_baseline_submits_valid_forecasts(
     uncertainty_tasks: list[Task], scenario: str
