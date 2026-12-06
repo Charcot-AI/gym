@@ -34,6 +34,7 @@ ehr-web = [
 ehr-web-vm = ["charcot-gym[ehr-web]", "e2b==2.67.1"]
 ehr-web-daytona = ["charcot-gym[ehr-web]", "daytona==0.234.1"]
 openenv = ["openenv-core==0.3.0"]
+epicl = ["epicl==0.1.0", "torch>=2.6"]
 langchain = [
     "langchain==1.4.6",
     "langchain-core==1.6.11",
@@ -43,6 +44,16 @@ langchain = [
 
 [project.scripts]
 charcot-gym = "charcot_gym.cli:main"
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [dependency-groups]
 dev = [
