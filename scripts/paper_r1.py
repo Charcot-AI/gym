@@ -302,6 +302,9 @@ def tabulate(rows: list[dict[str, Any]], registry: dict[str, Any]) -> dict[str, 
             families[family] = {
                 "tasks": len(cells),
                 "episodes": sum(len(runs) for runs in cells.values()),
+                "cost_usd": round(
+                    sum(row["cost_usd"] for row in model_rows if row["family"] == family), 4
+                ),
                 **{metric: _bootstrap(cells, metric, rng) for metric in METRICS},
             }
         summary["models"].append(
@@ -348,7 +351,7 @@ def write_tables(summary: dict[str, Any], out: Path) -> None:
                         family,
                         str(cells["tasks"]),
                         str(cells["episodes"]),
-                        str(model["cost_usd"]),
+                        str(cells["cost_usd"]),
                         *values,
                     ]
                 )
