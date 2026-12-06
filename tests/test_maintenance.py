@@ -55,6 +55,21 @@ def test_all_packaged_public_tasks_carry_canary():
     assert [t.id for t in load_tasks() if t.split == "public" and t.canary != PUBLIC_CANARY] == []
 
 
+def test_blocked_term_check_allows_paper_data_attribution_only(tmp_path, monkeypatch):
+    monkeypatch.setattr(maintenance, "ROOT", tmp_path)
+    paper = tmp_path / "paper"
+    paper.mkdir()
+    name = "V" + "oa"
+    attribution = f"Aggregates from {name} production EHRs."
+    (paper / "main.tex").write_text(f"{attribution}\n{name}\n", encoding="utf-8")
+    (paper / "other.tex").write_text(attribution, encoding="utf-8")
+
+    assert sorted(maintenance._blocked_term_findings()) == [
+        "paper/main.tex:2: blocked term",
+        "paper/other.tex:1: blocked term",
+    ]
+
+
 def test_pack_calibration_reports_versioned_intervals(tmp_path, monkeypatch, capsys):
     target = tmp_path / "targets.json"
     targets = {
