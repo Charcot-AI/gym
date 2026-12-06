@@ -380,6 +380,8 @@ def tables(args: argparse.Namespace) -> None:
     episodes = args.out / "episodes.jsonl"
     if args.runs is not None:
         rows = _episode_rows(args.runs, registry)
+        if not rows:
+            sys.exit(f"no runs found under {args.runs}")
         episodes.write_text(
             "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows), encoding="utf-8"
         )
