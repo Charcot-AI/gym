@@ -14,13 +14,18 @@ def test_display_reads_committed_summary(tmp_path):
 
     summary = json.loads(source.read_text(encoding="utf-8"))
     display = output.read_text(encoding="utf-8")
-    assert display.count(r"\RoneBrier{") == len(summary["models"])
-    assert display.count(r"\RoneCoverage{") == sum(
-        item["families"]["clinical_uncertainty"]["coverage"][0] is not None
-        for item in summary["models"]
-    )
-    for item in summary["models"]:
-        point, low, high = item["families"]["clinical_uncertainty"]["brier"]
-        assert f"{item['label']} & {point:.3f} [{low:.3f}, {high:.3f}]" in display
+    lines = display.splitlines()
+    models = sorted(summary["models"], key=lambda item: item["label"].casefold())
+    for item, line in zip(models, lines[1:], strict=False):
+        label, brier, coverage, _validity = line.split(" & ")
+        clinical = item["families"]["clinical_uncertainty"]
+        point, low, high = clinical["brier"]
+        assert label == item["label"]
+        assert brier == f"{point:.3f} [{low:.3f}, {high:.3f}]"
+        if clinical["coverage"][0] is None:
+            assert coverage == "--"
+        else:
+            point, low, high = (value * 100 for value in clinical["coverage"])
+            assert coverage == f"{point:.1f} [{low:.1f}, {high:.1f}]"
     baseline = summary["probability_baselines"]["uniform"]["brier"]
-    assert rf"\newcommand{{\RoneBaseline}}{{{baseline}}}" in display
+    assert lines[len(models) + 2] == rf"Constant 0.5 & {baseline:.3f} & -- & -- \\"

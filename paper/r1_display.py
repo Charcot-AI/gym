@@ -1,4 +1,4 @@
-"""Render the committed clinical summary as LaTeX table rows and plot data."""
+"""Render the committed clinical summary as LaTeX table rows."""
 
 import json
 import sys
@@ -13,12 +13,9 @@ def _interval(values, *, scale=1, digits=3):
 
 
 def _render(summary):
-    models = sorted(
-        summary["models"], key=lambda model: model["families"]["clinical_uncertainty"]["brier"][0]
-    )
+    models = sorted(summary["models"], key=lambda model: model["label"].casefold())
     rows = []
-    plot = []
-    for index, model in enumerate(models):
+    for model in models:
         label = model["label"]
         clinical = model["families"]["clinical_uncertainty"]
         brier = clinical["brier"]
@@ -35,27 +32,10 @@ def _render(summary):
             )
             + r" \\"
         )
-        plot.append(rf"\RoneLabel{{{index}}}{{{label}}}")
-        for panel, values in (("Brier", brier), ("Coverage", coverage)):
-            if values[0] is not None:
-                point, low, high = values
-                plot.append(rf"\Rone{panel}{{{index}}}{{{point}}}{{{low}}}{{{high}}}")
-
     baseline = summary["probability_baselines"]["uniform"]["brier"]
     rows.append(r"\midrule")
     rows.append(rf"Constant 0.5 & {baseline:.3f} & -- & -- \\")
-    return "\n".join(
-        [
-            r"\newcommand{\RoneRows}{%",
-            *rows,
-            "}",
-            r"\newcommand{\RonePoints}{%",
-            *plot,
-            "}",
-            rf"\newcommand{{\RoneBaseline}}{{{baseline}}}",
-            "",
-        ]
-    )
+    return "\n".join([r"\newcommand{\RoneRows}{%", *rows, "}", ""])
 
 
 if __name__ == "__main__":

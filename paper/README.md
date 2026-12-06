@@ -20,8 +20,8 @@ make -C paper bundle
 ```
 
 The Marimba build layout produces `paper/build/main.pdf` and an arXiv source
-bundle at `paper/build/arxiv-source.tar.gz`. The build generates table rows
-and plot data from [the committed summary](results/r1/summary.json).
+bundle at `paper/build/arxiv-source.tar.gz`. The build generates the
+preliminary table from [the committed summary](results/r1/summary.json).
 The bundle includes the generated LaTeX alongside the manuscript,
 references, style, and compiled bibliography, so it can compile without
 the generator or episode data. The CI paper job
