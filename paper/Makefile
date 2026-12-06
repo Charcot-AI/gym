@@ -3,6 +3,7 @@ PUBLIC_SOURCES := main.tex refs.bib neurips_2026.sty
 BUNDLE := build/arxiv-source.tar.gz
 
 .PHONY: all bundle clean
+.DELETE_ON_ERROR:
 
 all: $(PDF)
 
