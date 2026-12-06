@@ -48,6 +48,27 @@ jobs:
               assert not any(set(name.split("/")) & {"private", "internal"} for name in names)
           PY
 
+  paper:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install LaTeX
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y latexmk texlive-latex-extra texlive-fonts-recommended
+      - run: make -C paper bundle
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: gym-paper
+          path: |
+            paper/build/main.pdf
+            paper/build/arxiv-source.tar.gz
+          if-no-files-found: error
+
   unlocked-install:
     runs-on: ubuntu-latest
     permissions:
