@@ -51,7 +51,10 @@ def _complete(out: Path, selection: dict[str, Any]) -> bool:
 
 
 def _run_one(model: str, seed: int, cap: float, args: argparse.Namespace) -> tuple[float, int]:
-    out = args.runs / _safe(model) / f"seed-{seed}"
+    runs = args.runs
+    if args.tasks_per_family is not None:
+        runs = runs / f"pilot-{args.tasks_per_family}"
+    out = runs / _safe(model) / f"seed-{seed}"
     selection = {"tasks_per_family": args.tasks_per_family}
     if _complete(out, selection):
         return _spend(out), 0
@@ -426,7 +429,9 @@ def main() -> None:
     run_parser.add_argument("--concurrency", type=int, default=4)
     run_parser.add_argument("--budget-usd", type=float, required=True)
     run_parser.add_argument("--spent-usd", type=float, default=0.0, help="spend already used")
-    run_parser.add_argument("--tasks-per-family", type=int)
+    run_parser.add_argument(
+        "--tasks-per-family", type=int, help="pilot size; written under RUNS/pilot-N"
+    )
     tables_parser = commands.add_parser("tables", help="score episodes and write the tables")
     tables_parser.add_argument("--models", type=Path, default=RESULTS / "models.json")
     tables_parser.add_argument("--runs", type=Path, help="extract episodes from run outputs first")
