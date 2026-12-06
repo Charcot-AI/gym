@@ -66,6 +66,20 @@ class Trajectory:
                 raise ValueError(f"invalid trajectory line {line_number}") from error
         return cls(entries)
 
+    @classmethod
+    def from_recording(cls, content: str) -> Trajectory:
+        """Parse JSONL entries or a runner JSON artifact."""
+        try:
+            record = json.loads(content)
+        except json.JSONDecodeError:
+            return cls.from_jsonl(content)
+        if not isinstance(record, dict) or "trajectory" not in record:
+            return cls.from_jsonl(content)
+        entries = record["trajectory"]
+        if not isinstance(entries, list):
+            raise ValueError("runner trajectory must be an array")
+        return cls(TrajectoryEntry.model_validate(entry) for entry in entries)
+
     def actions(self) -> list[dict[str, Any]]:
         """Return detached action records for replay."""
         return [json.loads(json.dumps(entry.action)) for entry in self.entries]
@@ -88,7 +102,7 @@ def replay(  # noqa: PLR0913
     """Replay actions from a fresh reset and return the resulting score."""
     from charcot_gym.env import ClinicalEnv  # noqa: PLC0415
 
-    recorded = Trajectory.from_jsonl(trajectory) if isinstance(trajectory, str) else trajectory
+    recorded = Trajectory.from_recording(trajectory) if isinstance(trajectory, str) else trajectory
     environment = ClinicalEnv(
         [task],
         graders=graders or GRADERS,
