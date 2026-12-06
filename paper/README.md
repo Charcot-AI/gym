@@ -1,0 +1,27 @@
+# Charcot Gym uncertainty paper
+
+The manuscript is a draft for an arXiv preprint ahead of a planned NeurIPS
+2027 Datasets & Benchmarks submission. It uses the official [NeurIPS 2026
+Evaluations & Datasets template][template] in `eandd,preprint` mode because
+the 2027 template was unavailable when the draft was prepared. The vendored
+`neurips_2026.sty` differs from upstream only in trailing whitespace.
+Recheck the track name and submission format when the 2027 call opens.
+
+## Build
+
+Install Make, latexmk, and TeX Live with pdfLaTeX and BibTeX. On Ubuntu, the
+`latexmk`, `texlive-latex-extra`, and `texlive-fonts-recommended` packages
+provide the build dependencies.
+
+From the repository root:
+
+```sh
+make -C paper bundle
+```
+
+The Marimba build layout produces `paper/build/main.pdf` and an arXiv source
+bundle at `paper/build/arxiv-source.tar.gz`. The bundle contains only the
+manuscript, references, style, and compiled bibliography. The CI paper job
+builds both and uploads them as the `gym-paper` artifact.
+
+[template]: https://neurips.cc/Conferences/2026/CallForEvaluationsDatasets
