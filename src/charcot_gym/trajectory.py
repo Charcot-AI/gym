@@ -26,6 +26,14 @@ class TrajectoryEntry(BaseModel):
     observation_hash: str
     info: dict[str, Any]
 
+    @property
+    def assistant_turn(self) -> int | None:
+        """Return the turn used to replay this action, if recorded."""
+        turn = self.info.get("assistant_turn")
+        if turn is not None and type(turn) is not int:
+            raise ValueError("assistant_turn must be an integer")
+        return turn
+
 
 class Trajectory:
     """An ordered list of replayable environment actions and audit records."""
@@ -96,12 +104,12 @@ def replay(  # noqa: PLR0913
         patient_port=patient_port,
     )
     environment.reset(task.id, seed=seed)
-    for action in recorded.actions():
+    for entry, action in zip(recorded.entries, recorded.actions(), strict=True):
         if environment.done:
             if require_all_actions:
                 raise ValueError("trajectory contains actions after the episode ended")
             break
-        environment.step(_decode_action(action))
+        environment.step(_decode_action(action), assistant_turn=entry.assistant_turn)
     if not environment.done:
         return Score(
             value=0.0,

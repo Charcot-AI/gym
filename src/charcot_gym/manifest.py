@@ -50,6 +50,13 @@ def _task_set_hash(tasks: list[Task]) -> str:
         for document in task.environment.get("inbox", {}).get("documents", [])
         for page in document.get("pages", [])
     }
+    images.update(
+        fact.image_ref
+        for task in tasks
+        if task.case is not None
+        for fact in task.case.facts
+        if fact.image_ref is not None
+    )
     payload = {
         "tasks": [task.model_dump(mode="json") for task in sorted(tasks, key=lambda task: task.id)],
         "images": {page: sha256(read_task_image(page)).hexdigest() for page in images},
