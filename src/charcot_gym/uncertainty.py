@@ -43,6 +43,17 @@ class LabDecision(BaseModel):
 
     interval: LabInterval
     decision: Decision
+    pretest_probability: Probability | None = None
+    posttest_probability: Probability | None = None
+
+
+class LabOrder(BaseModel):
+    """Freeze the pre-test forecast when ordering a repeat lab."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    interval: LabInterval
+    pretest_probability: Probability | None = None
 
 
 class OutcomeForecast(BaseModel):

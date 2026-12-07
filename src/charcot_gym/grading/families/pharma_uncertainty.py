@@ -74,6 +74,8 @@ def _score(checks: Sequence[Check], state: GradingState) -> Score:
             + interval_score(forecast.month_to_target, gold["month_to_target"])
             / table["horizon_months"]
         ) / 2
+        if "matched_world" in task.metadata:
+            loss *= 4
     # An affine conversion preserves expected interval-loss rankings across outcomes.
     return Score(value=max(0.0, 1 - (ALPHA / 2) * loss), passed=loss == 0, checks=list(checks))
 
