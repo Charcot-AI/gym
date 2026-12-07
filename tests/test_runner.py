@@ -19,7 +19,7 @@ from langchain_core.runnables import RunnableLambda
 from charcot_gym import cli
 from charcot_gym.env import ClinicalEnv
 from charcot_gym.formats import project_sft_chat
-from charcot_gym.runner.episode import SUBMIT_SCHEMA, _image_data_uri, run_episode
+from charcot_gym.runner.episode import SUBMIT_SCHEMA, _image_data_uri, run_episode, submit_schema
 from charcot_gym.runner.evaluation import evaluate, public_pass_counts
 from charcot_gym.runner.leaderboard import build_leaderboard
 from charcot_gym.runner.metrics import (
@@ -30,7 +30,7 @@ from charcot_gym.runner.metrics import (
 )
 from charcot_gym.runner.model import ModelConfig, ModelSpec, load_model
 from charcot_gym.task import load_tasks
-from charcot_gym.tasks.reference import oracle_turns
+from charcot_gym.tasks.reference import oracle_answer, oracle_turns
 from charcot_gym.trajectory import Trajectory, TrajectoryEntry, replay
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1315,3 +1315,112 @@ def test_tool_messages_do_not_repeat_the_prompt_or_tool_schemas() -> None:
         assert set(payload) == {"step_count", "result"}
     assert result.messages[0]["content"].startswith(task.prompt)
     assert all(tools == [*initial.tools, SUBMIT_SCHEMA] for tools in client.sent)
+
+
+class TextModel(FakeModel):
+    def __init__(self, content: str) -> None:
+        self.content = content
+
+    def respond(self, messages: list[Any]) -> AIMessage:
+        return AIMessage(content=self.content)
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_confidence_is_opt_in_for_tool_and_text_submissions(enabled: bool) -> None:
+    task = task_for("claims")
+    config = model_config("fake", confidence=enabled)
+    answer = oracle_answer(task)
+    report = {"probability": 0.7}
+    tool = RecordingModel([])
+    tool.actions = [("submit", {"answer": answer, "confidence": report})]
+    tool_result = run_episode(task, config, model=tool)
+    text_result = run_episode(
+        task,
+        config,
+        model=TextModel(json.dumps({"answer": answer, "confidence": report})),
+    )
+    legacy = run_episode(task, model_config("fake"), model=TextModel(json.dumps(answer)))
+
+    assert tool.sent[0][-1] == submit_schema(confidence=enabled)
+    assert ("confidence" in tool.sent[0][-1]["function"]["parameters"]["properties"]) is enabled
+    assert tool_result.score is not None and legacy.score is not None
+    assert tool_result.score.value == legacy.score.value
+    assert tool_result.score.passed == legacy.score.passed
+    assert text_result.score is not None
+    if enabled:
+        assert text_result.score.value == legacy.score.value
+        for result in (tool_result, text_result):
+            assert result.score is not None and result.score.confidence is not None
+            assert result.score.confidence.probability == 0.7
+            assert result.trajectory[-1]["action"]["confidence"] == report
+    else:
+        assert tool_result.score.confidence is None and text_result.score.confidence is None
+        assert "confidence" not in tool_result.trajectory[-1]["action"]
+
+
+def test_confidence_panel_is_separate_from_correctness_and_ranking(tmp_path: Path) -> None:
+    tasks = [task_for("claims"), task_for("clinical_coding")]
+    reports = {tasks[0].id: {"probability": 0.95}}
+
+    class ConfidenceModel(FakeModel):
+        def respond(self, messages: list[Any]) -> AIMessage:
+            task = next(task for task in tasks if task.prompt in str(messages[0].content))
+            arguments: dict[str, Any] = {"answer": {"response": "unrelated"}}
+            if task.id in reports:
+                arguments["confidence"] = reports[task.id]
+            return assistant_message(
+                [("submit", arguments)], cost=0.0, provider=None, input_tokens=1, output_tokens=1
+            )
+
+    runs = {}
+    for enabled in (False, True):
+        out = tmp_path / ("confidence" if enabled else "legacy")
+        runs[enabled] = evaluate(
+            tasks,
+            model_config("openai/example", confidence=enabled),
+            split="public",
+            attempts=1,
+            concurrency=1,
+            max_cost_usd=None,
+            out_dir=out,
+            availability="api",
+            model=ConfidenceModel(),
+        )
+        (out / "submission.json").write_text(
+            json.dumps(
+                {
+                    "submitter": "A. Example",
+                    "organization": "Example",
+                    "submitted": "2026-04-01",
+                    "availability": "api",
+                }
+            )
+        )
+    legacy, reported = runs[False], runs[True]
+    assert "confidence" not in legacy
+    correctness = ("mean_score", "pass_rate", "pass_at_k", "ci_95")
+    for family, summary in legacy["families"].items():
+        for key in correctness:
+            assert summary[key] == reported["families"][family][key]
+    assert legacy["overall"]["mean_score"] == reported["overall"]["mean_score"]
+    assert reported["model"] == "openai/example+confidence"
+    families = reported["confidence"]["families"]
+    assert families["claims"]["scored"] == 1 and families["claims"]["missing"] == 0
+    assert families["claims"]["probability"]["confident_error_rate"] == 1.0
+    assert families["clinical_coding"]["missing"] == 1
+    assert families["clinical_coding"]["probability"]["brier"] is None
+    assert reported["confidence"]["overall"]["episodes"] == 2
+
+    board = build_leaderboard(
+        [tmp_path / "legacy", tmp_path / "confidence"],
+        tmp_path / "board",
+        split="public",
+        updated="2026-04-01",
+    )
+    ranked = {item["model"]: item for item in board["models"]}
+    assert "confidence" not in ranked["openai/example"]
+    assert ranked["openai/example+confidence"]["confidence"]["claims"]["brier"] == 0.9025
+    assert ranked["openai/example"]["overall"] == ranked["openai/example+confidence"]["overall"]
+    markdown = (tmp_path / "board" / "leaderboard.md").read_text()
+    assert "## Confidence" in markdown
+    assert "| openai/example+confidence | clinical_coding | 1 | 1 | 0 | 0 | 0 | n/a |" in markdown

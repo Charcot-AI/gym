@@ -40,6 +40,9 @@ class ModelConfig(BaseModel):
     price_table: dict[str, dict[str, float]] = Field(default_factory=dict)
     supports_images: bool = True
     tasks_dir: Path | None = None
+    confidence: bool = Field(
+        default=False, description="Offer the submit tool an optional confidence report."
+    )
 
 
 class EpisodeDeadlineError(TimeoutError):

@@ -48,6 +48,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     eval_parser.add_argument(
         "--epicl-tool", action="store_true", help="enable EpICL for public uncertainty chat tasks"
     )
+    eval_parser.add_argument(
+        "--confidence",
+        action="store_true",
+        help="let the agent report confidence and add a separate calibration panel",
+    )
     eval_parser.add_argument("--provider", default="openrouter")
     eval_parser.add_argument("--model", default="openai/gpt-4.1-mini")
     eval_parser.add_argument("--base-url")
@@ -118,6 +123,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "eval":
         if args.baseline and args.epicl_tool:
             parser.error("--epicl-tool is for chat model evaluations, not baselines")
+        if args.baseline and args.confidence:
+            parser.error("--confidence is for chat model evaluations, not baselines")
         if args.baseline or args.epicl_tool:
             if args.split != "public":
                 parser.error("uncertainty baselines and --epicl-tool require the public split")
@@ -190,6 +197,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "tasks_dir": args.tasks_dir,
                 }
             )
+        if args.confidence:
+            config = config.model_copy(update={"confidence": True})
         summary = evaluate(
             tasks,
             config,
