@@ -249,6 +249,39 @@ privacy guarantee. Any DP claim for released real metrics requires
 separate accounting.
 \todo{Record the approved aggregate schema and release accounting.}
 
+\section{Clinical Score and Statistical Baselines}
+
+\paragraph{Statistical baselines (v1.0).}
+Use training-fold prevalence as the reference for binary endpoints.
+For lab forecasts, center conformal prediction intervals on the last
+observed value (last value carried forward, LVCF), with residuals
+estimated from other patients \citep{angelopoulos2021conformal}.
+Compare this persistence rule with Bayesian posterior prediction and
+public EpICL \citep{braun2026epicl}, using only the pre-cutoff lab
+history shown to the frontier models. For admission and
+revascularization, fit regularized logistic regression separately
+with prompt-visible history and with additional structured EHR
+covariates. Keep the two information regimes separate in the report.
+
+\paragraph{Clinical scores (v1.1).}
+Use ICD-coded Charlson and Elixhauser comorbidity scores
+\citep{quan2005coding,vanwalraven2009elixhauser} as candidate
+predictors for 180-day admission, with logistic recalibration. Use
+PREVENT \citep{khan2024prevent} as a candidate predictor for 180-day
+revascularization, with horizon scaling followed by logistic
+recalibration. PREVENT was developed for longer-term cardiovascular
+events; the scaled score requires endpoint-specific validation.
+Keep the structured inputs for these clinical scores outside the
+model prompts and record abstentions for missing required inputs.
+
+Fit and recalibrate on patient-disjoint folds. Evaluate out-of-fold
+predictions against the same measured endpoints and apply the same
+scorer, population weights, and release rules as for the frontier
+models. Report paired comparisons on shared cases and disclose
+coverage separately for each baseline.
+\todo{Report discrimination, calibration, and interval performance
+where applicable, with uncertainty and baseline coverage.}
+
 \section{Parallel Clinical Decision Pilot}
 
 Two clinicians independently judge proposed actions using the
@@ -318,6 +351,7 @@ Bayesian comparison.}
     Synthetic R1-v2 & Public control with model and task coverage & TODO \\
     Simulator calibration & Default vs.\ DP-calibrated, matched tasks & TODO \\
     Held-out adaptation & Bayesian vs.\ recalibrated public EpICL vs.\ fine-tuned EpICL & TODO \\
+    Real-data baselines & Statistical and clinical-score comparisons by information regime & TODO \\
     Privacy sensitivity & Parameter and ranking stability under budget changes & TODO \\
     Clinical decision pilot & Agreement, adjudication and review time & TODO \\
     \bottomrule
