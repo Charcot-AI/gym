@@ -21,6 +21,7 @@ API = "https://api.runpod.io"
 GPU = "NVIDIA GeForce RTX 4090"
 IMAGE = "runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404"
 MAX_RATE = 1.50
+MIN_HOURS = 0.25
 MAX_HOURS = 3
 REPOSITORY = "https://github.com/Charcot-AI/gym.git"
 WATCHDOG = """
@@ -215,8 +216,9 @@ def main():
     parser.add_argument("--hours", type=float, default=1, help="pod lifetime, also the watchdog")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    if not 0 < args.hours <= MAX_HOURS:
-        parser.error(f"--hours must lie in (0, {MAX_HOURS}]")
+    # Pod bootstrap and the watchdog take minutes before training can start.
+    if not MIN_HOURS <= args.hours <= MAX_HOURS:
+        parser.error(f"--hours must lie in [{MIN_HOURS}, {MAX_HOURS}]")
     if not re.fullmatch("[0-9a-f]{40}", args.revision) or not 1 <= args.steps <= 3000:
         parser.error("use a full commit SHA and 1-3000 training steps")
     recipe = shlex.split(args.recipe)

@@ -54,3 +54,9 @@ def test_runpod_launcher_rejects_a_bad_recipe_before_billing(monkeypatch):
         )
         with pytest.raises(SystemExit):
             launcher.main()
+    monkeypatch.setattr(
+        "sys.argv",
+        ["x", "--branch", "b", "--revision", sha, "--out", "o.json", "--hours", "0.01"],
+    )
+    with pytest.raises(SystemExit):
+        launcher.main()
