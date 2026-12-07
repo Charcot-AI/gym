@@ -27,6 +27,8 @@ Latency, turn and tool-call percentiles use scored episodes only. Use
 `charcot-gym eval --help` for model, modality, timeout and cost options.
 The chat-completions runner supports text and image tasks; browser tasks use the
 separate Web EHR environment.
+Add `--confidence` to let the agent report a probability, interval or abstention
+with its answer; [Confidence](confidence.md) describes the separate calibration panel.
 
 ## Model config files
 

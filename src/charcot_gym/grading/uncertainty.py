@@ -22,9 +22,9 @@ def pinball(prediction: float, actual: float, quantile: float) -> float:
     return max(quantile * error, (quantile - 1) * error)
 
 
-def interval_score(interval: Interval, actual: float) -> float:
-    return (2 / ALPHA) * (
-        pinball(interval.lower, actual, ALPHA / 2) + pinball(interval.upper, actual, 1 - ALPHA / 2)
+def interval_score(interval: Interval, actual: float, *, alpha: float = ALPHA) -> float:
+    return (2 / alpha) * (
+        pinball(interval.lower, actual, alpha / 2) + pinball(interval.upper, actual, 1 - alpha / 2)
     )
 
 
