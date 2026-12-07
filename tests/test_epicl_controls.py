@@ -62,3 +62,13 @@ def test_bayesian_sweep_and_render_without_epicl(controls, monkeypatch, tmp_path
     assert "### Joint sum" in tables
     controls.main(["render", str(summary)])
     assert capsys.readouterr().out == tables
+
+
+def test_recalibration_preserves_nonnegative_cohort_support(controls):
+    np = pytest.importorskip("numpy")
+    draws = np.array([0.0, 4.0, 8.0])
+    cohort = controls.recalibrate(draws, 2, nonnegative=True)
+    clinical = controls.recalibrate(draws, 2, nonnegative=False)
+    np.testing.assert_array_equal(cohort, [0, 4, 12])
+    np.testing.assert_array_equal(clinical, [-4, 4, 12])
+    assert controls.metrics(cohort, draws)["width"] == 12

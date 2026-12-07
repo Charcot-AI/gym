@@ -236,6 +236,13 @@ def metrics(draw, truth, matched_width=None):
     return result
 
 
+def recalibrate(draw, factor, *, nonnegative):
+    """Scale around the median while preserving the support of cohort counts."""
+    center = np.quantile(draw, 0.5, method="inverted_cdf")
+    scaled = center + (draw - center) * factor
+    return np.maximum(0, scaled) if nonnegative else scaled
+
+
 def generate_worlds(count):
     """Generate clinical and cohort worlds with matching seed groups."""
     return {
@@ -314,8 +321,10 @@ def summarize(worlds, raw):
                 original = metrics(forecast, truth, b_hi - b_lo)
                 fold = fold_index(name) % 2
                 factor = factors[n, world.endpoint, track, fold]
-                center = float(np.quantile(forecast, 0.5, method="inverted_cdf"))
-                calibrated = metrics(center + (forecast - center) * factor, truth, b_hi - b_lo)
+                calibrated_draws = recalibrate(
+                    forecast, factor, nonnegative=world.endpoint == "cohort"
+                )
+                calibrated = metrics(calibrated_draws, truth, b_hi - b_lo)
                 for key, value in calibrated.items():
                     original[f"cal_{key}"] = value
                 original["factor"] = factor
