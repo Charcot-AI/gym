@@ -1,0 +1,64 @@
+import json
+import sys
+from importlib import import_module
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture
+def controls(monkeypatch):
+    pytest.importorskip("numpy")
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    return import_module("scripts.epicl_controls")
+
+
+def test_epicl_forecast_uses_aligned_joint_draws(controls, monkeypatch):
+    epicl = pytest.importorskip("epicl")
+    np = pytest.importorskip("numpy")
+    world = controls.cohort_world(0, paired=True)
+    calls = []
+    expected = np.arange(controls.PREDICTIVE_DRAWS * len(world.query)).reshape(
+        controls.PREDICTIVE_DRAWS, len(world.query)
+    )
+
+    def fit(self, features, labels):
+        assert self.device == "cpu"
+        assert self.n_estimators == 4
+        assert self.size == "small"
+        assert features.shape == (6, 2)
+        assert labels.shape == (6,)
+        return self
+
+    def sample_joint(self, query, *, n_samples, random_state):
+        assert query.shape == (9, 2)
+        assert n_samples == len(expected)
+        assert random_state == 0
+        calls.append(query)
+        return expected
+
+    monkeypatch.setattr(epicl.EpICLRegressor, "fit", fit)
+    monkeypatch.setattr(epicl.EpICLRegressor, "sample_joint", sample_joint)
+    joint = controls.forecast(world, 6, "small", 4)
+    assert len(calls) == 1
+    draws = {track: samples for track, samples, _ in controls.distributions(joint, world)}
+    np.testing.assert_array_equal(draws["row"], expected[:, 0])
+    np.testing.assert_array_equal(draws["total"], expected.sum(axis=1))
+
+
+def test_bayesian_sweep_and_render_without_epicl(controls, monkeypatch, tmp_path, capsys):
+    monkeypatch.setitem(sys.modules, "epicl", None)
+    controls.main(["sweep", "--bayes-only", "--worlds", "2", "--out", str(tmp_path)])
+    summary = tmp_path / "summary.json"
+    metrics = json.loads(summary.read_text(encoding="utf-8"))["metrics"]
+    for context in controls.CONTEXTS:
+        for track in ("row", "total"):
+            result = metrics[f"bayes-1|{context}|all|{track}"]
+            assert result["worlds"] == 10
+            assert result["coverage"] == result["matched"]
+            assert 0 <= result["cal_coverage"][0] <= 1
+            assert result["crps"][0] >= 0
+    tables = (tmp_path / "tables.md").read_text(encoding="utf-8")
+    assert "### Joint sum" in tables
+    controls.main(["render", str(summary)])
+    assert capsys.readouterr().out == tables
