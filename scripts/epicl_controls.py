@@ -391,6 +391,8 @@ def cluster_estimate(clusters, key):
     sums = np.array([sum(group) for group in values])
     sizes = np.array([len(group) for group in values])
     mean_value = sums.sum() / sizes.sum()
+    if len(sizes) < 2:
+        return float(mean_value), None
     return float(mean_value), float(
         np.std(sums - sizes * mean_value, ddof=1) * sqrt(len(sizes)) / sizes.sum()
     )
@@ -460,8 +462,11 @@ def table(header, rows):
 
 def cell(row, key, *, dec=3, scale=1, se=False):
     """Format a mean and, optionally, its clustered SE."""
-    m, s = (x * scale for x in row[key])
-    return f"{m:.{dec}f}" + (f" ± {s:.{dec}f}" if se else "")
+    mean_value, stderr = row[key]
+    value = f"{mean_value * scale:.{dec}f}"
+    if not se:
+        return value
+    return value + (" ± n/a" if stderr is None else f" ± {stderr * scale:.{dec}f}")
 
 
 def render_tables(data):
