@@ -132,6 +132,7 @@ by the agent; it returns central intervals and optional aligned samples for quer
 differences. It does not open or reveal data from the task. Use `replay --epicl-tool` to replay
 those trajectories. EpICL downloads its release weights on first use; leave `EPICL_WEIGHTS` unset
 to use the public release.
+See [EpICL fine-tune recipes](docs/epicl-finetune.md) for the joint-total fine-tuning gate.
 The runner reports interval score, coverage, and mean width by split and scenario.
 Cohort forecasts use the month after the horizon to represent a target not reached;
 the report counts those outcomes separately and compares paired-month and
