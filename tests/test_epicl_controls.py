@@ -72,3 +72,19 @@ def test_recalibration_preserves_nonnegative_cohort_support(controls):
     np.testing.assert_array_equal(cohort, [0, 4, 12])
     np.testing.assert_array_equal(clinical, [-4, 4, 12])
     assert controls.metrics(cohort, draws)["width"] == 12
+
+
+def test_two_group_epicl_subset_exports_timing_without_unavailable_se(
+    controls, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(controls, "find_spec", lambda _: object())
+    monkeypatch.setattr(controls, "CONFIGURATIONS", (("bayes", 1), ("small", 1), ("large", 16)))
+    monkeypatch.setattr(controls, "forecast", lambda world, n, *_: controls.bayes(world, n))
+    controls.main(["sweep", "--worlds", "3", "--large-16-worlds", "2", "--out", str(tmp_path)])
+    summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
+    metrics = summary["metrics"]
+    elapsed, stderr = metrics["large-16|3|hba1c|row"]["time"]
+    assert elapsed >= 0
+    assert stderr is None
+    assert metrics["small-1|3|hba1c|row"]["time"][1] is not None
+    assert "### Joint sum" in (tmp_path / "tables.md").read_text(encoding="utf-8")
