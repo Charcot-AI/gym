@@ -9,7 +9,7 @@ Recheck the track name and submission format when the 2027 call opens.
 
 ## Build
 
-Install Make, latexmk, and TeX Live with pdfLaTeX and BibTeX. On Ubuntu, the
+Install Make, Python 3, latexmk, and TeX Live with pdfLaTeX and BibTeX. On Ubuntu, the
 `latexmk`, `texlive-latex-extra`, and `texlive-fonts-recommended` packages
 provide the build dependencies.
 
@@ -21,9 +21,10 @@ make -C paper bundle
 
 The Marimba build layout produces `paper/build/main.pdf` and an arXiv source
 bundle at `paper/build/arxiv-source.tar.gz`. The bundle includes the
-manuscript, references, style, and compiled bibliography. The draft reports
-no estimates; the [pre-repair summary](results/r1/summary.json) remains
-available separately. The CI paper job
+manuscript, references, style, compiled bibliography, and generated plot
+coordinates. The archived synthetic figure reads only the committed
+[pre-repair summary](results/r1/summary.json); the draft reports no real-data
+or repaired-benchmark estimates. The CI paper job
 builds both and uploads them as the `gym-paper` artifact.
 
 [template]: https://neurips.cc/Conferences/2026/CallForEvaluationsDatasets

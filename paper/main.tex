@@ -5,34 +5,41 @@
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs,tabularx}
 \usepackage{microtype}
+\usepackage{placeins}
 \usepackage{tikz}
+\usetikzlibrary{arrows.meta}
 \usepackage{xcolor}
 \usepackage{hyperref}
 
+\definecolor{gymInk}{HTML}{16334B}
+\definecolor{gymBlue}{HTML}{DCEBF7}
+\definecolor{gymMint}{HTML}{E1F2EB}
+\definecolor{gymAmber}{HTML}{FFF1D4}
+
 \hypersetup{
   colorlinks=true,
-  linkcolor=blue,
-  citecolor=blue,
-  urlcolor=blue,
+  linkcolor=gymInk,
+  citecolor=gymInk,
+  urlcolor=gymInk,
   pdfauthor={Solano Amadori - charcot.ai}
 }
 
 \newcommand{\todo}[1]{\textcolor{red!75!black}{\textbf{TODO: #1}}}
 
-\title{Differentially Private Simulator Calibration and EpICL Adaptation for Clinical Forecasting}
+\title{Charcot Gym: From Patient Histories to Clinical Forecasts}
 \author{Solano Amadori\\\nolinkurl{charcot.ai}}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Synthetic benchmarks make clinical forecasts reproducible, but their
-outcome distributions can differ from those in clinical records. We
-test whether differentially private aggregates can calibrate a
-clinical simulator and whether fine-tuning EpICL on simulated tables
-improves forecasts in held-out worlds. The main clinical evaluation
-uses de-identified histories from Voa production EHRs and compares
-predictions with later observed outcomes. It reports an unweighted
+An outpatient history ends at a cutoff. The next lab measurement or
+hospital admission provides a test of the forecast made at that point.
+Charcot Gym evaluates this design using histories de-identified from
+Voa production EHRs and later recorded outcomes. We test whether
+differentially private clinical aggregates can calibrate a simulator
+and whether fine-tuning EpICL on its synthetic tables improves
+forecasts in held-out worlds. The clinical evaluation reports a
 balanced sample, a practice-population estimate adjusted for follow-up,
 and a secondary estimate transported to Brazilian adults with private
 health plans. Charcot Gym v2 provides the public synthetic control.
@@ -40,28 +47,56 @@ health plans. Charcot Gym v2 provides the public synthetic control.
 held-out comparisons.}
 \end{abstract}
 
+\begin{figure}[!h]
+  \centering
+  \begin{tikzpicture}[
+    card/.style={draw=gymInk,rounded corners=3pt,minimum height=0.84cm,
+      minimum width=2.63cm,align=center,font=\sffamily\scriptsize,text=gymInk},
+    edge/.style={-{Stealth[length=2mm]},draw=gymInk,semithick},
+    lane/.style={anchor=west,font=\sffamily\scriptsize\bfseries,text=gymInk}]
+    \node[lane] at (-1.31,0.68) {PRIVATE CLINICAL EVALUATION};
+    \node[card,fill=gymBlue] (ehr) at (0,0) {\textbf{Clinical enclave}\\Voa production EHRs};
+    \node[card,fill=gymAmber] (cutoff) at (3.1,0) {\textbf{Cutoff}\\Only prior records};
+    \node[card,fill=gymBlue] (predict) at (6.2,0) {\textbf{Forecast}\\LLMs and clinical scores};
+    \node[card,fill=gymMint] (score) at (9.3,0) {\textbf{Calibration scores}\\Against later outcomes};
+    \draw[edge] (ehr) -- (cutoff);
+    \draw[edge] (cutoff) -- (predict);
+    \draw[edge] (predict) -- (score);
+    \node[lane] at (-1.31,-1.03) {PUBLIC SYNTHETIC CONTROL};
+    \node[card,fill=gymBlue] (gym) at (0,-1.69) {\textbf{Gym v2}\\Seeded tasks};
+    \node[card,fill=gymAmber] (dp) at (3.1,-1.69) {\textbf{DP calibration}\\Simulator parameters};
+    \node[card,fill=gymBlue] (epicl) at (6.2,-1.69) {\textbf{EpICL adaptation}\\Synthetic training tables};
+    \node[card,fill=gymMint] (heldout) at (9.3,-1.69) {\textbf{Held-out test}\\Compare with Bayesian};
+    \draw[edge] (gym) -- (dp);
+    \draw[edge] (dp) -- (epicl);
+    \draw[edge] (epicl) -- (heldout);
+    \draw[edge,dashed] (ehr.south) -- ++(0,-0.35) -| (dp.north);
+  \end{tikzpicture}
+  \caption{Planned evaluation. The enclave scores forecasts against
+  outcomes withheld at cutoff. Differentially private aggregates connect
+  the clinical data to simulator calibration; the reproducible synthetic
+  control supports the held-out adaptation comparison.}
+  \label{fig:workflow}
+\end{figure}
+
 \noindent Code: \href{https://github.com/Charcot-AI/gym}{\texttt{Charcot-AI/gym}}.
 
 \section{Introduction}
 
-Replaying a clinical task with known outcomes makes its forecast score
-reproducible. The score still depends on the distributions chosen for
-the simulator. Observed patient records offer a separate test, though
-follow-up measurements reflect who was tested. Our thesis is that
-calibrating a simulator with differentially private clinical aggregates
-and adapting EpICL on its synthetic tables can improve held-out
-forecasting. The claim requires evidence from the final calibration
-run and a fine-tune that outperforms the Bayesian baseline on held-out data.
+Simulator forecasts are reproducible but depend on the chosen outcome
+distributions. Clinical records offer a separate test, though follow-up
+reflects who was tested. We test whether differentially private simulator
+calibration and EpICL adaptation improve held-out forecasts. The claim
+requires a final calibration run and a fine-tune that beats the Bayesian
+baseline on held-out data.
 
 \begin{enumerate}
-  \item We compare default and differentially private calibrated
-  simulator parameters on matched synthetic tasks and test EpICL
-  adaptation against Bayesian and recalibrated public EpICL baselines.
-  \item We specify a retrospective clinical forecasting evaluation
-  against observed outcomes, with separate estimates for the balanced
-  sample, the source population, and a prespecified external population.
-  \item We provide a public synthetic control and define a parallel
-  clinical decision pilot with an adjudicated reference standard.
+  \item \textbf{Simulator adaptation.} We compare default and DP-calibrated
+  simulators and test EpICL against Bayesian and recalibrated public baselines.
+  \item \textbf{Clinical forecasts.} We score forecasts against later outcomes
+  in balanced, practice, and external populations.
+  \item \textbf{Public control and decision pilot.} We provide reproducible
+  synthetic tasks and specify a clinically adjudicated decision study.
 \end{enumerate}
 
 \section{Related Work}
@@ -110,27 +145,6 @@ randomization and accounting for composition
 
 Figure~\ref{fig:workflow} separates simulator calibration and adaptation
 from the clinical outcome evaluation.
-
-\begin{figure}[ht]
-  \centering
-  \begin{tikzpicture}[every node/.style={align=center,font=\small}]
-    \node[draw] (dp) at (0,0) {DP clinical\\aggregates};
-    \node[draw] (gym) at (3.5,0) {Calibrated simulator\\and synthetic tables};
-    \node[draw] (epicl) at (7.1,0) {EpICL adaptation\\and held-out test};
-    \node[draw] (history) at (0,-1.3) {History through\\cutoff (deid-v2)};
-    \node[draw] (forecast) at (3.5,-1.3) {Model forecast};
-    \node[draw] (score) at (7.1,-1.3) {Enclave scoring\\against later outcomes};
-    \draw[->] (dp) -- (gym);
-    \draw[->] (gym) -- (epicl);
-    \draw[->] (history) -- (forecast);
-    \draw[->] (forecast) -- (score);
-  \end{tikzpicture}
-  \caption{Planned study. The upper path tests the effects of changing
-  simulator parameters and adapting EpICL; its training tables are
-  synthetic. The lower path evaluates forecasts on de-identified
-  histories against independently held clinical outcomes.}
-  \label{fig:workflow}
-\end{figure}
 
 \paragraph{Differentially private simulator calibration.}
 The final run targets a cumulative privacy budget with
@@ -323,11 +337,63 @@ reports.
 
 \section{Planned Results}
 
-No study estimates are reported in this draft. The reports will
-identify unavailable models and strata, keep the synthetic runs
-separate, and include uncertainty for the comparisons.
+Figure~\ref{fig:r1-pre-repair} shows the archived synthetic results.
+The repaired tasks address artifacts in the original risk cues and
+event base rate. The real-data panels and the repaired synthetic
+results remain pending.
 \todo{Report the headline only after the final DP run and held-out
 Bayesian comparison.}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[y=-0.35cm,font=\sffamily\scriptsize,text=gymInk]
+    \node[anchor=west,font=\sffamily\small\bfseries] at (0,0)
+      {Pre-repair synthetic clinical forecasts};
+    \node[anchor=west] at (0,1) {Model};
+    \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (3.1,1) {Brier loss};
+    \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (7.7,1) {Interval coverage};
+    \foreach \tick in {0.2,0.3,0.4,0.5} {
+      \draw[gymInk!18] ({3.1+12*(\tick-0.2)},1.5) -- ++(0,10);
+      \node[anchor=north] at ({3.1+12*(\tick-0.2)},11.5) {\tick};
+    }
+    \foreach \tick/\label in {0.55/55,0.65/65,0.75/75,0.85/85,0.95/95} {
+      \draw[gymInk!18] ({7.7+8*(\tick-0.55)},1.5) -- ++(0,10);
+      \node[anchor=north] at ({7.7+8*(\tick-0.55)},11.5) {\label\%};
+    }
+    \newcommand{\RoneModel}[2]{\node[anchor=west] at (0,#1) {#2};}
+    \newcommand{\RoneBrier}[4]{%
+      \draw[gymInk,thick] ({3.1+12*(#3-0.2)},#1) -- ({3.1+12*(#4-0.2)},#1);
+      \fill[gymInk] ({3.1+12*(#2-0.2)},#1) circle[radius=1.5pt];}
+    \newcommand{\RoneCoverage}[4]{%
+      \draw[gymInk,thick] ({7.7+8*(#3-0.55)},#1) -- ({7.7+8*(#4-0.55)},#1);
+      \fill[gymInk] ({7.7+8*(#2-0.55)},#1) circle[radius=1.5pt];}
+    \newcommand{\RoneNoCoverage}[1]{%
+      \node[anchor=west,fill=white,inner sep=1pt] at (7.7,#1) {Unavailable};}
+    \input{r1-display.tex}
+  \end{tikzpicture}
+  \caption{Archived synthetic R1 (pre-repair). Points and bars show the
+  archived estimates and 95\% bootstrap confidence intervals for
+  probability and interval tasks, respectively. Coverage is probability
+  mass under the simulator's outcome distribution; it is unavailable
+  when no valid interval was reported. These results do not establish
+  calibration on clinical records or the repaired benchmark.}
+  \label{fig:r1-pre-repair}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[
+    pending/.style={draw=gymInk,rounded corners=3pt,fill=gymBlue!45,
+      minimum width=3.73cm,minimum height=1.31cm,
+      align=center,text=gymInk,font=\sffamily\scriptsize}]
+    \node[pending] at (0,0) {\textbf{Balanced sample}\\Unweighted forecasts\\\todo{Estimates}};
+    \node[pending] at (4.1,0) {\textbf{Practice population}\\Follow-up adjusted\\\todo{Estimates}};
+    \node[pending] at (8.2,0) {\textbf{External population}\\Transported estimates\\\todo{Estimates}};
+  \end{tikzpicture}
+  \caption{Pending real-data calibration panels. Each panel will show
+  paired model and baseline performance for its analysis population,
+  subject to the aggregate release rules.}
+\end{figure}
 
 \begin{table}[ht]
   \centering
@@ -373,6 +439,7 @@ Bayesian comparison.}
   \end{tabularx}
 \end{table}
 
+\FloatBarrier
 \bibliographystyle{plainnat}
 \bibliography{refs}
 
