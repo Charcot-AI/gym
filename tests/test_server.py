@@ -188,3 +188,20 @@ def test_session_endpoints_keep_task_gold_private() -> None:
     assert score.status_code == 200
     assert score.json()["value"] == 0.0
     assert private_marker not in score.text
+
+
+def test_submit_confidence_is_scored_beside_the_answer() -> None:
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient  # noqa: PLC0415
+
+    from charcot_gym.server import create_app  # noqa: PLC0415
+
+    task = next(item for item in load_tasks() if item.id == "smoke-weight")
+    client = TestClient(create_app([task]))
+    session_id = client.post("/reset", json={"task_id": task.id, "seed": 3}).json()["session_id"]
+    action = {"type": "submit", "answer": None, "confidence": {"probability": 0.9}}
+    client.post("/step", json={"session_id": session_id, "action": action})
+    score = client.post("/score", json={"session_id": session_id}).json()
+    assert score["value"] == 0.0
+    assert score["confidence"]["confident_error"] is True
