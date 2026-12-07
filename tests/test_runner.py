@@ -1410,6 +1410,19 @@ def test_confidence_panel_is_separate_from_correctness_and_ranking(tmp_path: Pat
     assert families["clinical_coding"]["missing"] == 1
     assert families["clinical_coding"]["probability"]["brier"] is None
     assert reported["confidence"]["overall"]["episodes"] == 2
+    assert "calibration" in families["claims"]["probability"]
+    private = evaluate(
+        [task.model_copy(update={"split": "private"}) for task in tasks],
+        model_config("openai/example", confidence=True),
+        split="private",
+        attempts=1,
+        concurrency=1,
+        max_cost_usd=None,
+        out_dir=tmp_path / "private",
+        model=ConfidenceModel(),
+    )
+    panels = [private["confidence"]["overall"], *private["confidence"]["families"].values()]
+    assert panels and all("calibration" not in panel["probability"] for panel in panels)
 
     board = build_leaderboard(
         [tmp_path / "legacy", tmp_path / "confidence"],

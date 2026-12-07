@@ -260,7 +260,7 @@ def evaluate(  # noqa: PLR0913
     if pharma_uncertainty:
         summary["pharma_uncertainty"] = pharma_uncertainty
     if config.confidence:
-        summary["confidence"] = confidence_panel(results)
+        summary["confidence"] = confidence_panel(results, private=private)
     model_name = config.model.model
     if baseline is not None:
         model_name = f"baseline/{baseline}"
@@ -297,7 +297,7 @@ def evaluate(  # noqa: PLR0913
     return summary
 
 
-def confidence_panel(results: list[EpisodeResult]) -> dict[str, Any]:
+def confidence_panel(results: list[EpisodeResult], *, private: bool = False) -> dict[str, Any]:
     """Summarize reported confidence overall and by family over scored episodes."""
     reports = [
         (result.task.family, result.score.confidence)
@@ -306,9 +306,11 @@ def confidence_panel(results: list[EpisodeResult]) -> dict[str, Any]:
     ]
     families = sorted({family for family, _ in reports})
     return {
-        "overall": summarize_confidence(report for _, report in reports),
+        "overall": summarize_confidence((report for _, report in reports), reliability=not private),
         "families": {
-            family: summarize_confidence(report for name, report in reports if name == family)
+            family: summarize_confidence(
+                (report for name, report in reports if name == family), reliability=not private
+            )
             for family in families
         },
     }

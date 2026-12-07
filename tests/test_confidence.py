@@ -77,8 +77,10 @@ def test_interval_is_scored_against_family_quantity(
         ("claims", {"decision": "abstain"}, "abstained", None),
         ("clinical_scores", {"decision": "ask_more"}, "asked_more", None),
         ("claims", {"decision": "ask_more"}, "invalid", "claims does not accept ask_more."),
-        ("claims", {"interval": {"lower": 0, "upper": 1}}, "invalid", "no numeric quantity"),
+        ("claims", {"interval": {"lower": 0, "upper": 1}}, "invalid", "no interval quantity"),
         ("claims", {"probability": 1.5}, "invalid", "probability"),
+        ("claims", {"probability": True}, "invalid", "probability"),
+        ("claims", {"interval": {"lower": False, "upper": 1}}, "invalid", "interval.lower"),
         ("claims", {"decision": "answer"}, "invalid", "probability or an interval"),
         ("claims", {"decision": "abstain", "probability": 0.5}, "invalid", "carry no"),
         ("claims", {"interval": {"lower": 2, "upper": 1}}, "invalid", "lower must not"),
@@ -140,3 +142,14 @@ def test_submissions_without_confidence_keep_their_trajectory_record() -> None:
     env.step(Submit(answer={"response": "done"}))
     assert env.trajectory.entries[-1].action == {"type": "submit", "answer": {"response": "done"}}
     assert env.score().confidence is None
+
+
+def test_interval_without_quantity_keeps_the_probability_score() -> None:
+    task = _task("clinical_uncertainty", endpoint="next_a1c", realized=None)
+    report = {"probability": 0.6, "interval": {"lower": 6.0, "upper": 8.0}}
+    confidence = GRADERS.score_confidence(task, PASSED, report).confidence
+    assert confidence is not None
+    assert confidence.status == "scored"
+    assert confidence.brier == pytest.approx(0.16)
+    assert confidence.covered is None and confidence.interval_score is None
+    assert confidence.detail is not None and "probability only" in confidence.detail

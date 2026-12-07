@@ -26,9 +26,9 @@ class CentralInterval(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    lower: float = Field(allow_inf_nan=False)
-    upper: float = Field(allow_inf_nan=False)
-    level: float = Field(default=0.9, gt=0, lt=1)
+    lower: float = Field(allow_inf_nan=False, strict=True)
+    upper: float = Field(allow_inf_nan=False, strict=True)
+    level: float = Field(default=0.9, gt=0, lt=1, strict=True)
 
     @model_validator(mode="after")
     def _ordered(self) -> CentralInterval:
@@ -48,7 +48,7 @@ class Confidence(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     decision: Decision = "answer"
-    probability: float | None = Field(default=None, ge=0, le=1)
+    probability: float | None = Field(default=None, ge=0, le=1, strict=True)
     interval: CentralInterval | None = None
 
     @model_validator(mode="after")
@@ -136,11 +136,12 @@ def _score(task: Task, score: Score, reported: Any, policy: ConfidencePolicy) ->
         )
     if confidence.interval is not None:
         actual = policy.quantity(task) if policy.quantity is not None else None
-        if actual is None:
-            return ConfidenceScore(
-                status="invalid", detail=f"{task.family} has no numeric quantity for an interval."
-            )
-        values.update(interval_values(confidence.interval, actual))
+        if actual is not None:
+            values.update(interval_values(confidence.interval, actual))
+        elif not values:
+            return ConfidenceScore(status="invalid", detail=f"{task.id} has no interval quantity.")
+        else:
+            values["detail"] = f"{task.id} has no interval quantity; scored the probability only."
     return ConfidenceScore(status="scored", **values)
 
 
@@ -197,8 +198,13 @@ def interval_summary(rows: Iterable[tuple[Interval, float]]) -> dict[str, Any]:
     }
 
 
-def summarize_confidence(scores: Iterable[ConfidenceScore | None]) -> dict[str, Any]:
-    """Aggregate per-episode confidence scores, counting missing reports as missing."""
+def summarize_confidence(
+    scores: Iterable[ConfidenceScore | None], *, reliability: bool = True
+) -> dict[str, Any]:
+    """Aggregate per-episode confidence scores, counting missing reports as missing.
+
+    `reliability=False` drops the reliability bins, whose counts can isolate one episode.
+    """
     statuses = dict.fromkeys(("missing", "scored", "abstained", "asked_more", "invalid"), 0)
     outcomes: list[tuple[float, int]] = []
     confident_errors: list[bool] = []
@@ -213,6 +219,8 @@ def summarize_confidence(scores: Iterable[ConfidenceScore | None]) -> dict[str, 
         if item.interval_score is not None:
             intervals.append(item)
     probability = probability_summary(outcomes)
+    if not reliability:
+        del probability["calibration"]
     probability["confident_error_rate"] = _mean(confident_errors)
     return {
         "episodes": sum(statuses.values()),
