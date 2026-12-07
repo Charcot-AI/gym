@@ -155,7 +155,11 @@ def joint_loss(model, world, context, truth, recipe=Recipe()):
         chi2 = torch.distributions.Chi2(df.expand(CRPS_DRAWS)).rsample()
         z = post["mu"] + ((df - 2) / chi2).sqrt()[:, None] * (epsilon @ factor.T)
         draws = gp.unwarp(z.T, post["wp"], config["warp_bins"]).T
-        totals = (draws * model.y_scale_ + model.y_mean_).sum(1)
+        draws = draws * model.y_scale_ + model.y_mean_
+        if world.endpoint == "cohort":
+            # Match the clipped counts that predict_total scores; rounding has no gradient.
+            draws = draws.clamp_min(0)
+        totals = draws.sum(1)
         observed = torch.as_tensor(truth.sum(1), dtype=torch.float64, device=net.device)
         spread = (totals[:, None] - totals[None]).abs().mean()
         crps = (totals[:, None] - observed[None]).abs().mean() - spread / 2
