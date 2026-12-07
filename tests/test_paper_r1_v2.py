@@ -13,7 +13,8 @@ from charcot_gym.task import load_tasks
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "paper_r1_v2.py"
 
 
-def test_summary_keeps_metric_denominators_and_marks_missing_episodes(tmp_path):
+@pytest.mark.parametrize("archive_prefix", ["", "./"])
+def test_summary_keeps_metric_denominators_and_marks_missing_episodes(tmp_path, archive_prefix):
     archive = tmp_path / "r1-v2.tar"
     output = tmp_path / "summary.json"
     tasks = load_tasks()
@@ -25,7 +26,7 @@ def test_summary_keeps_metric_denominators_and_marks_missing_episodes(tmp_path):
     study = next(
         task for task in tasks if task.family == "pharma_uncertainty" and "ate" in task.gold
     )
-    prefix = "r1v2-runs/test_model/seed-0"
+    prefix = f"{archive_prefix}r1v2-runs/test_model/seed-0"
     with tarfile.open(archive, "w") as tar:
 
         def add(name, payload):
@@ -86,3 +87,21 @@ def test_summary_keeps_metric_denominators_and_marks_missing_episodes(tmp_path):
     assert pharma["metrics"]["coverage"] == {"mean": 1.0, "n": 1}
     assert pharma["metrics"]["wis"] == {"mean": 0.0, "n": 1}
     assert all(task.id not in output.read_text() for task in [*events[:2], study])
+
+
+def test_summary_rejects_colliding_archive_members(tmp_path):
+    archive = tmp_path / "duplicate.tar"
+    name = "r1v2-runs/test_model/seed-0/episodes.jsonl"
+    with tarfile.open(archive, "w") as tar:
+        tar.addfile(tarfile.TarInfo(name))
+        tar.addfile(tarfile.TarInfo(f"./{name}"))
+    output = tmp_path / "summary.json"
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(archive), "--output", str(output)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert f"Duplicate normalized archive path: {name}" in result.stderr
+    assert not output.exists()

@@ -28,8 +28,8 @@ METRICS = {
 OUTPUT = ROOT / "paper" / "results" / "r1-v2" / "summary.json"
 
 
-def _read(tar: tarfile.TarFile, path: PurePosixPath) -> Any:
-    with tar.extractfile(path.as_posix()) as file:
+def _read(tar: tarfile.TarFile, member: tarfile.TarInfo) -> Any:
+    with tar.extractfile(member) as file:
         return json.load(file)
 
 
@@ -48,14 +48,20 @@ def _summary(tar: tarfile.TarFile) -> dict[str, Any]:
 
     runs = defaultdict(dict)
     rows = defaultdict(list)
-    for member in sorted(tar.getnames()):
-        parts = PurePosixPath(member).parts
-        if len(parts) != 4 or parts[0] != "r1v2-runs" or parts[-1] != "episodes.jsonl":
+    members = {}
+    for member in tar.getmembers():
+        path = PurePosixPath(member.name)
+        if not member.isfile() or path.parts[:1] != ("r1v2-runs",):
             continue
-        path = PurePosixPath(member)
-        model = _read(tar, path.with_name("config.json"))["model"]["model"]
+        if path in members:
+            raise ValueError(f"Duplicate normalized archive path: {path}")
+        members[path] = member
+    for path, member in sorted(members.items()):
+        if len(path.parts) != 4 or path.name != "episodes.jsonl":
+            continue
+        model = _read(tar, members[path.with_name("config.json")])["model"]["model"]
         seed = int(path.parent.name.removeprefix("seed-"))
-        selection = _read(tar, path.with_name("selection.json"))
+        selection = _read(tar, members[path.with_name("selection.json")])
         if selection["split_versions"] != versions or selection["tasks_per_family"] is not None:
             raise ValueError("R1-v2 requires a full public-2 selection.")
         if seed not in SEEDS or seed in runs[model]:
@@ -72,7 +78,7 @@ def _summary(tar: tarfile.TarFile) -> dict[str, Any]:
                 counts[task.family] += 1
                 metrics = None
                 if episode["status"] == "scored" and episode.get("trajectory_path"):
-                    trace = _read(tar, path.parent / episode["trajectory_path"])
+                    trace = _read(tar, members[path.parent / episode["trajectory_path"]])
                     if trace["task_id"] != task.id or trace["attempt"] != episode["attempt"]:
                         raise ValueError(f"Mismatched trajectory in {model} seed {seed}.")
                     steps = trace["trajectory"]
