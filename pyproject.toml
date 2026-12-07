@@ -32,13 +32,13 @@ ehr-web = [
     "Pillow>=11",
 ]
 ehr-web-vm = ["charcot-gym[ehr-web]", "e2b==2.67.1"]
-ehr-web-daytona = ["charcot-gym[ehr-web]", "daytona==0.234.1"]
+ehr-web-daytona = ["charcot-gym[ehr-web]", "daytona==2.8.0"]
 openenv = ["openenv-core==0.3.0"]
 langchain = [
     "langchain==1.4.6",
-    "langchain-core==1.6.11",
-    "langchain-openai==1.2.2",
-    "langchain-openrouter==0.2.9",
+    "langchain-core==1.9.0",
+    "langchain-openai==1.8.6",
+    "langchain-openrouter==0.3.0",
 ]
 
 [project.scripts]
