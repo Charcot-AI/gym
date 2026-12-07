@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import re
 import subprocess
 import sys
 import time
+import urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
@@ -120,6 +122,15 @@ def _spend(out: Path) -> float:
     return sum(json.loads(line)["cost_usd"] for line in path.read_text().splitlines() if line)
 
 
+def _key_usage() -> float:
+    request = urllib.request.Request(
+        "https://openrouter.ai/api/v1/key",
+        headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return float(json.load(response)["data"]["usage"])
+
+
 def run(args: argparse.Namespace) -> None:
     registry = json.loads(args.models.read_text(encoding="utf-8"))
     models = [entry["id"] for entry in registry["models"]]
@@ -131,7 +142,13 @@ def run(args: argparse.Namespace) -> None:
     # their even share so an expensive model is not truncated by a cheap model's slack.
     for index, seed in enumerate(args.seeds):
         pending = len(args.seeds) - index
-        cap = (args.budget_usd - spent) / (len(models) * max(1, pending - 1))
+        share = len(models) * max(1, pending - 1)
+        cap = (args.budget_usd - spent) / share
+        if args.key_limit_usd is not None:
+            # The account ledger also counts charges the run outputs lost, such as killed runs.
+            usage = _key_usage()
+            sys.stderr.write(f"key usage before seed {seed}: ${usage:.2f}\n")
+            cap = min(cap, (args.key_limit_usd - usage) / share)
         if cap <= 0:
             sys.exit(f"budget exhausted after ${spent:.2f}")
         with ThreadPoolExecutor(max_workers=len(models)) as pool:
@@ -441,6 +458,9 @@ def main() -> None:
     run_parser.add_argument("--concurrency", type=int, default=4)
     run_parser.add_argument("--budget-usd", type=float, required=True)
     run_parser.add_argument("--spent-usd", type=float, default=0.0, help="spend already used")
+    run_parser.add_argument(
+        "--key-limit-usd", type=float, help="stop before OpenRouter key usage passes this total"
+    )
     run_parser.add_argument(
         "--tasks-per-family", type=int, help="pilot size; written under RUNS/pilot-N"
     )
