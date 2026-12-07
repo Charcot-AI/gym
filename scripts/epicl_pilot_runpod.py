@@ -15,6 +15,8 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
+from . import epicl_finetune as finetune
+
 API = "https://api.runpod.io"
 GPU = "NVIDIA GeForce RTX 4090"
 IMAGE = "runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404"
@@ -110,7 +112,8 @@ def run_job(args, pod_id, deadline):
         "cd /workspace/gym && "
         f'test "$(git rev-parse HEAD)" = {revision} && '
         "python -m pip install --disable-pip-version-check -e '.[epicl]' && "
-        f"python -u -m scripts.epicl_finetune --steps {args.steps} --out /tmp/gym-pilot.json"
+        f"python -u -m scripts.epicl_finetune --steps {args.steps} --out /tmp/gym-pilot.json "
+        + shlex.join(shlex.split(args.recipe))
     )
     launcher = (
         f"{{ setsid nohup env -u RUNPOD_API_KEY sh -c {shlex.quote(command)}; "
@@ -208,10 +211,16 @@ def main():
     parser.add_argument("--branch", required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--steps", type=int, default=3000)
+    parser.add_argument("--recipe", default="", help="extra epicl_finetune recipe options")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{40}", args.revision) or not 1 <= args.steps <= 3000:
         parser.error("use a full commit SHA and 1-3000 training steps")
+    recipe = shlex.split(args.recipe)
+    if {"--device", "--steps", "--out"} & {option.split("=")[0] for option in recipe}:
+        parser.error("--recipe sets recipe options only")
+    # Reject a bad recipe before a pod is billed.
+    finetune.parse_args([*recipe, "--steps", str(args.steps), "--out", str(args.out)])
     signal.signal(signal.SIGTERM, interrupt)
     run(args)
 

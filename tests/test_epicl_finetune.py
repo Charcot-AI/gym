@@ -1,5 +1,7 @@
 from importlib import import_module
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -39,3 +41,39 @@ def test_differentiable_kernel_matches_public_epicl(pilot):
     kernel.sum().backward()
     assert torch.isfinite(phi.grad).all()
     assert torch.isfinite(amplitude.grad).all()
+
+
+def test_dp_prior_spans_both_shifted_regimes(pilot):
+    np = pytest.importorskip("numpy")
+    rng = np.random.default_rng(0)
+    steps = [pilot.dp_parameters(0, rng).a1c.step for _ in range(400)]
+    default = pilot.clinical.Parameters().a1c.step
+    assert min(steps) < 0.7 * default and max(steps) > 1.8 * default
+    cohort = pilot.dp_parameters(3, rng)
+    assert 35 <= cohort.min_age <= 65 and all(1 <= delay <= 3 for delay in cohort.delays)
+
+
+def test_lora_starts_at_the_public_weights(pilot):
+    torch = pytest.importorskip("torch")
+    layer = torch.nn.Sequential(torch.nn.Linear(4, 3), torch.nn.ReLU(), torch.nn.Linear(3, 2))
+    head = torch.nn.Sequential(torch.nn.Linear(2, 2), torch.nn.Linear(2, 2))
+    net = SimpleNamespace(frozen=[layer], tail=SimpleNamespace(layers=[head]))
+    x = torch.randn(5, 4)
+    before = head(layer(x)).detach()
+    adapters = pilot.add_lora(net, 2)
+    torch.testing.assert_close(head(layer(x)), before)
+    assert len(adapters) == 8
+    head(layer(x)).sum().backward()
+    assert all(p.grad is not None for p in adapters)
+
+
+def test_joint_loss_averages_single_truth_rows(pilot):
+    torch = pytest.importorskip("torch")
+    epicl = pytest.importorskip("epicl")
+    model = epicl.EpICLRegressor(size="small", n_estimators=1, device="cpu", random_state=0)
+    world = pilot.make_world(1, pilot.SPLITS["train"])
+    rows = world.truth[:2]
+    with torch.no_grad(), patch.object(epicl.gp, "kernel", pilot.differentiable_kernel):
+        joint = pilot.joint_loss(model, world, 6, rows)
+        single = [pilot.joint_loss(model, world, 6, row) for row in rows]
+    torch.testing.assert_close(joint, torch.stack(single).mean())
