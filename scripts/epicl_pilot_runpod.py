@@ -1,4 +1,4 @@
-"""Run the synthetic Small tail pilot on one deadline-limited RunPod GPU."""
+"""Run one synthetic EpICL fine-tune on a deadline-limited RunPod GPU."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ API = "https://api.runpod.io"
 GPU = "NVIDIA GeForce RTX 4090"
 IMAGE = "runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404"
 MAX_RATE = 1.50
-MAX_SECONDS = 3600
+MAX_HOURS = 3
 REPOSITORY = "https://github.com/Charcot-AI/gym.git"
 WATCHDOG = """
 import os, time, urllib.request, urllib.error
@@ -157,14 +157,14 @@ def run(args):
     )["data"]
     rate = float(next(gpu["securePrice"] for gpu in quote["gpuTypes"] if gpu["id"] == GPU))
     balance = float(quote["myself"]["clientBalance"])
-    if not 0 < rate <= MAX_RATE or balance < MAX_RATE:
+    if not 0 < rate <= MAX_RATE or balance < MAX_RATE * args.hours:
         raise ValueError("Account balance or GPU quote is outside the pilot limits")
     name = f"epicl-clin-pilot-{uuid4().hex[:12]}"
     args.out.parent.mkdir(parents=True, exist_ok=True)
     pod_id = None
     actual_rate = rate
     start = time()
-    deadline = start + MAX_SECONDS
+    deadline = start + args.hours * 3600
     try:
         pod = api(
             "POST",
@@ -212,8 +212,11 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--steps", type=int, default=3000)
     parser.add_argument("--recipe", default="", help="extra epicl_finetune recipe options")
+    parser.add_argument("--hours", type=float, default=1, help="pod lifetime, also the watchdog")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
+    if not 0 < args.hours <= MAX_HOURS:
+        parser.error(f"--hours must lie in (0, {MAX_HOURS}]")
     if not re.fullmatch("[0-9a-f]{40}", args.revision) or not 1 <= args.steps <= 3000:
         parser.error("use a full commit SHA and 1-3000 training steps")
     recipe = shlex.split(args.recipe)

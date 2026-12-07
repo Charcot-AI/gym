@@ -1,4 +1,4 @@
-"""Train and gate the public Small EpICL tail on synthetic Gym worlds."""
+"""Fine-tune and gate public EpICL checkpoints on synthetic Gym worlds."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ CONTEXTS = (3, 6, 12)
 MIN_TEST_SEED_GROUPS = 2
 SCENARIOS = len(ENDPOINTS) + 1
 SPLITS = {"train": 10_000, "validation": 20_000, "calibration": 30_000, "test": 40_000}
-TAIL_PARAMETERS = 4_863_635
+TAIL_PARAMETERS = {"small": 4_863_635, "large": 19_164_323}
 GATE = {"minimum_relative_wis_gain": 0.05, "matched_coverage_margin": -0.02}
 # Log-scale Laplace noise on released parameters; the DP prior spans both shifted regimes.
 DP_LOG_SCALE = 0.25
@@ -49,6 +49,8 @@ class Recipe:
     contexts: tuple[int, ...] = CONTEXTS
     lr: float = 3e-5
     objective: str = "nll"
+    size: str = "small"
+    seed: int = 422
 
 
 def differentiable_kernel(phi: torch.Tensor, amplitude: torch.Tensor):
@@ -298,8 +300,8 @@ def trainable_parameters(net, recipe):
         return [p for p in net.parameters() if p.requires_grad]
     net.tail.requires_grad_(True)
     tail = list(net.tail.parameters())
-    if sum(p.numel() for p in tail) != TAIL_PARAMETERS:
-        raise ValueError("Unexpected public Small tail")
+    if sum(p.numel() for p in tail) != TAIL_PARAMETERS[recipe.size]:
+        raise ValueError(f"Unexpected public {recipe.size} tail")
     if recipe.adapt == "lora":
         net.tail.requires_grad_(False)
         adapters = add_lora(net, recipe.lora_rank)
@@ -318,7 +320,7 @@ def train(args, model, validation, recipe=Recipe()):
     params = trainable_parameters(net, recipe)
     optimizer = torch.optim.AdamW(params, lr=recipe.lr)
     best, best_score, best_step = None, float("inf"), 0
-    rng = np.random.default_rng(422)
+    rng = np.random.default_rng(recipe.seed)
     started = monotonic()
     for step in range(1, args.steps + 1):
         optimizer.zero_grad(set_to_none=True)
@@ -365,6 +367,8 @@ def parse_args(argv=None):
     parser.add_argument("--train-contexts", default="3,6,12")
     parser.add_argument("--lr", type=float, default=3e-5)
     parser.add_argument("--objective", choices=("nll", "crps"), default="nll")
+    parser.add_argument("--size", choices=tuple(TAIL_PARAMETERS), default="small")
+    parser.add_argument("--seed", type=int, default=422)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
@@ -382,6 +386,8 @@ def parse_args(argv=None):
         contexts,
         args.lr,
         args.objective,
+        args.size,
+        args.seed,
     )
     if min(recipe.lora_rank, recipe.truth_rows, recipe.worlds_per_step) < 1 or recipe.lr <= 0:
         parser.error("recipe counts and the learning rate must be positive")
@@ -402,9 +408,9 @@ def main():
         raise SystemExit("install the optional epicl extra") from None
     if args.device == "cuda" and not torch.cuda.is_available():
         raise SystemExit("device cuda requires a CUDA-enabled PyTorch installation and GPU")
-    torch.manual_seed(422)
+    torch.manual_seed(recipe.seed)
     model = EpICLRegressor(
-        size="small", n_estimators=1, device=args.device, random_state=0, n_jobs=1
+        size=recipe.size, n_estimators=1, device=args.device, random_state=0, n_jobs=1
     )
     validation = list(eval_worlds("validation", args.validation_seeds))
     calibration = list(eval_worlds("calibration", args.calibration_seeds))

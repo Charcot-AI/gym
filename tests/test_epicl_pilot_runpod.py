@@ -28,7 +28,7 @@ def test_run_reports_provisioned_pod_and_full_lifetime_spend(monkeypatch, tmp_pa
     monkeypatch.setattr(launcher, "time", lambda: next(timestamps))
     monkeypatch.setattr(launcher, "wait_for_watchdog", lambda *_: None)
     monkeypatch.setattr(launcher, "run_job", lambda *_: None)
-    launcher.run(SimpleNamespace(out=tmp_path / "summary.json"))
+    launcher.run(SimpleNamespace(out=tmp_path / "summary.json", hours=1))
 
     pod = requests[1][2]
     assert pod["name"].startswith("epicl-clin-pilot-")
