@@ -346,7 +346,7 @@ def train(args, model, validation, recipe=Recipe()):
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     parser.add_argument("--steps", type=int, default=3000)
     parser.add_argument("--validate-every", type=int, default=500)
