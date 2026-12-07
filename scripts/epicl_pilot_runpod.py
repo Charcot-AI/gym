@@ -134,6 +134,18 @@ def run_job(args, pod_id, deadline):
     raise TimeoutError("Training exceeded its wall-clock budget")
 
 
+def report_spend(event, pod_id, name, rate, start):
+    now = time()
+    elapsed = now - start
+    print(
+        f"{event} pod={pod_id} name={name} gpu={GPU!r} usd_per_hour={rate:.2f} "
+        f"started={datetime.fromtimestamp(start, UTC).isoformat()} "
+        f"as_of={datetime.fromtimestamp(now, UTC).isoformat()} "
+        f"elapsed_seconds={elapsed:.2f} estimated_compute_usd={elapsed * rate / 3600:.4f}",
+        flush=True,
+    )
+
+
 def run(args):
     quote = api(
         "POST",
@@ -144,9 +156,10 @@ def run(args):
     balance = float(quote["myself"]["clientBalance"])
     if not 0 < rate <= MAX_RATE or balance < MAX_RATE:
         raise ValueError("Account balance or GPU quote is outside the pilot limits")
-    name = f"gym_epicl_pilot_{uuid4().hex[:12]}"
+    name = f"epicl-clin-pilot-{uuid4().hex[:12]}"
     args.out.parent.mkdir(parents=True, exist_ok=True)
     pod_id = None
+    actual_rate = rate
     start = time()
     deadline = start + MAX_SECONDS
     try:
@@ -168,7 +181,7 @@ def run(args):
         )
         pod_id = pod["id"]
         actual_rate = float(pod["cost"])
-        print(f"pod={pod_id} quoted_rate={rate} actual_rate={actual_rate}", flush=True)
+        report_spend("created", pod_id, name, actual_rate, start)
         if not 0 < actual_rate <= MAX_RATE:
             raise ValueError("Provisioned rate exceeds the pilot limit")
         wait_for_watchdog(pod_id, min(deadline - 60, start + 240))
@@ -176,17 +189,14 @@ def run(args):
     finally:
         if pod_id:
             terminate(pod_id)
-            ended = time()
-            print(
-                f"terminated={pod_id} started={datetime.fromtimestamp(start, UTC).isoformat()} "
-                f"ended={datetime.fromtimestamp(ended, UTC).isoformat()} "
-                f"max_charge_usd={(ended - start) * MAX_RATE / 3600:.4f}",
-                flush=True,
-            )
+            report_spend("terminated", pod_id, name, actual_rate, start)
         else:
             for candidate in api("GET", "/v2/pods")["pods"]:
                 if candidate["name"] == name:
                     terminate(candidate["id"])
+                    report_spend(
+                        "terminated", candidate["id"], name, float(candidate["cost"]), start
+                    )
 
 
 def interrupt(_signal, _frame):
