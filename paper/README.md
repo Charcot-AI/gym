@@ -20,11 +20,13 @@ make -C paper bundle
 ```
 
 The Marimba build layout produces `paper/build/main.pdf` and an arXiv source
-bundle at `paper/build/arxiv-source.tar.gz`. The build generates the
-preliminary table from [the committed summary](results/r1/summary.json).
-The bundle includes the generated LaTeX alongside the manuscript,
-references, style, and compiled bibliography, so it can compile without
-the generator or episode data. The CI paper job
+bundle at `paper/build/arxiv-source.tar.gz`. The bundle includes the
+manuscript, references, style, compiled bibliography, and generated plot
+coordinates and table rows. The synthetic results use the committed
+[R1-v2 summary](results/r1-v2/summary.json) and
+[EpICL replicate table](../docs/epicl-finetune.md#replicates). The
+[pre-repair summary](results/r1/summary.json) remains separate, and real-data
+estimates are pending. The CI paper job
 builds both and uploads them as the `gym-paper` artifact.
 
 [template]: https://neurips.cc/Conferences/2026/CallForEvaluationsDatasets
