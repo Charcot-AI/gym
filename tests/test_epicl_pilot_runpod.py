@@ -47,7 +47,7 @@ def test_runpod_launcher_rejects_a_bad_recipe_before_billing(monkeypatch):
     launcher = import_module("scripts.epicl_pilot_runpod")
     monkeypatch.setattr(launcher, "run", lambda _: pytest.fail("a pod was requested"))
     sha = "0" * 40
-    for recipe in ("--adapt wide", "--device cpu", "--ou other.json"):
+    for recipe in ("--adapt wide", "--device cpu", "--ou other.json", "--seed -1"):
         monkeypatch.setattr(
             "sys.argv",
             ["x", "--branch", "b", "--revision", sha, "--out", "o.json", "--recipe", recipe],

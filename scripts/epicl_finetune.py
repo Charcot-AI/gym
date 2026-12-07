@@ -391,6 +391,8 @@ def parse_args(argv=None):
     )
     if min(recipe.lora_rank, recipe.truth_rows, recipe.worlds_per_step) < 1 or recipe.lr <= 0:
         parser.error("recipe counts and the learning rate must be positive")
+    if recipe.seed < 0:
+        parser.error("--seed must be non-negative")
     if args.test_seeds < MIN_TEST_SEED_GROUPS:
         parser.error(f"--test-seeds must be at least {MIN_TEST_SEED_GROUPS} for a gate verdict")
     settings = (args.steps, args.validation_seeds, args.calibration_seeds, args.test_seeds)
