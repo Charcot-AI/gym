@@ -31,21 +31,19 @@
 
 \begin{document}
 \input{r1-display.tex}
+\input{epicl-display.tex}
 \maketitle
 
 \begin{abstract}
 An outpatient history ends at a cutoff. The next lab measurement or
-hospital admission provides a test of the forecast made at that point.
-Charcot Gym evaluates this design using histories de-identified from
-Voa production EHRs and later recorded outcomes. We test whether
-differentially private clinical aggregates can calibrate a simulator
-and whether fine-tuning EpICL on its synthetic tables improves
-forecasts in held-out worlds. The clinical evaluation reports a
-balanced sample, a practice-population estimate adjusted for follow-up,
-and a secondary estimate transported to Brazilian adults with private
-health plans. Charcot Gym v2 provides the public synthetic control.
-The fine-tuning pilot improved on recalibrated EpICL but missed the
-Bayesian gate and was not scaled.
+admission tests the forecast made at that point. Charcot Gym uses
+de-identified Voa records to evaluate forecasts in a balanced sample,
+in the practice population after follow-up adjustment, and in a
+Brazilian private-health-plan population. We test whether differentially
+private clinical aggregates can calibrate a simulator. In the public
+synthetic control, fine-tuned EpICL cleared the prespecified gate against
+Bayesian and recalibrated EpICL at six and twelve rows across seven
+replicates. Three-row coverage was less reliable.
 \todo{Report the final DP calibration results.}
 \end{abstract}
 
@@ -88,11 +86,10 @@ Bayesian gate and was not scaled.
 Simulator forecasts are reproducible but depend on the chosen outcome
 distributions. Clinical records offer a separate test, though follow-up
 reflects who was tested. We test whether differentially private simulator
-calibration and EpICL adaptation improve held-out forecasts. The claim
-requires a final calibration run and a fine-tune that clears the
-prespecified gate against the Bayesian baseline on held-out data.
-The calibration run is pending, and the fine-tuning pilot fell short
-of the gate.
+calibration and EpICL adaptation improve held-out forecasts. The
+adaptation clears its prespecified gate in synthetic worlds whose
+shifts the training prior covers by design. The final DP calibration
+run using clinical aggregates is pending.
 
 \begin{enumerate}
   \item \textbf{Simulator adaptation.} We compare default and DP-calibrated
@@ -161,13 +158,16 @@ parameters and forecast performance.
 \todo{Complete the final DP calibration run and the paired comparison.}
 
 \paragraph{EpICL adaptation.}
-In held-out simulator worlds, the fine-tuned EpICL pilot beat
-recalibrated public EpICL. The internal pilot report gives relative
-changes in weighted interval score (WIS) versus Bayesian of
-\(+1.1\%\) at six rows and \(-0.3\%\) at twelve rows (lower is better).
-Neither met the preregistered requirement of at least a 5\% WIS
-reduction at both context sizes. We did not scale the fine-tune,
-and the held-out adaptation requirement remains unmet.
+Start from the public Small checkpoint and adapt it with LoRA.
+Train on the continuous ranked probability score (CRPS) for joint
+totals, clipping cohort draws at zero inside the loss. Draw training
+worlds from a DP-matched prior and weight three-row contexts twice as
+often as either six- or twelve-row contexts. On held-out worlds, the
+gate at six and twelve rows requires at least a 5\% reduction in
+weighted interval score (WIS), a paired WIS interval below zero, and a
+width-matched coverage interval whose lower bound is at least
+\(-2\) percentage points versus both Bayesian and recalibrated public
+EpICL. The paired bootstrap is clustered by test seed.
 
 \section{Real-Data Prediction Evaluation}
 
@@ -369,6 +369,45 @@ reports.
 
 \section{Synthetic Results and Pending Clinical Evaluation}
 
+\paragraph{EpICL adaptation passes the synthetic gate.}
+All seven replicates passed at six and twelve rows
+(Table~\ref{tab:epicl-replicates}): four Small runs on CPU and three
+Large runs on RTX 4090. Relative to Bayesian, WIS changed by
+\EpICLSixWIS{} at six rows and \EpICLTwelveWIS{} at twelve rows.
+Large gave no improvement over Small.
+At three rows, outside the gate, every WIS interval excluded zero,
+but six of seven coverage intervals extended below the \(-2\)-point
+margin. HbA1c forecasts were still worse than the Bayesian control
+at three and six rows. The DP-matched prior spans the shifted
+validation and test regimes by design; this experiment does not
+establish transfer beyond that range or validate a clinical DP release.
+
+\paragraph{Negative ablations.}
+The earlier last-layer pilot and subsequent tail-only, full fine-tune,
+joint negative log-likelihood, and larger-context recipes did not
+clear the gate. The LoRA recipe without double weighting passed at six and
+twelve rows but performed worse than Bayesian at three rows and was
+not selected \href{https://github.com/Charcot-AI/gym/pull/100}{(Gym \#100)}.
+
+\begin{table}[ht]
+  \centering
+  \caption{EpICL fine-tuning replicates versus the Bayesian control on
+  synthetic worlds. Cells show relative WIS change (lower is better)
+  and width-matched coverage change in percentage points (pp).
+  The three-row context is outside the formal gate.
+  Source: \href{https://github.com/Charcot-AI/gym/blob/afdba8eb22f2286a5e2252816b86986e7b132607/docs/epicl-finetune.md\#replicates}{committed replicate table}.}
+  \label{tab:epicl-replicates}
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Checkpoint & Seed & 3 rows & 6 rows & 12 rows \\
+    \midrule
+    \EpICLTable
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Frontier models on the public benchmark.}
 Figure~\ref{fig:r1-v2} and Table~\ref{tab:r1-v2} summarize the archived
 R1-v2 main model runs. All runs are partial, and contributing episodes
 vary across models and metrics. The archive excludes baseline runs
@@ -479,7 +518,7 @@ or substitute for evaluation on clinical records.
     Report & Comparison or summary & Status \\
     \midrule
     Simulator calibration & Default vs.\ DP-calibrated, matched tasks & TODO \\
-    Held-out adaptation & Fine-tuned EpICL vs.\ Bayesian and recalibrated public EpICL & Gate missed \\
+    Held-out adaptation & Fine-tuned EpICL vs.\ Bayesian and recalibrated public EpICL & Passed at 6/12 rows \\
     Real-data baselines & v1.0 statistical baselines; v1.1 clinical scores after mapping validation & TODO \\
     Privacy sensitivity & Parameter and ranking stability under budget changes & TODO \\
     Clinical decision pilot & Agreement, adjudication and review time & TODO \\
