@@ -1,4 +1,4 @@
-"""Summarize the synthetic R1-v2 archive without exporting individual answers."""
+"""Summarize synthetic trajectories without exporting individual answers."""
 
 from __future__ import annotations
 
