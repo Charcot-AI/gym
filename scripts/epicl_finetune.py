@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     import torch
 
 CONTEXTS = (3, 6, 12)
+MIN_TEST_SEED_GROUPS = 2
 SCENARIOS = len(ENDPOINTS) + 1
 SPLITS = {"train": 10_000, "validation": 20_000, "calibration": 30_000, "test": 40_000}
 TAIL_PARAMETERS = 4_863_635
@@ -163,6 +164,8 @@ def evaluate(model, worlds, factors=None):
 
 
 def paired_interval(a, b, rng):
+    if len(a) < MIN_TEST_SEED_GROUPS:
+        raise ValueError(f"the gate requires at least {MIN_TEST_SEED_GROUPS} test seed groups")
     delta = (a - b).mean(axis=1)
     indices = rng.integers(len(delta), size=(2000, len(delta)))
     interval = np.quantile(delta[indices].mean(axis=1), [0.025, 0.975])
@@ -244,6 +247,8 @@ def main():
     parser.add_argument("--test-seeds", type=int, default=36)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
+    if args.test_seeds < MIN_TEST_SEED_GROUPS:
+        parser.error(f"--test-seeds must be at least {MIN_TEST_SEED_GROUPS} for a gate verdict")
     try:
         import torch
         from epicl import EpICLRegressor

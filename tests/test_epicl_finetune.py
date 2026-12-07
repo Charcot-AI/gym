@@ -21,6 +21,14 @@ def test_gate_requires_both_controls_at_both_contexts(pilot):
     assert not pilot.report_gate(tuned, base, base)["go"]
 
 
+def test_gate_rejects_a_single_test_seed_group(pilot):
+    np = pytest.importorskip("numpy")
+    base = {n: np.tile([0.8, 1.0], (1, pilot.SCENARIOS, 1)) for n in pilot.CONTEXTS}
+    tuned = {n: np.add(scores, [0.01, -0.10]) for n, scores in base.items()}
+    with pytest.raises(ValueError, match="at least 2 test seed groups"):
+        pilot.report_gate(tuned, base, base)
+
+
 def test_differentiable_kernel_matches_public_epicl(pilot):
     torch = pytest.importorskip("torch")
     gp = pytest.importorskip("epicl.gp")
