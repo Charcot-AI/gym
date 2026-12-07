@@ -25,21 +25,22 @@ spec.loader.exec_module(maintenance)
 
 
 @pytest.mark.parametrize(
-    ("is_uncertainty", "expected_digest"),
+    ("family", "expected_digest"),
     [
-        (False, "e16e3dc333cebcce1f363903c24912304c64a802442a8219f7287f7e790f559d"),
-        (True, "ce0195f13875fb28b9f94a553c297f458db7fab012e74cf4d99571708981acb8"),
+        (None, "e16e3dc333cebcce1f363903c24912304c64a802442a8219f7287f7e790f559d"),
+        (UNCERTAINTY_FAMILY, "c4177eb58dbe447e45d267130b770f39923c0d21dd6b019843120f91723dac85"),
+        (PHARMA_FAMILY, "d29b26faa82f56aa0a7b242923d55fa6fc2e2438d20f96d236c52ae5ccfbf3ce"),
     ],
-    ids=("existing", "clinical_uncertainty"),
+    ids=("existing", UNCERTAINTY_FAMILY, PHARMA_FAMILY),
 )
-def test_public_task_ids_gold_and_seeds_match_snapshot(is_uncertainty, expected_digest):
+def test_public_task_ids_gold_and_seeds_match_snapshot(family, expected_digest):
     tasks = sorted(
         (
             task
             for task in load_tasks()
-            if task.family != PHARMA_FAMILY
-            and task.split == "public"
-            and (task.family == UNCERTAINTY_FAMILY) == is_uncertainty
+            if task.split == "public"
+            and (task.family if task.family in {UNCERTAINTY_FAMILY, PHARMA_FAMILY} else None)
+            == family
         ),
         key=lambda t: t.id,
     )
