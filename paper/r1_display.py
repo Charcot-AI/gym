@@ -1,4 +1,4 @@
-"""Render the archived clinical summary as LaTeX plot coordinates."""
+"""Render the archived R1-v2 summary as LaTeX figure and table data."""
 
 import json
 import sys
@@ -24,21 +24,44 @@ _TEX_ESCAPES = dict(
 )
 
 
+def _label(model):
+    return model["id"].split("/", 1)[-1].translate(str.maketrans(_TEX_ESCAPES))
+
+
 def _render(summary):
-    models = sorted(summary["models"], key=lambda model: model["label"].casefold())
-    rows = []
+    models = sorted(summary["models"], key=_label)
+    plot = []
+    table = []
     for index, model in enumerate(models, start=2):
-        label = model["label"].translate(str.maketrans(_TEX_ESCAPES))
-        clinical = model["families"]["clinical_uncertainty"]
-        point, low, high = clinical["brier"]
-        rows.append(rf"\RoneModel{{{index}}}{{{label}}}")
-        rows.append(rf"\RoneBrier{{{index}}}{{{point:.6f}}}{{{low:.6f}}}{{{high:.6f}}}")
-        point, low, high = clinical["coverage"]
-        if point is None:
-            rows.append(rf"\RoneNoCoverage{{{index}}}")
-        else:
-            rows.append(rf"\RoneCoverage{{{index}}}{{{point:.6f}}}{{{low:.6f}}}{{{high:.6f}}}")
-    return "\n".join(rows) + "\n"
+        label = _label(model)
+        clinical = model["families"]["clinical_uncertainty"]["metrics"]
+        pharma = model["families"]["pharma_uncertainty"]["metrics"]
+        plot.append(rf"\RoneModel{{{index}}}{{{label}}}")
+        for macro, metric in (
+            ("RoneBrier", clinical["brier"]),
+            ("RoneCoverage", clinical["coverage"]),
+        ):
+            mean = metric["mean"]
+            value = "" if mean is None else f"{mean:.6f}"
+            plot.append(rf"\{macro}{{{index}}}{{{value}}}")
+        cells = [label]
+        for metric in (clinical["brier"], clinical["coverage"], pharma["coverage"]):
+            mean = metric["mean"]
+            cells.append("--" if mean is None else f"{mean:.3f} ({metric['n']})")
+        cells.append("Partial" if model["partial_run"] else "Complete")
+        table.append(" & ".join(cells) + r" \\")
+    return "\n".join(
+        [
+            rf"\newcommand{{\RoneBottom}}{{{len(models) + 1.5}}}",
+            r"\newcommand{\RonePlot}{%",
+            *plot,
+            "}",
+            r"\newcommand{\RoneTable}{%",
+            *table,
+            "}",
+            "",
+        ]
+    )
 
 
 if __name__ == "__main__":

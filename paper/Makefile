@@ -8,7 +8,7 @@ R1_DISPLAY := build/r1-display.tex
 
 all: $(PDF)
 
-$(R1_DISPLAY): r1_display.py results/r1/summary.json
+$(R1_DISPLAY): r1_display.py results/r1-v2/summary.json
 	mkdir -p build
 	python3 $^ $@
 
