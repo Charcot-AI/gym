@@ -27,14 +27,14 @@ uv run --extra epicl python -m scripts.epicl_finetune --device cpu --steps 3000 
   --truth-rows 64 --worlds-per-step 4 --train-contexts 3,3,6,12 --out runs/epicl-finetune.json
 ```
 
-On 36 test seed groups this run passes the gate. WIS and coverage are relative to the
+On 36 test seed groups this run passes the gate, and it also clears both margins at 3 rows. WIS and coverage are relative to the
 Bayesian control, with 95% intervals:
 
 | Rows | WIS | Coverage |
 |---:|---|---|
-| 3 | −8.3% [−14.7%, −2.3%] | −3.4 pp [−6.8, −0.2] |
-| 6 | −17.2% [−25.5%, −8.4%] | +6.9 pp [+3.6, +10.2] |
-| 12 | −12.7% [−17.7%, −7.7%] | +2.5 pp [+1.0, +4.0] |
+| 3 | −11.9% [−19.4%, −4.7%] | +2.3 pp [+0.2, +4.7] |
+| 6 | −21.2% [−29.3%, −13.1%] | +8.9 pp [+6.2, +11.8] |
+| 12 | −13.3% [−18.3%, −8.2%] | +3.2 pp [+1.7, +4.6] |
 
 The gain comes from the creatinine, eGFR, and cohort worlds. HbA1c remains worse than the
 Bayesian control at 3 and 6 rows. The control receives each regime's lab step as its variance
