@@ -1,0 +1,210 @@
+"""Run the synthetic Small tail pilot on one deadline-limited RunPod GPU."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shlex
+import signal
+from datetime import UTC, datetime
+from pathlib import Path
+from time import sleep, time
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from uuid import uuid4
+
+API = "https://api.runpod.io"
+GPU = "NVIDIA GeForce RTX 4090"
+IMAGE = "runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404"
+MAX_RATE = 1.50
+MAX_SECONDS = 3600
+REPOSITORY = "https://github.com/Charcot-AI/gym.git"
+WATCHDOG = """
+import os, time, urllib.request, urllib.error
+pod = os.environ['RUNPOD_POD_ID']
+key = os.environ.pop('RUNPOD_API_KEY')
+open('/tmp/gym-pilot-watchdog', 'w').close()
+while time.time() < float(os.environ['PILOT_DEADLINE']):
+    time.sleep(2)
+request = urllib.request.Request(
+    f'https://api.runpod.io/v2/pods/{pod}', method='DELETE',
+    headers={'Authorization': 'Bearer ' + key, 'User-Agent': 'Mozilla/5.0'},
+)
+while True:
+    try:
+        with urllib.request.urlopen(request, timeout=12):
+            break
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            break
+    except OSError:
+        pass
+    time.sleep(3)
+"""
+
+
+def api(method, path, body=None):
+    request = Request(
+        API + path,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={
+            "Authorization": "Bearer " + os.environ["RUNPOD_API_KEY"],
+            "User-Agent": "Mozilla/5.0",
+            "Content-Type": "application/json",
+        },
+        method=method,
+    )
+    with urlopen(request, timeout=25) as response:
+        data = response.read()
+    return json.loads(data) if data else None
+
+
+def remote(pod_id, command):
+    response = api(
+        "POST",
+        f"/v2/pods/{pod_id}/exec",
+        {"command": command, "timeoutSeconds": 10},
+    )
+    if response["exitCode"] != 0:
+        raise RuntimeError(f"Pod command failed (exit {response['exitCode']})")
+    return response["stdout"]
+
+
+def terminate(pod_id):
+    for attempt in range(3):
+        try:
+            api("DELETE", f"/v2/pods/{pod_id}")
+            return
+        except HTTPError as error:
+            if error.code == 404:
+                return
+            if attempt == 2:
+                raise
+        except OSError:
+            if attempt == 2:
+                raise
+        sleep(2)
+
+
+def wait_for_watchdog(pod_id, deadline):
+    while time() < deadline:
+        try:
+            remote(pod_id, ["test", "-f", "/tmp/gym-pilot-watchdog"])
+            return
+        except HTTPError as error:
+            if error.code not in (409, 502, 503, 504):
+                raise
+        except RuntimeError:
+            pass
+        sleep(6)
+    raise TimeoutError("Pod watchdog did not initialize")
+
+
+def run_job(args, pod_id, deadline):
+    branch = shlex.quote(args.branch)
+    revision = shlex.quote(args.revision)
+    command = (
+        f"git clone --depth 1 -b {branch} {REPOSITORY} /workspace/gym && "
+        "cd /workspace/gym && "
+        f'test "$(git rev-parse HEAD)" = {revision} && '
+        "python -m pip install --disable-pip-version-check -e '.[epicl]' && "
+        f"python -u -m scripts.epicl_finetune --steps {args.steps} --out /tmp/gym-pilot.json"
+    )
+    launcher = (
+        f"{{ setsid nohup env -u RUNPOD_API_KEY sh -c {shlex.quote(command)}; "
+        'echo "$?" > /tmp/gym-pilot-exit; } > /tmp/gym-pilot.log 2>&1 < /dev/null &'
+    )
+    remote(pod_id, ["sh", "-c", launcher])
+    while time() < deadline - 60:
+        status = remote(
+            pod_id,
+            ["sh", "-c", "if test -f /tmp/gym-pilot-exit; then cat /tmp/gym-pilot-exit; fi"],
+        ).strip()
+        if status:
+            log = remote(pod_id, ["tail", "-n", "30", "/tmp/gym-pilot.log"])
+            print(log, end="", flush=True)
+            if status != "0":
+                raise RuntimeError(f"Training exited with code {status}")
+            data = json.loads(remote(pod_id, ["cat", "/tmp/gym-pilot.json"]))
+            args.out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            return
+        sleep(12)
+    raise TimeoutError("Training exceeded its wall-clock budget")
+
+
+def run(args):
+    quote = api(
+        "POST",
+        "/graphql",
+        {"query": "query { myself { clientBalance } gpuTypes { id securePrice } }"},
+    )["data"]
+    rate = float(next(gpu["securePrice"] for gpu in quote["gpuTypes"] if gpu["id"] == GPU))
+    balance = float(quote["myself"]["clientBalance"])
+    if not 0 < rate <= MAX_RATE or balance < MAX_RATE:
+        raise ValueError("Account balance or GPU quote is outside the pilot limits")
+    name = f"gym_epicl_pilot_{uuid4().hex[:12]}"
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    pod_id = None
+    start = time()
+    deadline = start + MAX_SECONDS
+    try:
+        pod = api(
+            "POST",
+            "/v2/pods",
+            {
+                "name": name,
+                "cloud": "SECURE",
+                "image": IMAGE,
+                "gpu": {"id": GPU, "count": 1},
+                "disk": 40,
+                "entrypoint": ["python", "-u", "-c"],
+                "cmd": [WATCHDOG],
+                "env": {
+                    "PILOT_DEADLINE": str(int(deadline)),
+                },
+            },
+        )
+        pod_id = pod["id"]
+        actual_rate = float(pod["cost"])
+        print(f"pod={pod_id} quoted_rate={rate} actual_rate={actual_rate}", flush=True)
+        if not 0 < actual_rate <= MAX_RATE:
+            raise ValueError("Provisioned rate exceeds the pilot limit")
+        wait_for_watchdog(pod_id, min(deadline - 60, start + 240))
+        run_job(args, pod_id, deadline)
+    finally:
+        if pod_id:
+            terminate(pod_id)
+            ended = time()
+            print(
+                f"terminated={pod_id} started={datetime.fromtimestamp(start, UTC).isoformat()} "
+                f"ended={datetime.fromtimestamp(ended, UTC).isoformat()} "
+                f"max_charge_usd={(ended - start) * MAX_RATE / 3600:.4f}",
+                flush=True,
+            )
+        else:
+            for candidate in api("GET", "/v2/pods")["pods"]:
+                if candidate["name"] == name:
+                    terminate(candidate["id"])
+
+
+def interrupt(_signal, _frame):
+    raise KeyboardInterrupt
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--branch", required=True)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--steps", type=int, default=3000)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    if not re.fullmatch("[0-9a-f]{40}", args.revision) or not 1 <= args.steps <= 3000:
+        parser.error("use a full commit SHA and 1-3000 training steps")
+    signal.signal(signal.SIGTERM, interrupt)
+    run(args)
+
+
+if __name__ == "__main__":
+    main()
