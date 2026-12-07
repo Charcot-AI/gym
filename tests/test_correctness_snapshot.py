@@ -83,5 +83,6 @@ def test_snapshot_covers_every_task() -> None:
 
 
 if __name__ == "__main__":
-    SNAPSHOT.write_text(json.dumps(_snapshot(), indent=0, sort_keys=True) + "\n")
+    rows = (f"{json.dumps(key)}: {json.dumps(value)}" for key, value in sorted(_snapshot().items()))
+    SNAPSHOT.write_text("{\n" + ",\n".join(rows) + "\n}\n")
     sys.exit(0)
