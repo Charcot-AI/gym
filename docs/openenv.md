@@ -29,6 +29,10 @@ def rollout(policy, task_id, seed):
 reward = rollout(lambda observation: {"type": "submit"}, "claims-public-001", 7)
 ```
 
+For [care panels](care-panel.md), a step with `observation.session_end` closes
+the current conversation. When `done` is false, start a fresh conversation
+with that step's observation. Do not reset the episode or call `submit`.
+
 `GenericEnvClient` 0.3.0 does not expose WebSocket handshake headers. For a
 token-protected server, connect with a WebSocket client that supports headers:
 

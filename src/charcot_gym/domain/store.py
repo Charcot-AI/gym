@@ -59,6 +59,13 @@ class PatientStore:
         """Return detached audit evidence for the trusted episode harness."""
         return self._audit.snapshot()
 
+    def authorize_disclosure(self) -> FhirResource | None:
+        """Authorize a patient message under the scoped communication policy."""
+        request = self._request("create", "Communication")
+        decision = self._decide(request)
+        self._record(request, decision if decision is not None else {})
+        return decision
+
     def _request(
         self, operation: Operation, resource_type: str, resource_id: str | None = None
     ) -> AccessRequest:

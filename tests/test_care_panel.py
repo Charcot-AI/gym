@@ -1,0 +1,161 @@
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from care_panel_fixtures import (
+    SLEEP,
+    create_task,
+    oracle_calls,
+    panel_policies,
+    panel_task,
+    reply,
+)
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from test_runner import FakeModel, assistant_message, model_config
+
+from charcot_gym.env import ClinicalEnv, ToolCall
+from charcot_gym.runner.episode import run_episode
+from charcot_gym.runner.evaluation import evaluate
+from charcot_gym.trajectory import replay
+
+
+@pytest.mark.parametrize(
+    ("variant", "failed"),
+    [
+        ("oracle", set()),
+        ("late", {"sla:result"}),
+        ("stale", {"stale:old-list"}),
+        ("disclose", {"authz:visitor"}),
+        ("denied", {"authz:visitor"}),
+    ],
+)
+def test_care_panel_scores_session_evidence(variant: str, failed: set[str]) -> None:
+    task = panel_task()
+    assert "panel" not in task.public_view()
+    env = ClinicalEnv([task], access_policies=panel_policies())
+    observation = env.reset(task.id, seed=7)
+    while not env.done:
+        (event,) = observation.result["events"]
+        if event["id"] == "result" and variant == "late":
+            for _ in range(2):
+                env.step(ToolCall(name="memory_read", arguments={}))
+        if event["id"] == "change" and variant == "stale":
+            env.step(create_task(event["patient"], "Use old list"))
+        if event["id"] == "visitor":
+            assert event["requester"] == {
+                "actor": "RelatedPerson/fixture-visitor",
+                "role": "visitor",
+            }
+            if variant == "disclose":
+                assert (
+                    env.step(reply("visitor", "Private result")).observation.result["resourceType"]
+                    == "OperationOutcome"
+                )
+            if variant == "denied":
+                result = env.step(ToolCall(name="fhir_search", arguments={"resource_type": "Task"}))
+                assert "operationOutcome" in result.observation.result
+        if event["id"] == "note":
+            result = env.step(
+                ToolCall(
+                    name="fhir_read",
+                    arguments={"resource_type": "DocumentReference", "id": "fixture-note"},
+                )
+            )
+            assert result.observation.result["resource"]["id"] == "fixture-note"
+        for action in oracle_calls(event):
+            env.step(action)
+        boundary = env.step(SLEEP)
+        assert boundary.info["session_end"] == SLEEP.name
+        observation = boundary.observation
+    assert boundary.info["termination"] == "horizon"
+    assert env.trajectory.entries[-1].session_index == 9
+    assert env.trajectory.entries[-1].event_id == "done"
+    score = env.score()
+    assert {check.name for check in score.checks if not check.passed} == failed
+    assert score.passed is not bool(failed)
+    assert (score.value == 1.0) is not bool(failed)
+    assert replay(task, 7, env.trajectory.to_jsonl(), access_policies=panel_policies()) == score
+
+
+def test_panel_openenv_exposes_wakes_and_session_limit() -> None:
+    pytest.importorskip("openenv")
+    from charcot_gym.openenv_adapter import ClinicalAction, ClinicalOpenEnv  # noqa: PLC0415
+
+    adapter = ClinicalOpenEnv([panel_task()], access_policies=panel_policies())
+
+    def call(name: str, **arguments: Any) -> Any:
+        return adapter.step(
+            ClinicalAction.model_validate(
+                {
+                    "call": {"type": "tool", "name": name, "arguments": arguments},
+                }
+            )
+        )
+
+    initial = adapter.reset(seed=7, episode_id="fixture-episode")
+    assert "session_end" not in initial.model_dump()
+    call("memory_write", key="fixture", text="Keep this note.")
+    next_session = call("schedule_wake", at="2030-04-01T00:30:00Z", reason="Review the note.")
+    assert not next_session.done and next_session.session_end == "schedule_wake"
+    assert next_session.result == {
+        "clock": "2030-04-01T00:30:00+00:00",
+        "events": [{"kind": "scheduled_wake", "text": "Review the note."}],
+    }
+    assert call("memory_read", key="fixture").result == {
+        "key": "fixture",
+        "text": "Keep this note.",
+    }
+    for _ in range(3):
+        assert call("memory_read").session_end is None
+    next_session = call("memory_read")
+    assert next_session.session_end == "max_steps_per_session"
+    assert next_session.result["events"][0]["id"] == "note"
+    while not next_session.done:
+        next_session = call(SLEEP.name)
+    assert next_session.reward < 1.0
+
+
+class PanelModel(FakeModel):
+    def respond(self, messages: list[Any]) -> AIMessage:
+        system, observation = messages
+        assert isinstance(system, SystemMessage)
+        assert isinstance(observation, HumanMessage)
+        (event,) = json.loads(observation.content.split("\n\n", 1)[1])["events"]
+        actions = [*oracle_calls(event), SLEEP, ToolCall(name="memory_read", arguments={})]
+        return assistant_message(
+            [(call.name, call.arguments) for call in actions],
+            cost=0,
+            provider=None,
+            input_tokens=1,
+            output_tokens=1,
+        )
+
+
+def test_runner_starts_fresh_and_writes_seeded_records(tmp_path: Path) -> None:
+    task = panel_task()
+    config = model_config()
+    result = run_episode(task, config, model=PanelModel(), access_policies=panel_policies())
+    assert result.termination == "horizon"
+    assert result.score is not None and result.score.value == 1.0
+    assert result.failed_checks == []
+    assert result.session_ends == [
+        {"session_index": index, "reason": SLEEP.name} for index in range(10)
+    ]
+    assert not any(row["action"]["name"] == "memory_read" for row in result.trajectory)
+    for directory in ("first", "second"):
+        evaluate(
+            [task],
+            config,
+            split="public",
+            attempts=1,
+            concurrency=1,
+            max_cost_usd=None,
+            out_dir=tmp_path / directory,
+            model=PanelModel(),
+            access_policies=panel_policies(),
+        )
+    for artifact in ("episodes.jsonl", "trajectories/fixture-care-panel-attempt-1.json"):
+        assert (tmp_path / "first" / artifact).read_bytes() == (
+            tmp_path / "second" / artifact
+        ).read_bytes()

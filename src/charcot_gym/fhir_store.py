@@ -414,6 +414,21 @@ class FHIRStore:
         self._resources[key] = candidate
         return deepcopy(candidate)
 
+    def add_event_resources(self, resources: Iterable[dict[str, Any]]) -> None:
+        """Insert trusted event resources together so references can resolve within the event."""
+        resources = tuple(deepcopy(resource) for resource in resources)
+        with self._atomic_write():
+            for resource in resources:
+                self._validate(resource)
+                kind, resource_id = resource["resourceType"], resource.get("id")
+                if resource_id is None:
+                    resource_id = resource["id"] = self._next_id(kind)
+                if (kind, resource_id) in self._resources:
+                    raise ValueError(f"duplicate event resource: {kind}/{resource_id}")
+                self._resources[kind, resource_id] = resource
+            for resource in resources:
+                require_valid_resource(resource, check_reference=self._check_reference)
+
     def _next_id(self, resource_type: str) -> str:
         counter = self._counters.get(resource_type, 0)
         while True:

@@ -9,7 +9,14 @@ from typing import Any
 from charcot_gym.clinical_case import CaseEpisode
 from charcot_gym.domain.store import PatientStore
 from charcot_gym.fhir_store import FHIRStore
-from charcot_gym.surfaces import clinical_tools, document_inbox, fhir_tools, payer_portal
+from charcot_gym.panel_episode import PanelEpisode
+from charcot_gym.surfaces import (
+    clinical_tools,
+    document_inbox,
+    fhir_tools,
+    panel_tools,
+    payer_portal,
+)
 from charcot_gym.surfaces.tool_spec import (
     ToolExecutionError,
     ToolSpec,
@@ -39,9 +46,27 @@ class ToolRegistry:
     def schemas(self, task: Task) -> list[dict[str, Any]]:
         """Export the schemas permitted by a task's allowlist."""
         schemas = []
-        for name in task.tools:
-            schemas.append(self.get(name).schema())
+        for name in self.allowed(task):
+            spec = self.get(name)
+            schema = spec.schema()
+            schema["function"]["parameters"] = self._parameters(spec, panel=task.panel is not None)
+            schemas.append(schema)
         return schemas
+
+    def allowed(self, task: Task) -> tuple[str, ...]:
+        """Return the task tools and any tools required by the panel lifecycle."""
+        if task.panel is None:
+            return task.tools
+        return tuple(dict.fromkeys((*task.tools, *panel_tools.NAMES)))
+
+    def _parameters(self, spec: ToolSpec, *, panel: bool) -> dict[str, Any]:
+        parameters = deepcopy(spec.parameters)
+        if panel and spec.name in fhir_tools.SCOPED_HANDLERS:
+            parameters["properties"]["panel_patient"] = {
+                "type": "string",
+                "description": "Panel patient ID; required at scheduled wakes, otherwise omit.",
+            }
+        return parameters
 
     def execute(  # noqa: PLR0913
         self,
@@ -53,14 +78,30 @@ class ToolRegistry:
         *,
         case: CaseEpisode | None = None,
         patient_port: PatientStore | None = None,
+        panel: PanelEpisode | None = None,
     ) -> Any:
         """Validate and execute a named tool for a single task."""
         if name not in allowed:
             raise ToolExecutionError(f"tool is not allowed for this task: {name}")
         spec = self.get(name)
-        _validate_arguments(arguments, spec.parameters)
+        _validate_arguments(
+            arguments, self._parameters(spec, panel=True) if panel else spec.parameters
+        )
         try:
-            if spec.case_handler is not None:
+            if spec.panel_handler is not None:
+                if panel is None:
+                    raise ToolExecutionError(f"tool requires a care panel: {name}")
+                result = spec.panel_handler(panel, arguments)
+            elif panel is not None and name in fhir_tools.SCOPED_HANDLERS:
+                port = panel.scoped_store(arguments.get("panel_patient"))
+                result = fhir_tools.SCOPED_HANDLERS[name](port, arguments)
+            elif (
+                panel is not None
+                and spec.environment_handler is None
+                and name != "terminology_search"
+            ):
+                raise ToolExecutionError(f"tool does not support panel access: {name}")
+            elif spec.case_handler is not None:
                 if case is None:
                     raise ToolExecutionError(f"tool requires a clinical case: {name}")
                 result = spec.case_handler(case, store, arguments)
@@ -147,5 +188,11 @@ def tool_schemas(task: Task, registry: ToolRegistry | None = None) -> list[dict[
 
 
 CORE_TOOLS = ToolRegistry()
-for _spec in (*clinical_tools.TOOLS, *document_inbox.TOOLS, *fhir_tools.TOOLS, *payer_portal.TOOLS):
+for _spec in (
+    *clinical_tools.TOOLS,
+    *document_inbox.TOOLS,
+    *fhir_tools.TOOLS,
+    *panel_tools.TOOLS,
+    *payer_portal.TOOLS,
+):
     CORE_TOOLS.register(_spec)
