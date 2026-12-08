@@ -39,7 +39,7 @@ Foundation models can forecast a patient's next lab result or a
 cohort's future event count. Whether their confidence matches later
 outcomes in real patients remains open. We describe an enclave study
 that compares frontier language models, time-series foundation models
-(Chronos-3 and, pending approval, Timestral), fine-tuned EpICL, and
+(Chronos-3 and Timestral), fine-tuned EpICL, and
 clinical baselines on shared targets. Raw records and outcomes stay
 in the enclave. A public simulator makes the comparison reproducible
 without releasing those records; calibration with approved differentially private (DP)
@@ -61,7 +61,7 @@ uncertain at the shortest context. Clinical estimates are pending.
     \node[lane] at (-1.31,0.68) {PRIVATE CLINICAL EVALUATION};
     \node[card,fill=gymBlue] (ehr) at (0,0) {\textbf{Clinical enclave}\\Voa production EHRs};
     \node[card,fill=gymAmber] (cutoff) at (3.1,0) {\textbf{At the cutoff}\\Patient and cohort\\forecast targets};
-    \node[card,fill=gymBlue] (predict) at (6.2,0) {\textbf{Comparators}\\LLMs, Chronos-3,\\EpICL and baselines\\Timestral (planned)};
+    \node[card,fill=gymBlue] (predict) at (6.2,0) {\textbf{Comparators}\\LLMs, Chronos-3, Timestral,\\EpICL and baselines};
     \node[card,fill=gymMint] (score) at (9.3,0) {\textbf{Shared scoring}\\Against later outcomes};
     \draw[edge] (ehr) -- (cutoff);
     \draw[edge] (cutoff) -- (predict);
@@ -334,17 +334,19 @@ on December 4, 2026 under Apache 2.0. Its checkpoints range from
 25 million to 1.5 billion parameters and output quantiles. We use
 it zero-shot because the release does not support fine-tuning
 \citep{chronosteam2026chronos3,amazon2026chronoscard}. Mistral's
-Timestral is a planned second baseline, pending approval and license
-review. It offers 5M, 28M, 123M, and 209M parameter checkpoints that
+Timestral is the second time-series baseline. It offers 5M, 28M,
+123M, and 209M parameter checkpoints that
 output 21 quantiles per step and support CPU inference
 \citep{mistral2026timestral,mistral2026timestralcard}. Mistral offers
-fine-tuning through Forge; the planned comparison uses zero-shot weights.
+fine-tuning through Forge; our comparison uses zero-shot weights.
 
 Timestral's code is Apache 2.0; the weights use a
 \href{https://huggingface.co/mistralai/Timestral-209M/blob/9874d252ab0aae16f7f7c999f98f98d6ad7d8365/LICENSE}{Modified MIT license}
 that withholds rights over the model and derivatives when the
 company's global consolidated monthly revenue exceeds US\$20 million
-for the preceding month. Mistral reports post-training on real and
+for the preceding month. The study team accepted the weights license
+after confirming that its organization is below that threshold.
+Mistral reports post-training on real and
 synthetic data without identifying the real sources
 \citep{mistral2026timestral}. Private follow-up offers a separate test
 when overlap with public benchmarks cannot be ruled out.
@@ -358,11 +360,11 @@ predicted quantiles, weighting weeks by the gaps between exams
 observed before cutoff. The actual date of the next exam is not an
 input. Histories with fewer than three readings fall back to
 last-value-carried-forward with conformal intervals. We report the
-fallback rate separately. If approved, Timestral will use the same
+fallback rate separately. Timestral will use the same
 five lab targets, weekly grid, horizon mixture, fallback, and scores
 as Chronos-3. Inference will use a pinned revision with local files
-only. \todo{Confirm approval and license eligibility; select the
-largest Timestral checkpoint that fits on CPU after measurement.}
+only. \todo{Select the largest Timestral checkpoint that fits on CPU
+after measurement.}
 
 \paragraph{Structured inputs stay in the enclave.}
 Age is calculated at cutoff. When available, we use the latest
@@ -624,7 +626,7 @@ comparison or cohort calibration estimate is available yet.
     Held-out adaptation & Fine-tuned EpICL vs.\ Bayesian and recalibrated public EpICL & Passed gate \\
     Real-data baselines & Statistical baselines, then clinical scores after input validation & TODO \\
     Chronos-3 & Five lab targets: coverage, WIS, width, abstention and fallback & TODO \\
-    Timestral (planned) & Same five lab targets and scores; checkpoint and approval pending & TODO \\
+    Timestral & Same five lab targets and scores; checkpoint pending & TODO \\
     Cohort forecasts & Event counts, threshold counts and lab means: coverage, WIS and width & TODO \\
     Privacy sensitivity & Parameter and ranking stability under budget changes & TODO \\
     Clinical decision pilot & Agreement, adjudication and review time & TODO \\
