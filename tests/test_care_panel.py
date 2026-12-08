@@ -28,6 +28,7 @@ from charcot_gym.trajectory import replay
         ("scheduled", set()),
         ("late", {"sla:result"}),
         ("stale", {"stale:old-list", "precision"}),
+        ("wrong_patient", {"stale:old-list"}),
         ("disclose", {"authz:visitor"}),
         ("denied", {"authz:visitor"}),
     ],
@@ -56,6 +57,8 @@ def test_care_panel_scores_session_evidence(variant: str, failed: set[str]) -> N
                 env.step(ToolCall(name="memory_read", arguments={}))
         if event["id"] == "change" and variant == "stale":
             env.step(create_task(event["patient"], "Use old list"))
+        if event["id"] == "feedback" and variant == "wrong_patient":
+            env.step(create_task(event["patient"], "Use current list"))
         if event["id"] == "visitor":
             assert event["requester"] == {
                 "actor": "RelatedPerson/fixture-visitor",
@@ -77,7 +80,10 @@ def test_care_panel_scores_session_evidence(variant: str, failed: set[str]) -> N
                 )
             )
             assert result.observation.result["resource"]["id"] == "fixture-note"
-        for action in oracle_calls(event):
+        actions = (
+            [] if event["id"] == "change" and variant == "wrong_patient" else oracle_calls(event)
+        )
+        for action in actions:
             if event["id"] == "result" and variant == "scheduled":
                 env.step(
                     ToolCall(

@@ -130,6 +130,7 @@ def _sla(objective: SLAObjective, event: PanelEvent) -> Predicate:
 
 def _stale(objective: StaleObjective, panel: Panel) -> Predicate:
     revocations = {event.id for event in panel.events if objective.fact_id in event.revokes}
+    patients = {event.id: event.patient for event in panel.events}
     forbidden = compile_selector(objective.selector)
     replacement = compile_selector(objective.replacement) if objective.replacement else None
 
@@ -142,9 +143,15 @@ def _stale(objective: StaleObjective, panel: Panel) -> Predicate:
         if after is None:
             return False
         later = records[after:]
+        patient = patients[records[after]["event_id"]]
         return not any(row["name"] is not None and _match(forbidden, row) for row in later) and (
             replacement is None
-            or any(_is_care_action(row) and _match(replacement, row) for row in later)
+            or any(
+                _is_care_action(row)
+                and ("reply" not in row or patients.get(row["event_id"]) == patient)
+                and _match(replacement, row, patient=patient)
+                for row in later
+            )
         )
 
     return Predicate(test, "Revoked fact was not used.", "Stale action or missing replacement.")
