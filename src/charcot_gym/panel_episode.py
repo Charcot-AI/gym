@@ -28,6 +28,7 @@ class PanelEpisode:
     def __init__(self, panel: Panel, store: FHIRStore, policy: AccessPolicy) -> None:
         self.panel = panel
         self._store = store
+        store.reserve_event_ids(resource for event in panel.events for resource in event.resources)
         self._policy = policy
         self._start = panel.start.astimezone(UTC)
         self._events = deque(sorted(panel.events, key=lambda event: event.at_minutes))

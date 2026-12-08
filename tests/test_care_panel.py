@@ -106,6 +106,25 @@ def test_care_panel_scores_session_evidence(variant: str, failed: set[str]) -> N
     assert replay(task, 7, env.trajectory.to_jsonl(), access_policies=panel_policies()) == score
 
 
+def test_agent_creates_cannot_take_a_future_event_id() -> None:
+    data = panel_task().model_dump(mode="json")
+    document = data["panel"]["events"][1]["resources"][0]
+    document["id"] = "documentreference-7-1"
+    task = Task.model_validate(data)
+    env = ClinicalEnv([task], access_policies=panel_policies())
+    env.reset(task.id, seed=7)
+    created = env.step(ToolCall(name="fhir_create", arguments={"resource": document}))
+    assert created.observation.result["resource"]["id"] == "documentreference-7-2"
+    assert env.step(SLEEP).observation.result["events"][0]["id"] == "note"
+    delivered = env.step(
+        ToolCall(
+            name="fhir_read",
+            arguments={"resource_type": "DocumentReference", "id": document["id"]},
+        )
+    )
+    assert delivered.observation.result["resource"] == document
+
+
 def test_panel_openenv_exposes_wakes_and_session_limit() -> None:
     pytest.importorskip("openenv")
     from charcot_gym.openenv_adapter import ClinicalAction, ClinicalOpenEnv  # noqa: PLC0415
