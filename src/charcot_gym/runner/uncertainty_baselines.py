@@ -21,6 +21,7 @@ from charcot_gym.runner.chronos import WEEKS, Chronos
 from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.runner.episode import EpisodeResult
 from charcot_gym.runner.model import EpisodeDeadlineError
+from charcot_gym.runner.timestral import Timestral
 from charcot_gym.surfaces.epicl_posterior import central_interval, joint_draws
 from charcot_gym.task import Task
 from charcot_gym.tasks.lab_forecasts import LABS, LabHistory, synthetic_labs
@@ -30,8 +31,9 @@ UNCERTAINTY_FAMILIES = (FAMILY, PHARMA_FAMILY)
 _DECISION_CONTROLS = ("always-act", "always-abstain", "order-if-affordable")
 _COHORT_CONTROLS = ("paired-months", "independent-sources")
 _EPISODE_BASELINES = ("bayesian", "epicl", *_DECISION_CONTROLS, *_COHORT_CONTROLS)
-LAB_BASELINES = ("chronos3", "lvcf", "bayesian", "epicl")
-BASELINES = (*_EPISODE_BASELINES, "chronos3", "lvcf")
+FOUNDATION_LAB_BASELINES = ("chronos3", "timestral")
+LAB_BASELINES = (*FOUNDATION_LAB_BASELINES, "lvcf", "bayesian", "epicl")
+BASELINES = (*_EPISODE_BASELINES, *FOUNDATION_LAB_BASELINES, "lvcf")
 _DRAWS = 1024
 _NORMAL = NormalDist()
 _NUMBER = r"([0-9]+(?:\.[0-9]+)?)"
@@ -109,7 +111,7 @@ def _conformal_radii() -> dict[tuple[str, int], float]:
 def _uses_lvcf(baseline: str, count: int) -> bool:
     return (
         baseline == "lvcf"
-        or (baseline == "chronos3" and count < 3)
+        or (baseline in FOUNDATION_LAB_BASELINES and count < 3)
         or (baseline == "epicl" and count < 2)
     )
 
@@ -148,7 +150,7 @@ def predict_labs(
                 _bounded_interval(latest - radius, latest + radius),
                 _bound_lab(latest),
             )
-        elif baseline == "chronos3":
+        elif baseline in FOUNDATION_LAB_BASELINES:
             deferred.append((index, history))
         else:
             values = [value for _, value in readings]
@@ -171,7 +173,7 @@ def predict_labs(
                 )
     for offset in range(0, len(deferred), batch_size):
         if quantiles is None:
-            raise ValueError("Chronos requires a verified local checkpoint.")
+            raise ValueError(f"{baseline} requires a verified local checkpoint.")
         batch = deferred[offset : offset + batch_size]
         weekly = quantiles([_weekly_grid(history) for _, history in batch])
         for (index, history), rows in zip(batch, weekly, strict=True):
@@ -184,14 +186,22 @@ def evaluate_lab_baseline(
     *,
     seeds: int,
     weights: Path | None = None,
-    size: str = "small",
+    size: str | None = None,
     batch_size: int = 32,
 ) -> dict[str, Any]:
     """Score the synthetic lab panel separately from the agent leaderboard."""
-    if baseline == "chronos3" and weights is None:
-        raise ValueError("Pass --chronos-weights with the local checkpoint directory.")
+    model: Chronos | Timestral | None = None
+    if baseline in FOUNDATION_LAB_BASELINES:
+        if weights is None:
+            option = "chronos" if baseline == "chronos3" else baseline
+            raise ValueError(f"Pass --{option}-weights with the local checkpoint directory.")
+        if baseline == "chronos3":
+            size = size or "small"
+            model = Chronos(weights, size)
+        else:
+            size = size or "5m"
+            model = Timestral(weights, size)
     cases = synthetic_labs(seeds)
-    model = Chronos(weights, size) if baseline == "chronos3" and weights is not None else None
     started, cpu = monotonic(), process_time()
     forecasts = predict_labs(
         [case.history for case in cases],
@@ -225,7 +235,7 @@ def evaluate_lab_baseline(
         "cpu_seconds": cpu_seconds,
         "attempted": len(cases),
         "model_series": sum(not _uses_lvcf(baseline, len(case.history.readings)) for case in cases)
-        if baseline in {"chronos3", "epicl"}
+        if baseline in (*FOUNDATION_LAB_BASELINES, "epicl")
         else 0,
         "fallback_rate": fallback_rate,
         **({"size": size, "revision": model.revision, "batch_size": batch_size} if model else {}),
