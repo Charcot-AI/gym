@@ -14,7 +14,9 @@ from care_panel_fixtures import (
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from test_runner import FakeModel, assistant_message, model_config
 
+from charcot_gym import cli
 from charcot_gym.env import ClinicalEnv, ToolCall
+from charcot_gym.runner import episode as runner_episode
 from charcot_gym.runner.episode import run_episode
 from charcot_gym.runner.evaluation import evaluate
 from charcot_gym.task import Task
@@ -194,6 +196,25 @@ class PanelModel(FakeModel):
             input_tokens=1,
             output_tokens=1,
         )
+
+
+def test_cli_evaluates_a_panel_with_its_registered_policy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from charcot_gym.runner import evaluation  # noqa: PLC0415
+
+    monkeypatch.setattr(cli, "load_tasks", lambda: [panel_task()])
+    monkeypatch.setattr(evaluation, "load_model", lambda _config: PanelModel())
+    monkeypatch.setattr(runner_episode, "load_model", lambda _config: PanelModel())
+    assert (
+        cli.main(
+            ["eval", "--family", "care_panel", "--out", str(tmp_path)],
+            access_policies=panel_policies(),
+        )
+        == 0
+    )
+    (episode,) = (tmp_path / "episodes.jsonl").read_text().splitlines()
+    assert json.loads(episode)["score"] == 1.0
 
 
 def test_runner_starts_fresh_and_writes_seeded_records(tmp_path: Path) -> None:
