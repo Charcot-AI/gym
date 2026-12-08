@@ -26,7 +26,7 @@
 
 \newcommand{\todo}[1]{\textcolor{red!75!black}{\textbf{TODO: #1}}}
 
-\title{Charcot Gym: From Patient Histories to Clinical Forecasts}
+\title{Real-Outcome Evaluation and DP-Calibrated Simulation of Clinical Uncertainty}
 \author{Solano Amadori\\\nolinkurl{charcot.ai}}
 
 \begin{document}
@@ -35,16 +35,18 @@
 \maketitle
 
 \begin{abstract}
-An outpatient history ends at a cutoff. The next lab measurement or
-admission tests the forecast made at that point. Charcot Gym uses
-de-identified histories from Voa production EHRs to evaluate forecasts
-in a balanced sample,
-in the practice population after follow-up adjustment, and in a
-Brazilian private-health-plan population. We test whether differentially
-private clinical aggregates can calibrate a simulator. In the public
-synthetic control, fine-tuned EpICL cleared the prespecified gate against
-Bayesian and recalibrated EpICL at six and twelve rows across seven
-replicates. Three-row coverage was less reliable.
+A model can forecast a patient's next HbA1c from an outpatient
+history. Checking whether its interval covers the later measurement
+requires access to private outcomes. We built an enclave evaluation
+that scores forecasts against subsequent measurements and events.
+We also built a public simulator for training and testing without
+patient records. Its planned clinical calibration uses only approved
+differentially private (DP) aggregates from the enclave.
+Fine-tuned EpICL passed the prespecified synthetic gate. Against
+Bayesian, weighted interval score changed by \EpICLSixWIS{} at six
+rows and \EpICLTwelveWIS{} at twelve. The training prior covered the
+test shifts by design, and coverage remained uncertain at the shortest context.
+Clinical estimates remain pending.
 \todo{Report the final DP calibration results.}
 \end{abstract}
 
@@ -73,10 +75,9 @@ replicates. Three-row coverage was less reliable.
     \draw[edge] (epicl) -- (heldout);
     \draw[edge,dashed] (ehr.south) -- ++(0,-0.35) -| (dp.north);
   \end{tikzpicture}
-  \caption{Planned evaluation. The enclave scores forecasts against
-  outcomes withheld at cutoff. Differentially private aggregates connect
-  the clinical data to simulator calibration; the reproducible synthetic
-  control supports the held-out adaptation comparison.}
+  \caption{The date cutoff separates each forecast from its outcome.
+  The dashed arrow shows the planned transfer of DP summaries from
+  the enclave to the public simulator.}
   \label{fig:workflow}
 \end{figure}
 
@@ -84,319 +85,335 @@ replicates. Three-row coverage was less reliable.
 
 \section{Introduction}
 
-Simulator forecasts are reproducible but depend on the chosen outcome
-distributions. Clinical records offer a separate test, though follow-up
-reflects who was tested. We test whether differentially private simulator
-calibration and EpICL adaptation improve held-out forecasts. The
-adaptation clears its prespecified gate in synthetic worlds whose
-shifts the training prior covers by design. The final DP calibration
-run using clinical aggregates is pending.
+An interval for the next HbA1c can affect whether a clinician seeks
+another measurement. A narrow interval is useful only if it covers
+later measurements often enough to justify that confidence. Agreement
+among model answers can coexist with error
+\citep{wang2026unanimously}. Proper scores reward honest reporting of
+uncertainty in expectation \citep{gneiting2007proper}.
+
+Public clinical benchmarks often grade answers or actions against
+verifiers or physician-written criteria
+\citep{jiang2025medagentbench,arora2025healthbench}. To check a forecast
+against a later chart event, an evaluator must see both the history
+at the cutoff and the outcome. Those records are private. Even inside
+the enclave, follow-up is selective: the next HbA1c is observable
+only if the patient is tested and the result is recorded.
+
+Our design uses the real records to test forecasts and the simulator
+to make training and evaluation reproducible. Researchers can run
+the public tasks without patient records. The adapted model's gains
+show that these tasks can support training under matched synthetic
+conditions; the planned DP release will test whether clinical
+summaries can improve the simulator's parameters and forecasts.
 
 \begin{enumerate}
-  \item \textbf{Simulator adaptation.} We compare default and DP-calibrated
-  simulators and test EpICL against Bayesian and recalibrated public baselines.
-  \item \textbf{Clinical forecasts.} We score forecasts against later outcomes
-  in balanced, practice, and external populations.
-  \item \textbf{Public control and decision pilot.} We provide reproducible
-  synthetic tasks and specify a clinically adjudicated decision study.
+  \item We define an enclave evaluation of forecasts against later
+  measurements and events, with separate estimates for the sampled,
+  practice, and external populations.
+  \item We release reproducible synthetic tasks and specify how to
+  compare default simulator parameters with parameters tuned using DP summaries.
+  \item We test adaptation against Bayesian and recalibrated EpICL
+  controls, and specify a separate pilot that grades clinical actions
+  against an adjudicated standard.
 \end{enumerate}
 
-\section{Related Work}
+\section{Answer Grading and Outcome Forecasting Measure Different Things}
 
-\paragraph{Clinical agent evaluation.}
-\citet{jiang2025medagentbench} evaluate agents on queries and actions in a
-FHIR environment. \citet{arora2025healthbench} evaluate health conversations
-with physician-written grading criteria. \citet{park2026synthetic} build
-an open longitudinal EHR benchmark from public medical-education materials
-with ontology-grounded facts and physician validation. Our retrospective
-protocol uses later observed outcomes, while the public companion uses
-simulated outcomes and explicit action costs.
+\paragraph{Clinical tasks can grade the next action.}
+\citet{park2026synthetic} construct ontology-grounded longitudinal
+records from public medical-education materials and validate them
+with physicians.
+\citet{presacan2026safepsych} reveal psychiatric notes in stages and
+use psychiatrist-derived labels to grade when to diagnose, clarify, or
+abstain. \citet{wang2026unanimously} use agreement across sampled
+answers and requests for evidence to assess selective risk.
+Our public tasks assign an explicit cost to requesting evidence so we
+can score the expected loss of ordering or deferring. The private
+forecasting tasks score the numerical prediction against what happened later.
 
-\citet{presacan2026safepsych} reveal evidence incrementally from psychiatric
-notes and use psychiatrist-derived labels for diagnosis, clarification, and
-abstention. \citet{wang2026unanimously} show that unanimous medical
-question-answering samples can be wrong and use consensus trajectories and
-active evidence probing to certify selective risk. The outpatient tasks here
-score numerical forecasts as well as the expected loss of ordering or
-deferring under a specified simulator.
+\paragraph{Tabular posteriors let us score uncertainty over a total.}
+\citet{segal2026trialagentbench} evaluate analyses on new simulated
+trials and compare decisions by the value achieved in a drug
+development program. Our synthetic study tasks ask how uncertain
+treatment effects and cohort feasibility are. EpICL approximates
+posterior uncertainty over conditional response distributions and
+supports intervals for derived quantities such as average treatment
+effects \citep{braun2026epicl}. That makes it a candidate for predicting
+joint outcomes from short histories.
 
-\paragraph{Trial analysis and tabular posteriors.}
-\citet{segal2026trialagentbench} simulate trials and multi-phase drug
-development programs, scoring submitted analyses on new trials and
-sequential decisions by attained program value. Our study tasks focus on
-uncertainty in treatment effects and cohort feasibility alongside the
-primary outpatient benchmark. \citet{braun2026epicl} introduce a tabular
-foundation model that approximates posterior uncertainty over conditional
-response distributions and supports intervals for functionals such as
-average treatment effects. This motivates the planned tabular baseline
-and adaptation experiment.
+\paragraph{A proper score can assess the whole distribution.}
+The continuous ranked probability score (CRPS) scores a predictive
+distribution and can be computed from ensemble draws
+\citep{matheson1976scoring,hersbach2000decomposition}.
+Conformal prediction provides finite-sample marginal coverage under
+exchangeability \citep{shafer2007conformal,angelopoulos2021conformal}.
+We measure empirical coverage and make no conformal guarantee for
+this evaluation.
 
-\paragraph{Forecast scoring, coverage, and privacy.}
-Proper scoring rules encourage truthful probability reports in expectation
-\citep{gneiting2007proper}. The continuous ranked probability score (CRPS)
-evaluates a full predictive distribution and can be computed for ensembles
-\citep{matheson1976scoring,hersbach2000decomposition}. Conformal prediction
-offers finite-sample marginal coverage under exchangeability
-\citep{shafer2007conformal,angelopoulos2021conformal}; the planned evaluation reports
-empirical coverage and makes no conformal guarantee. Differential privacy
-provides a framework for releasing statistics through sensitivity-calibrated
-randomization and accounting for composition
+\paragraph{DP lets a release account for repeated queries.}
+Differential privacy calibrates randomization to the sensitivity of
+the released statistic and accounts for composition
 \citep{dwork2006calibrating,dwork2014foundations}.
 
-\section{Simulator Calibration and EpICL Adaptation}
+\section{Later Measurements and Events Test Forecasts}
 
-Figure~\ref{fig:workflow} separates simulator calibration and adaptation
-from the clinical outcome evaluation.
+\paragraph{Each patient contributes one forecast.}
+We target 350 patients, with a minimum of 300. A lab task requires
+a prior measurement of that analyte; an event task requires a prior
+encounter. We assign each patient uniformly to one eligible endpoint.
+We then sample patients with labels within each endpoint and stratify
+by observed class for binary tasks.
 
-\paragraph{Differentially private simulator calibration.}
-The final run targets a cumulative privacy budget with
-\(\varepsilon\) near \(1.0\). Record the realized privacy accounting
-\((\varepsilon,\delta)\), useful released cells, and the mapping from
-released summaries to simulator parameters. Compare default and
-calibrated settings with matched task templates and seeds. The
-comparison tests whether the final release changes relevant simulator
-parameters and forecast performance.
-\todo{Complete the final DP calibration run and the paired comparison.}
-
-\paragraph{EpICL adaptation.}
-Start from the public Small checkpoint and adapt it with LoRA.
-Train on the continuous ranked probability score (CRPS) for joint
-totals, clipping cohort draws at zero inside the loss. Draw training
-worlds from a DP-matched prior and weight three-row contexts twice as
-often as either six- or twelve-row contexts. On held-out worlds, the
-gate at six and twelve rows requires at least a 5\% reduction in
-weighted interval score (WIS), a paired WIS interval below zero, and a
-width-matched coverage interval whose lower bound is at least
-\(-2\) percentage points versus both Bayesian and recalibrated public
-EpICL. The paired bootstrap is clustered by test seed.
-
-\section{Real-Data Prediction Evaluation}
-
-\paragraph{Cohort and time cutoff.}
-The cohort builder targets 350 patients, with a minimum of 300 and
-one task per patient. It assigns each patient uniformly to one
-eligible endpoint, then samples labeled patients within that endpoint
-and, for binary outcomes, within the observed class. Eligibility
-requires prior measurements of the target analyte for labs or a prior
-encounter for binary endpoints. The index day is included in a
-365-day history bounded by complete UTC days. The builder excludes
-records created, updated, or published after cutoff where those
-timestamps apply and requires a mature 180-day outcome window.
-The manifest fixes the cohort revision, frozen source extraction,
-cutoff, and as-of date for replay. The extraction cannot reconstruct
-overwritten historical versions.
+\paragraph{The cutoff limits what the model can know.}
+We take a 365-day history up to and including the index day, using
+complete UTC days. Where timestamps exist, we exclude records created,
+updated, or published after the cutoff. We include only cutoffs with
+the full event window elapsed. We freeze the source extract and record
+the cohort revision, cutoff, and as-of date so the cohort can be replayed
+from that extract. Overwritten versions cannot be reconstructed.
 \todo{Record the run's cohort revision and cutoff, eligible counts
 with and without usable follow-up, and unavailable strata.}
 
-\paragraph{Measured outcomes.}
-Continuous targets are the first eligible HbA1c, creatinine, glucose,
-LDL, or eGFR measurements on days 1--90. Binary targets are documented
-inpatient admission or completed coronary revascularization on
-days 1--180. Admission requires a completed inpatient encounter;
-revascularization requires a completed procedure with a qualifying
-coronary procedure code. A negative binary label requires documented contact on
-day 180 or later. Diagnosis codes and clinician decisions reflect
-documentation and care behavior; neither serves as a prediction target.
-Death and absence of a record are outside the release's target set.
+\paragraph{An observed result supplies the label.}
+For the HbA1c example, the target is the first eligible measurement
+on days 1--90. The same rule applies to creatinine, glucose, LDL,
+and eGFR. The event window runs through day 180 after the cutoff.
+An admission requires a completed inpatient encounter; revascularization
+requires a completed procedure with a qualifying coronary procedure code.
+We label a binary case negative only if the patient has documented
+contact at or after the end of the window. Diagnosis codes and clinician
+decisions reflect how care is delivered and recorded, so we exclude
+them from the targets. Death and missing records also fall outside
+this target set.
 
-\paragraph{Inference controls.}
-Models see a templated forecast prompt and only the allowlisted,
-deid-v2 coded history with relative dates. Gold outcomes and
-individual responses stay in the enclave. The runner verifies the
-manifest and sends one forecast request per model and task via
-OpenRouter. Egress requires \texttt{--egress-approved}, zero data
-retention (ZDR), and a US\$\allowbreak350 cap. The operator checks
-the account or routing guardrail for Safety Retention. The runner
-restricts routing to ZDR endpoints without Safety Retention, denies
-provider data collection, and disables fallback and inference retries.
-The roster includes eight eligible models. The two Gemini models are
-unavailable under the strict ZDR policy and have no substitutes.
+\paragraph{Inference uses only the coded history.}
+Models receive a standard forecast prompt and the allowlisted history
+processed with deid-v2. Dates are relative to the cutoff. Outcomes
+and individual responses stay in the enclave. After verifying the cohort
+manifest, we send one request per model and task via OpenRouter.
+
+Sending requests outside the enclave requires \texttt{--egress-approved},
+zero data retention (ZDR), and a US\$\allowbreak350 cap. The operator
+verifies the account or routing guardrail for Safety Retention. We
+restrict requests to ZDR routes without Safety Retention, deny provider
+data collection, and disable fallback and inference retries. The policy
+admits eight models; neither Gemini model on the roster has an eligible
+route or a substitute.
 \todo{Record verified routes, model versions, and coverage.}
 
-\paragraph{Follow-up and selection.}
-A lab target is observable only when a follow-up test is ordered and
-its result is recorded. Symptoms, prior measurements, and care
-patterns can all affect testing. Unweighted results characterize the
-observed sample; extending them to the eligible population requires
-assumptions about missing labels. Missing follow-up remains separate
-from observed negatives.
+\paragraph{Follow-up selects which forecasts we can test.}
+Symptoms, prior measurements, and care patterns can affect who gets
+a repeat test. We distinguish missing follow-up from observed negatives.
+The evaluable sample includes only patients whose outcomes we can verify;
+an estimate for all eligible patients therefore needs an explicit
+assumption about missing labels.
 
-\subsection{Three analysis populations}
+\subsection{The target population changes the weights}
 
-All layers use the same raw predictions, without recalibration.
-Model comparisons are paired on the same cases with identical weights.
+We reuse the original forecasts without recalibration. Within each
+population we compare models on the same cases with the same weights.
 
 \begin{enumerate}
-  \item \textbf{Balanced sample.} Unweighted metrics describe the
-  stratified sample used for head-to-head comparison. They do not
-  describe population calibration. The runner reports AUROC, Brier
-  loss and its binned decomposition, plus coverage, width, and scores
-  for the 90\% intervals.
-  \item \textbf{Practice population (primary).} Weight each case by
-  the inverse of its recorded two-stage design factor, then multiply
-  by \(1/\widehat P(\text{label observed}\mid X)\). When the design
-  factor is missing, the runner uses the within-cell \(N/n\) ratio
-  and flags designs without evidence of random sampling.
-  Estimate that probability by cross-fitting on the full eligible
-  cohort using pre-cutoff covariates. This targets performance had all
-  eligible patients been observed, assuming verification is ignorable
-  given \(X\). A separate observed-only analysis drops the verification
-  factor. The primary binary metrics are Brier skill versus weighted
-  prevalence and the ratio of weighted observed to expected events
-  (O/E). Report weighted discrimination, log loss, calibration
-  intercept and slope, quantile-bin ECE and reliability, interval
-  score and coverage, and risk--coverage with abstention.
-  \item \textbf{External population (secondary).} Rake the practice
-  weights to prespecified margins for Brazilian adults with private
-  health plans. Use the
+  \item \textbf{Balanced sample.} The unweighted comparison describes
+  the patients selected by stratified sampling. We report AUROC,
+  Brier loss and its binned decomposition, and the score, width, and
+  empirical coverage of the 90\% intervals.
+  \item \textbf{Practice population (primary).} We multiply the inverse
+  of the recorded two-stage sampling probability by
+  \(1/\widehat P(\text{label observed}\mid X)\). If the design factor
+  is missing, we use the within-cell \(N/n\) ratio and flag designs
+  without evidence of random sampling. We cross-fit the probability
+  of an observed label on the full eligible cohort using pre-cutoff
+  covariates. The estimate targets performance if all eligible
+  patients were observed, assuming that verification is ignorable
+  given \(X\). We also report an observed-only comparison that omits
+  the verification factor.
+
+  For binary outcomes, the primary metrics are Brier skill relative
+  to weighted prevalence and the weighted ratio of observed to
+  expected events (O/E). We report weighted discrimination, log loss,
+  calibration intercept and slope, quantile-bin expected calibration
+  error and reliability, interval score and coverage, and risk--coverage
+  as models abstain.
+  \item \textbf{External population (secondary).} We adjust the practice
+  weights by raking to prespecified margins for Brazilian adults with
+  private health plans. We use the
   \href{https://ftp.ibge.gov.br/PNS/2019/Microdados/}{2019 Brazilian National Health Survey}
   and update age, sex, and state margins from
   \href{https://www.ans.gov.br/anstabnet/index.htm}{the health-plan beneficiary registry}.
-  Report weighted AUROC, Brier skill, O/E, slope, and coverage. An
-  all-adult target is a stress test. Unsupported target groups,
-  mismatched covariates, and survey age limit transportability.
+  We report weighted AUROC, Brier skill, O/E, calibration slope, and
+  coverage. We also use all adults as a stress test. Groups missing
+  from the sample, mismatched covariates, and the age of the survey
+  limit where we can transport these estimates.
 \end{enumerate}
 
-\paragraph{Uncertainty and support.}
-Report Kish effective sample size, maximum weight, weight share in the
-top percentile, standardized covariate differences, and unsupported
-target share. Compare trimmed and untrimmed estimates, reraking after
-prespecified trimming. Bootstrap patients, refitting the verification
-model and reraking in each replicate. Report sensitivity bounds for
-Brier skill, O/E, and AUROC under unmeasured selection or verification
-with odds multipliers of \(1.25\), \(1.5\), and \(2\).
+\paragraph{Large weights signal weak support.}
+We report Kish effective sample size, the maximum weight and the
+share held by the top percentile, standardized covariate differences,
+and the share of the target population outside sample support.
+We compare untrimmed estimates with estimates trimmed at
+prespecified thresholds and raked again. We bootstrap patients and
+refit the verification model and weights in each replicate.
+Sensitivity bounds for Brier skill, O/E, and AUROC vary the odds of
+unmeasured selection or verification by factors of \(1.25\), \(1.5\), and \(2\).
 
-\paragraph{Aggregate reporting.}
-The runner writes restricted aggregates inside the enclave. Each
-model--endpoint cell requires at least ten distinct patients with
-valid predictions; binary cells also require ten positives and ten
-negatives. Small nonzero invalid or abstention counts suppress the
-cell. Follow-up count pairs are suppressed when either side falls
-below ten. Weighted layers reuse the balanced cell's valid forecasts
-and are withheld when their inputs or support are insufficient.
-The simulator's DP calibration budget applies to parameter releases;
-small-cell suppression on the real evaluation does not supply that
-privacy guarantee. Any DP claim for released real metrics requires
-separate accounting.
+\paragraph{Only approved aggregates can leave the enclave.}
+We require at least ten distinct patients with valid predictions for
+each model and endpoint. That minimum also applies to each binary
+outcome class and to both sides of a published follow-up count pair.
+Small nonzero counts of invalid predictions or abstentions suppress the
+cell. We compute weighted estimates from the balanced cell's valid
+forecasts and withhold them if the inputs or support are insufficient.
+
+Only approved DP summaries would feed the public simulator. Its DP
+budget applies to the parameter release. Small-cell suppression alone
+cannot establish DP for clinical metrics; a DP release of those metrics
+requires its own mechanism and accounting.
 \todo{Record release-safe aggregates, if approved, and the separate
 privacy mechanism and accounting.}
 
-\section{Clinical Score and Statistical Baselines}
+\section{Simple Baselines Set the Bar for Clinical Forecasts}
 
-The study inventory covers 102 SDK calculators and 33 Gym scores.
-None directly predicts the study's 180-day admission or coronary
-revascularization endpoint. The baseline plan therefore separates
-statistical forecasts from clinical scores adapted to the study
-horizon and endpoint.
+None of the 102 clinical calculators in the software kit or the
+33 benchmark scores directly predicts either event at the study
+horizon. We start with statistical baselines and defer clinical
+scores until we can validate their inputs and adapt them to the
+outcomes we measure.
 
-\paragraph{Real-data statistical baselines (v1.0).}
-Use training-fold prevalence as the reference for binary endpoints.
-For lab forecasts, center conformal prediction intervals on the last
-observed value (last value carried forward, LVCF), with residuals
-estimated from other patients \citep{angelopoulos2021conformal}.
-Compare this persistence rule with Bayesian posterior prediction and
-public EpICL \citep{braun2026epicl}, using only the pre-cutoff lab
-history shown to the frontier models. For admission and
-revascularization, fit regularized logistic regression separately
-with prompt-visible history and with additional structured EHR
-covariates. Keep the two information regimes separate in the report.
+\paragraph{Prevalence and the last measurement anchor the comparisons.}
+For admission and revascularization, we compare forecasts with
+training-fold prevalence. We also fit regularized logistic regression
+twice: once with the history shown in the prompt and once with
+additional structured covariates. We report those fits separately.
 
-The restricted structured covariates contain age at cutoff and, when
-available, the latest valid systolic blood pressure, total cholesterol,
-and HDL measurements as of cutoff. Charlson (Quan), Elixhauser
-readmission score, current smoking, antihypertensive use, and statin use
-are always null in this release because validated mappings are not yet
-available. The covariates stay inside the enclave and out of model
-prompts.
+For the next HbA1c and other labs, we carry the last measurement
+forward and center a conformal interval on it. We estimate residuals
+from other patients \citep{angelopoulos2021conformal}. Bayesian
+posterior prediction and public EpICL receive the same pre-cutoff
+lab history as the language models.
 
-\paragraph{Clinical scores (v1.1).}
-All three scores are deferred until their input mappings are validated.
-Use ICD-coded Charlson and Elixhauser comorbidity scores
-\citep{quan2005coding,vanwalraven2009elixhauser} as candidate
-predictors for 180-day admission, with logistic recalibration. Use
-PREVENT \citep{khan2024prevent} as a candidate predictor for 180-day
-revascularization, with horizon scaling followed by logistic
-recalibration. PREVENT was developed for longer-term cardiovascular
-events; the scaled score requires endpoint-specific validation.
-Record abstentions when required inputs are still missing.
+\paragraph{Structured inputs stay in the enclave.}
+Age is calculated at cutoff. When available, we use the latest
+valid systolic blood pressure, total cholesterol, and HDL measurements
+as of that date. The structured fields for Charlson (Quan), Elixhauser
+readmission score, current smoking, antihypertensive use, and statin
+use remain null because they lack validated mappings. Prompts omit
+these restricted covariates.
 
-Fit and recalibrate on patient-disjoint folds. The local evaluator
-accepts task-keyed forecasts or abstentions and applies the same
-scorer, population weights, and suppression rules as for the frontier
-models. The external-model run does not execute these comparators by
-default. Report paired comparisons on shared cases and disclose
-coverage separately for each baseline.
+\paragraph{Clinical scores need validated inputs and recalibration.}
+Once the mappings are validated, we will use ICD-coded Charlson and
+Elixhauser scores as admission predictors and recalibrate them with
+logistic regression \citep{quan2005coding,vanwalraven2009elixhauser}.
+We will test PREVENT \citep{khan2024prevent} for revascularization.
+Because it targets longer-term cardiovascular events, we will scale
+it to the study horizon, recalibrate it with logistic regression,
+and validate it against this endpoint. If an input is missing, the
+score abstains.
+
+\paragraph{Each comparator faces the same scoring rules.}
+We fit and recalibrate on patient-disjoint folds. We evaluate
+baseline forecasts and abstentions separately from external
+inference and apply the same scores, weights, and suppression rules
+to both. We compare shared cases in pairs and report the fraction
+each baseline could score.
 \todo{Report discrimination, calibration, and interval performance
 where applicable, with uncertainty and baseline coverage.}
 
-\section{Parallel Clinical Decision Pilot}
+\section{Clinical Actions Need an Adjudicated Standard}
 
-Two clinicians independently judge proposed actions using the
-information available at the cutoff and contemporaneous guidelines
-and evidence. A third clinician adjudicates disagreements; unresolved
-cases remain indeterminate. The panel records acceptable alternatives
-and supporting citations. Evidence snapshots are private and fixed by
-revision. Evidence with ambiguous availability at the cutoff is
-excluded. Historical care is context; the adjudicated, guideline-based
-standard defines the label. Report reviewer agreement, disagreements,
-and time per case separately from prediction performance.
+The recorded action shows what a clinician did. In a separate pilot,
+two clinicians will independently judge what actions were reasonable
+given the history and guidance available at the cutoff. A third
+clinician will adjudicate disagreements. The panel will record
+acceptable alternatives and their supporting citations, and leave
+unresolved cases indeterminate.
+
+We freeze private evidence snapshots by revision and exclude
+materials whose availability at the cutoff is uncertain. We will
+report agreement, disagreements, and review time per case separately
+from forecast accuracy.
 \todo{Name the panel, lock the evidence snapshots, and report the pilot.}
 
-\section{Public Synthetic Control}
+\section{The Public Control Runs Without Patient Records}
 
-Charcot Gym v2 provides a reproducible control with clinical and study
-tasks, seeded replay, known simulator outcomes, and explicit costs for
-additional evidence. The public
-\href{https://huggingface.co/datasets/charcot-ai/gym-sft}{synthetic trajectory repository}
-hosts released controls; held-out responses are kept separate.
-The earlier \href{https://github.com/Charcot-AI/gym/blob/653d02fae16428e7107f49ad076e862eec31fbca/paper/results/r1/summary.json}{pre-repair run}
-used different task definitions and remains a separate historical record.
+Researchers can replay the public clinical and study tasks with
+fixed seeds, score against known outcomes, and assign costs to
+requests for evidence. We publish
+\href{https://huggingface.co/datasets/charcot-ai/gym-sft}{synthetic trajectories}
+and keep held-out responses separate. The
+\href{https://github.com/Charcot-AI/gym/blob/653d02fae16428e7107f49ad076e862eec31fbca/paper/results/r1/summary.json}{historical run}
+used earlier task definitions and remains a separate record.
 \todo{Record the approved public artifact revisions.}
 
-\paragraph{Shared confidence panel.}
-Across task families, models can submit an optional confidence report
-alongside the final answer. The reported probability concerns whether
-the answer will pass the task verifier and is scored with Brier and
-log loss. This probability is distinct from a forecast of a clinical
-event. Where the task defines a numeric target, the panel scores
-central intervals for coverage, width, and interval loss. Reports
-may also record abstention or requests for more evidence where the
-task family permits them. The panel summarizes calibration, confident
-errors, and report status overall and by family. Missing reports are
-counted without imputation. Public runs include reliability bins;
-private runs omit them because a bin can isolate a single episode.
-Correctness scores and leaderboard ranks are unchanged by confidence
-reports.
+\paragraph{Confidence in an answer differs from clinical risk.}
+Models may report the probability that a final answer will pass
+the verifier. We apply Brier and log loss to that probability.
+For numerical targets, we score central intervals by coverage,
+width, and interval loss. Tasks that allow abstention or requests
+for evidence can record those responses as well.
 
-\section{Synthetic Results and Pending Clinical Evaluation}
+We summarize calibration, high-confidence errors, and reporting
+status overall and by task family. We count missing confidence reports
+without imputing values, and report confidence separately from
+correctness and rank. Reliability bins appear only in public runs
+because a bin can isolate an individual episode.
 
-\paragraph{EpICL adaptation passes the synthetic gate.}
-All seven replicates passed at six and twelve rows
-(Table~\ref{tab:epicl-replicates}): four Small runs on CPU and three
-Large runs on RTX 4090. Relative to Bayesian, WIS changed by
-\EpICLSixWIS{} at six rows and \EpICLTwelveWIS{} at twelve rows.
-Large gave no improvement over Small.
-At three rows, outside the gate, every WIS interval excluded zero,
-but six of seven coverage intervals extended below the \(-2\)-point
-margin. HbA1c forecasts were still worse than the Bayesian control
-at three and six rows. The DP-matched prior spans the shifted
-validation and test regimes by design; this experiment does not
-establish transfer beyond that range or validate a clinical DP release.
+\section{Clinical Summaries Can Set the Simulator's Parameters}
 
-\paragraph{Negative ablations.}
-The earlier last-layer pilot and subsequent tail-only, full fine-tune,
-joint negative log-likelihood, and larger-context recipes did not
-clear the gate. The LoRA recipe without double weighting passed at six and
-twelve rows but performed worse than Bayesian at three rows and was
-not selected \href{https://github.com/Charcot-AI/gym/pull/100}{(Gym \#100)}.
+\paragraph{The clinical release is a paired test of calibration.}
+In Figure~\ref{fig:workflow}, DP summaries provide the proposed link
+from the enclave to the simulator. The final run targets cumulative
+\(\varepsilon\) near \(1.0\). We will document the realized
+\((\varepsilon,\delta)\), which released cells are useful, and how we
+turn them into simulator parameters. Matching task templates and
+seeds between default and calibrated settings isolates the effect of
+the new parameters on forecast performance.
+\todo{Complete the final DP calibration run and the paired comparison.}
+
+\paragraph{EpICL trains on the quantity the test scores.}
+We apply LoRA to the public Small checkpoint and minimize CRPS on
+joint totals, clipping cohort draws at zero in the loss. We draw
+training worlds from a DP-matched prior and sample three-row
+contexts twice as often as each longer context.
+
+The gate applies to six- and twelve-row contexts in held-out worlds.
+Against each control, it requires a reduction of at least 5\% in
+weighted interval score (WIS) and a paired WIS difference interval
+below zero. The lower bound of the width-matched coverage difference
+must be at least \(-2\) percentage points. We cluster the paired
+bootstrap by test seed.
+
+\section{Fine-Tuning Improves Synthetic Joint Forecasts}
+
+\paragraph{Every replicate passed at the gated context sizes.}
+The four Small replicates ran on CPU and the three Large replicates
+on RTX 4090. Both sizes passed against Bayesian and recalibrated
+EpICL. Large offered no gain over Small
+(Table~\ref{tab:epicl-replicates}).
+
+\paragraph{Short histories leave coverage uncertain.}
+Every three-row WIS interval excluded zero, but six of seven coverage
+intervals crossed the allowed loss margin. HbA1c still lagged the
+Bayesian control at three and six rows. The training prior spans
+the shifted validation and test regimes by design. The gains show
+the simulator can support training within that range. Transfer
+beyond it and calibration with a clinical DP release remain open.
+
+\paragraph{Double weighting addressed the short-context weakness.}
+The last-layer pilot failed the gate, as did the tail-only, full
+fine-tuning, joint negative log-likelihood, and larger-context
+variants. Without double weighting, LoRA passed at the gated context
+sizes but trailed Bayesian at the shortest context; we dropped that
+\href{https://github.com/Charcot-AI/gym/pull/100}{variant}.
 
 \begin{table}[ht]
   \centering
-  \caption{EpICL fine-tuning replicates versus the Bayesian control on
-  synthetic worlds. Cells show relative WIS change (lower is better)
-  and width-matched coverage change in percentage points (pp).
-  The three-row context is outside the formal gate.
-  Source: \href{https://github.com/Charcot-AI/gym/blob/afdba8eb22f2286a5e2252816b86986e7b132607/docs/epicl-finetune.md\#replicates}{committed replicate table}.}
+  \caption{Change from the Bayesian control in simulated worlds:
+  relative WIS change (lower is better) and width-matched coverage
+  change in percentage points (pp). The shortest context is outside
+  the gate. See the
+  \href{https://github.com/Charcot-AI/gym/blob/afdba8eb22f2286a5e2252816b86986e7b132607/docs/epicl-finetune.md\#replicates}{replicate record}.}
   \label{tab:epicl-replicates}
   \small
   \begin{tabular}{@{}lrrrr@{}}
@@ -408,12 +425,12 @@ not selected \href{https://github.com/Charcot-AI/gym/pull/100}{(Gym \#100)}.
   \end{tabular}
 \end{table}
 
-\paragraph{Frontier models on the public benchmark.}
-Figure~\ref{fig:r1-v2} and Table~\ref{tab:r1-v2} summarize the archived
-R1-v2 main model runs. All runs are partial, and contributing episodes
-vary across models and metrics. The archive excludes baseline runs
-and the pilot. These descriptive means do not support a model ranking
-or substitute for evaluation on clinical records.
+\paragraph{Incomplete runs describe performance without ranking models.}
+The public archive covers partial runs of the main models and omits
+the baselines and the Grok pilot backup. Episodes contributing to each
+mean differ by model and metric (Figure~\ref{fig:r1-v2},
+Table~\ref{tab:r1-v2}). The means describe these runs; clinical
+calibration remains unmeasured.
 \begin{figure}[ht]
   \centering
   \begin{tikzpicture}[y=-0.35cm,font=\sffamily\scriptsize,text=gymInk]
@@ -447,19 +464,19 @@ or substitute for evaluation on clinical records.
       \fi}
     \RonePlot
   \end{tikzpicture}
-  \caption{Observed R1-v2 archive. Dots are means over valid episodes
-  where the metric applies. Lines extend from zero to the mean.
-  The archive supplies no confidence intervals. Clinical Brier loss and
-  initial-interval coverage are expectations under the simulator.}
+  \caption{Clinical forecasts in the public archive. Each dot is the
+  mean over valid episodes for that metric; the line starts at zero.
+  Clinical Brier loss and initial-interval coverage are expectations
+  under the simulator. The archive contains no confidence intervals.}
   \label{fig:r1-v2}
 \end{figure}
 
 \begin{table}[ht]
   \centering\small
-  \caption{R1-v2 metric means with contributing episode counts in
-  parentheses. Pharmaceutical coverage is scored against synthetic
-  gold, with cohort endpoints averaged per episode. Dashes indicate
-  no contributing episodes.}
+  \caption{Mean scores from partial public runs. Parentheses give the
+  number of episodes behind each mean. We score pharmaceutical
+  coverage against simulated outcomes and average cohort endpoints
+  within episodes. A dash means no episode contributed.}
   \label{tab:r1-v2}
   \begin{tabular}{@{}lcccl@{}}
     \toprule
@@ -469,6 +486,12 @@ or substitute for evaluation on clinical records.
     \bottomrule
   \end{tabular}
 \end{table}
+
+\paragraph{Clinical performance remains open.}
+The synthetic gain establishes a training result in a controlled
+setting. The enclave comparison will test the forecasts against later
+patient outcomes, and the paired calibration run will test what the
+approved summaries add to the simulator.
 
 \begin{figure}[ht]
   \centering
@@ -480,16 +503,15 @@ or substitute for evaluation on clinical records.
     \node[pending] at (4.1,0) {\textbf{Practice population}\\Follow-up adjusted\\\todo{Estimates}};
     \node[pending] at (8.2,0) {\textbf{External population}\\Transported estimates\\\todo{Estimates}};
   \end{tikzpicture}
-  \caption{Pending real-data calibration panels. Each panel will show
-  paired model and baseline performance for its analysis population,
-  subject to the aggregate release rules.}
+  \caption{These panels will compare models with baselines on
+  shared cases in each population once release rules are met.}
 \end{figure}
 
 \begin{table}[ht]
   \centering
-  \caption{Planned real-data model results. The table will be reported
-  by endpoint and analysis population, with confidence intervals
-  where applicable. Dashes indicate pending values.}
+  \caption{Clinical results template. We will report scores by
+  endpoint and population, with confidence intervals where
+  applicable. Dashes mark values still pending.}
   \label{tab:real-results}
   \small
   \begin{tabular}{@{}lcccc@{}}
@@ -512,15 +534,16 @@ or substitute for evaluation on clinical records.
 
 \begin{table}[ht]
   \centering
-  \caption{Experimental reports and their current status.}
+  \caption{The held-out synthetic comparison is complete;
+  the clinical comparisons and privacy analyses are pending.}
   \small
   \begin{tabularx}{\linewidth}{@{}lXl@{}}
     \toprule
     Report & Comparison or summary & Status \\
     \midrule
     Simulator calibration & Default vs.\ DP-calibrated, matched tasks & TODO \\
-    Held-out adaptation & Fine-tuned EpICL vs.\ Bayesian and recalibrated public EpICL & Passed at 6/12 rows \\
-    Real-data baselines & v1.0 statistical baselines; v1.1 clinical scores after mapping validation & TODO \\
+    Held-out adaptation & Fine-tuned EpICL vs.\ Bayesian and recalibrated public EpICL & Passed gate \\
+    Real-data baselines & Statistical baselines, then clinical scores after input validation & TODO \\
     Privacy sensitivity & Parameter and ranking stability under budget changes & TODO \\
     Clinical decision pilot & Agreement, adjudication and review time & TODO \\
     \bottomrule
