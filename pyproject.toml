@@ -35,6 +35,7 @@ ehr-web-vm = ["charcot-gym[ehr-web]", "e2b==2.67.1"]
 ehr-web-daytona = ["charcot-gym[ehr-web]", "daytona==0.234.1"]
 openenv = ["openenv-core==0.3.0"]
 epicl = ["epicl==0.1.0", "torch>=2.6"]
+chronos = ["chronos-forecasting==3.0.0", "torch>=2.7,<3"]
 langchain = [
     "langchain==1.4.6",
     "langchain-core==1.6.11",
