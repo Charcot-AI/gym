@@ -26,7 +26,7 @@
 
 \newcommand{\todo}[1]{\textcolor{red!75!black}{\textbf{TODO: #1}}}
 
-\title{Real-Outcome Evaluation and DP-Calibrated Simulation of Clinical Uncertainty}
+\title{Forecasting Patient Futures with Calibrated Confidence: Real-Outcome Evaluation of Clinical Foundation Models}
 \author{Solano Amadori\\\nolinkurl{charcot.ai}}
 
 \begin{document}
@@ -35,18 +35,19 @@
 \maketitle
 
 \begin{abstract}
-A model can forecast a patient's next HbA1c from an outpatient
-history. Checking whether its interval covers the later measurement
-requires access to private outcomes. We built an enclave evaluation
-that scores forecasts against subsequent measurements and events.
-We also built a public simulator for training and testing without
-patient records. Its planned clinical calibration uses only approved
-differentially private (DP) aggregates from the enclave.
-Fine-tuned EpICL passed the prespecified synthetic gate. Against
-Bayesian, weighted interval score changed by \EpICLSixWIS{} at six
-rows and \EpICLTwelveWIS{} at twelve. The training prior covered the
-test shifts by design, and coverage remained uncertain at the shortest context.
-Clinical estimates remain pending.
+Foundation models can forecast a patient's next lab result or a
+cohort's future event count. Whether their confidence matches later
+outcomes in real patients remains open. We describe an enclave study
+that compares frontier language models, Chronos-3, adapted EpICL, and
+clinical baselines on shared targets. Raw records and outcomes stay
+in the enclave. A public
+simulator makes the comparison reproducible without releasing those
+records; calibration with approved differentially private (DP)
+summaries is pending. In the synthetic study, fine-tuned EpICL cleared
+its prespecified gate: weighted interval score versus Bayesian changed
+by \EpICLSixWIS{} at six rows and \EpICLTwelveWIS{} at twelve. The
+training prior covered the test shifts by design, and coverage remained
+uncertain at the shortest context. Clinical estimates are pending.
 \todo{Report the final DP calibration results.}
 \end{abstract}
 
@@ -59,14 +60,14 @@ Clinical estimates remain pending.
     lane/.style={anchor=west,font=\sffamily\scriptsize\bfseries,text=gymInk}]
     \node[lane] at (-1.31,0.68) {PRIVATE CLINICAL EVALUATION};
     \node[card,fill=gymBlue] (ehr) at (0,0) {\textbf{Clinical enclave}\\Voa production EHRs};
-    \node[card,fill=gymAmber] (cutoff) at (3.1,0) {\textbf{Cutoff}\\Only prior records};
-    \node[card,fill=gymBlue] (predict) at (6.2,0) {\textbf{Forecast}\\LLMs and baselines};
-    \node[card,fill=gymMint] (score) at (9.3,0) {\textbf{Calibration scores}\\Against later outcomes};
+    \node[card,fill=gymAmber] (cutoff) at (3.1,0) {\textbf{At the cutoff}\\Patient and cohort\\forecast targets};
+    \node[card,fill=gymBlue] (predict) at (6.2,0) {\textbf{Comparators}\\LLMs, Chronos-3,\\EpICL and baselines};
+    \node[card,fill=gymMint] (score) at (9.3,0) {\textbf{Shared scoring}\\Against later outcomes};
     \draw[edge] (ehr) -- (cutoff);
     \draw[edge] (cutoff) -- (predict);
     \draw[edge] (predict) -- (score);
     \node[lane] at (-1.31,-1.03) {PUBLIC SYNTHETIC CONTROL};
-    \node[card,fill=gymBlue] (gym) at (0,-1.69) {\textbf{Gym v2}\\Seeded tasks};
+    \node[card,fill=gymBlue] (gym) at (0,-1.69) {\textbf{Public simulator}\\Seeded tasks};
     \node[card,fill=gymAmber] (dp) at (3.1,-1.69) {\textbf{DP calibration}\\Simulator parameters};
     \node[card,fill=gymBlue] (epicl) at (6.2,-1.69) {\textbf{EpICL adaptation}\\Synthetic training tables};
     \node[card,fill=gymMint] (heldout) at (9.3,-1.69) {\textbf{Held-out test}\\Compare with Bayesian};
@@ -75,9 +76,10 @@ Clinical estimates remain pending.
     \draw[edge] (epicl) -- (heldout);
     \draw[edge,dashed] (ehr.south) -- ++(0,-0.35) -| (dp.north);
   \end{tikzpicture}
-  \caption{The date cutoff separates each forecast from its outcome.
-  The dashed arrow shows the planned transfer of DP summaries from
-  the enclave to the public simulator.}
+  \caption{Patient and cohort forecasts use only information available
+  at the cutoff. The enclave scores later outcomes with target-specific
+  rules shared across eligible models. The dashed arrow marks planned
+  calibration of the public simulator from approved DP summaries.}
   \label{fig:workflow}
 \end{figure}
 
@@ -85,12 +87,14 @@ Clinical estimates remain pending.
 
 \section{Introduction}
 
-An interval for the next HbA1c can affect whether a clinician seeks
-another measurement. A narrow interval is useful only if it covers
-later measurements often enough to justify that confidence. Agreement
-among model answers can coexist with error
-\citep{wang2026unanimously}. Proper scores reward honest reporting of
-uncertainty in expectation \citep{gneiting2007proper}.
+Suppose a clinic freezes patient histories on June 30. An interval for
+one patient's next HbA1c can inform whether to seek another measurement.
+An interval for the number of patients whose next HbA1c will exceed a
+threshold answers a different question: how much follow-up the clinic
+might need. Both forecasts depend on whether nominal confidence
+matches what happens. Agreement among model answers can coexist with
+error \citep{wang2026unanimously}. Proper scores reward honest reporting
+of uncertainty in expectation \citep{gneiting2007proper}.
 
 Public clinical benchmarks often grade answers or actions against
 verifiers or physician-written criteria
@@ -100,22 +104,20 @@ at the cutoff and the outcome. Those records are private. Even inside
 the enclave, follow-up is selective: the next HbA1c is observable
 only if the patient is tested and the result is recorded.
 
-Our design uses the real records to test forecasts and the simulator
-to make training and evaluation reproducible. Researchers can run
-the public tasks without patient records. The adapted model's gains
-show that these tasks can support training under matched synthetic
-conditions; the planned DP release will test whether clinical
-summaries can improve the simulator's parameters and forecasts.
+We compare models on shared targets in the same patients or cohorts
+before comparing results at broader scale. The simulator lets other
+researchers repeat the scoring and train their own models without
+patient records. EpICL's gain shows what training can achieve under
+matched synthetic conditions. The final DP run will test what approved
+clinical summaries add to the simulator.
 
 \begin{enumerate}
-  \item We define an enclave evaluation of forecasts against later
-  measurements and events, with separate estimates for the sampled,
-  practice, and external populations.
-  \item We release reproducible synthetic tasks and specify how to
-  compare default simulator parameters with parameters tuned using DP summaries.
-  \item We test adaptation against Bayesian and recalibrated EpICL
-  controls, and specify a separate pilot that grades clinical actions
-  against an adjudicated standard.
+  \item We specify patient forecasts for the next observed lab or a
+  180-day event, and cohort forecasts for counts and means with intervals.
+  \item We align the scores for language models, zero-shot Chronos-3,
+  EpICL, and statistical and clinical baselines wherever their targets match.
+  \item We release reproducible synthetic controls, test EpICL adaptation,
+  and specify a paired comparison with the future DP-calibrated simulator.
 \end{enumerate}
 
 \section{Answer Grading and Outcome Forecasting Measure Different Things}
@@ -158,6 +160,8 @@ the released statistic and accounts for composition
 
 \section{Later Measurements and Events Test Forecasts}
 
+\subsection{Individual forecasts use one history at a time}
+
 \paragraph{Each patient contributes one forecast.}
 We target 350 patients, with a minimum of 300. A lab task requires
 a prior measurement of that analyte; an event task requires a prior
@@ -187,11 +191,12 @@ decisions reflect how care is delivered and recorded, so we exclude
 them from the targets. Death and missing records also fall outside
 this target set.
 
-\paragraph{Inference uses only the coded history.}
-Models receive a standard forecast prompt and the allowlisted history
-processed with deid-v2. Dates are relative to the cutoff. Outcomes
-and individual responses stay in the enclave. After verifying the cohort
-manifest, we send one request per model and task via OpenRouter.
+\paragraph{Language models receive only the coded history.}
+For the individual batch, language models receive a standard forecast
+prompt and the allowlisted history processed with deid-v2. Dates are
+relative to the cutoff. Outcomes and stored individual responses stay
+in the enclave. After verifying the cohort manifest, we send one
+request per model and task via OpenRouter.
 
 Sending requests outside the enclave requires \texttt{--egress-approved},
 zero data retention (ZDR), and a US\$\allowbreak350 cap. The operator
@@ -273,6 +278,35 @@ requires its own mechanism and accounting.
 \todo{Record release-safe aggregates, if approved, and the separate
 privacy mechanism and accounting.}
 
+\subsection{Cohort forecasts test uncertainty over counts and means}
+
+The planned cohort arm draws directly from the frozen source rather
+than summing forecasts from the class-balanced batch. We define cohorts
+by condition, age band, and clinical unit, with 30--200 patients per
+cohort and multiple quarterly cutoffs. Each registered target fixes
+the denominator, outcome window, and missing-follow-up rule. Forecasts
+cover admission and revascularization counts, counts above or below
+prespecified lab thresholds, and mean lab values, each with prediction
+intervals. For example, a clinic can forecast how many patients will
+have a next observed HbA1c below 7\%.
+
+Language models will receive a cohort summary table subject to the
+same egress rules and budget. Bayesian and EpICL forecasts aggregate
+each joint draw before computing quantiles; adding the endpoints of
+individual intervals would ignore dependence. We score aggregate
+intervals against outcomes observed at each cohort and cutoff, and
+account for overlap when estimating uncertainty in coverage.
+
+The enclave computes the observed-group reference from recorded
+follow-up. Any weighted estimate targets a separately defined
+population, depends on the follow-up assumptions, and is reported
+apart from the observed reference, with effective sample size. Approved
+cohort summaries require at least ten contributing patients per
+released cell and complementary suppression where totals would
+otherwise reveal a small cell.
+\todo{Report eligible patient and cohort counts, follow-up, and
+aggregate calibration, subject to release approval.}
+
 \section{Simple Baselines Set the Bar for Clinical Forecasts}
 
 None of the 102 clinical calculators in the software kit or the
@@ -290,8 +324,26 @@ additional structured covariates. We report those fits separately.
 For the next HbA1c and other labs, we carry the last measurement
 forward and center a conformal interval on it. We estimate residuals
 from other patients \citep{angelopoulos2021conformal}. Bayesian
-posterior prediction and public EpICL receive the same pre-cutoff
-lab history as the language models.
+posterior prediction, public EpICL, and EpICL adapted on synthetic
+data receive the same pre-cutoff lab history as the language models.
+
+\paragraph{Chronos-3 forecasts the next lab without fine-tuning.}
+Chronos-3 is Amazon's time-series foundation model family, released
+on December 4, 2026 under Apache 2.0. Its checkpoints range from
+25 million to 1.5 billion parameters and output quantiles. We use
+it zero-shot because the release does not support fine-tuning
+\citep{chronosteam2026chronos3,amazon2026chronoscard}.
+
+The protocol calls for local inference with checkpoint files pinned
+by hash, as in the public synthetic lab adapter. We put readings on a
+weekly grid, keeping gaps as NaNs
+rather than filling them with zeros. To forecast the next observed
+value, we mix the week 1--13 distributions represented by the
+predicted quantiles, weighting weeks by the gaps between exams
+observed before cutoff. The actual date of the next exam is not an
+input. Histories with fewer than three readings fall back to
+last-value-carried-forward with conformal intervals. We report the
+fallback rate separately.
 
 \paragraph{Structured inputs stay in the enclave.}
 Age is calculated at cutoff. When available, we use the latest
@@ -312,11 +364,17 @@ and validate it against this endpoint. If an input is missing, the
 score abstains.
 
 \paragraph{Each comparator faces the same scoring rules.}
-We fit and recalibrate on patient-disjoint folds. We evaluate
-baseline forecasts and abstentions separately from external
-inference and apply the same scores, weights, and suppression rules
-to both. We compare shared cases in pairs and report the fraction
-each baseline could score.
+We fit and recalibrate on patient-disjoint folds. For shared
+targets, we compare predictions in pairs: interval coverage, weighted
+interval score (WIS), interval width, and abstention for labs and
+cohort intervals, and probability calibration and Brier score for
+individual events. We use the same weighting and suppression rules
+on shared cases and report the fraction each model could score.
+Local lab baselines will also run on all eligible patients in the
+frozen source for HbA1c, creatinine, eGFR, glucose, and LDL. The
+individual language-model run stays on the 350-patient batch.
+We report the larger local evaluation separately from the matched
+comparison.
 \todo{Report discrimination, calibration, and interval performance
 where applicable, with uncertainty and baseline coverage.}
 
@@ -490,8 +548,9 @@ calibration remains unmeasured.
 \paragraph{Clinical performance remains open.}
 The synthetic gain establishes a training result in a controlled
 setting. The enclave comparison will test the forecasts against later
-patient outcomes, and the paired calibration run will test what the
-approved summaries add to the simulator.
+patient and cohort outcomes, and the paired calibration run will test
+what the approved summaries add to the simulator. No clinical
+comparison or cohort calibration estimate is available yet.
 
 \begin{figure}[ht]
   \centering
@@ -509,7 +568,7 @@ approved summaries add to the simulator.
 
 \begin{table}[ht]
   \centering
-  \caption{Clinical results template. We will report scores by
+  \caption{Individual language-model results template. We will report scores by
   endpoint and population, with confidence intervals where
   applicable. Dashes mark values still pending.}
   \label{tab:real-results}
@@ -532,7 +591,8 @@ approved summaries add to the simulator.
   \end{tabular}
 \end{table}
 
-\begin{table}[ht]
+\FloatBarrier
+\begin{table}[!ht]
   \centering
   \caption{The held-out synthetic comparison is complete;
   the clinical comparisons and privacy analyses are pending.}
@@ -544,6 +604,8 @@ approved summaries add to the simulator.
     Simulator calibration & Default vs.\ DP-calibrated, matched tasks & TODO \\
     Held-out adaptation & Fine-tuned EpICL vs.\ Bayesian and recalibrated public EpICL & Passed gate \\
     Real-data baselines & Statistical baselines, then clinical scores after input validation & TODO \\
+    Chronos-3 & Five lab targets: coverage, WIS, width, abstention and fallback & TODO \\
+    Cohort forecasts & Event counts, threshold counts and lab means: coverage, WIS and width & TODO \\
     Privacy sensitivity & Parameter and ranking stability under budget changes & TODO \\
     Clinical decision pilot & Agreement, adjudication and review time & TODO \\
     \bottomrule
