@@ -98,13 +98,22 @@ class EpisodeAudit:
     def __init__(self, clock: Callable[[], datetime] | None = None) -> None:
         self._events: list[FhirResource] = []
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._denial_count = 0
+
+    @property
+    def denial_count(self) -> int:
+        """Count authorization denials separately from unsuccessful operations."""
+        return self._denial_count
 
     def snapshot(self) -> tuple[FhirResource, ...]:
         """Return detached receipts in call order."""
         return tuple(deepcopy(self._events))
 
-    def record(self, request: AccessRequest, outcome_code: str | None) -> None:
+    def record(
+        self, request: AccessRequest, outcome_code: str | None, *, denied: bool = False
+    ) -> None:
         """Append an audit receipt for the operation."""
+        self._denial_count += denied
         actor = request.requester
         agent: FhirResource = {
             "who": {"reference": actor.actor},

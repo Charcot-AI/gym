@@ -179,7 +179,7 @@ class ClinicalEnv:
         panel = self._panel
         session_index = panel.session_index if panel is not None else None
         event_id = panel.event.id if panel is not None and panel.event is not None else None
-        audit_start = len(panel.audit.snapshot()) if panel is not None else 0
+        prior_denials = panel.audit.denial_count if panel is not None else 0
         if not isinstance(action, InvalidSubmitBatch):
             self._step_count += 1
         info: dict[str, Any] = {"invalid_actions": self._invalid_actions}
@@ -245,7 +245,7 @@ class ClinicalEnv:
             self._done = True
             info["termination"] = "max_steps"
         if panel is not None:
-            result = self._panel_result(panel, action, result, info, audit_start)
+            result = self._panel_result(panel, action, result, info, prior_denials)
         info["invalid_actions"] = self._invalid_actions
         observation = self._observation(result)
         self._last_observation = observation
@@ -256,6 +256,8 @@ class ClinicalEnv:
             session_index=session_index,
             event_id=event_id,
         )
+        if panel is not None:
+            info["panel"].pop("denied", None)
         return StepResult(
             observation=_copy_observation(observation),
             done=self._done,
@@ -263,13 +265,16 @@ class ClinicalEnv:
         )
 
     def _panel_result(
-        self, panel: PanelEpisode, action: Any, result: Any, info: dict[str, Any], audit_start: int
+        self,
+        panel: PanelEpisode,
+        action: Any,
+        result: Any,
+        info: dict[str, Any],
+        prior_denials: int,
     ) -> Any:
         evidence: dict[str, Any] = {"minute": panel.minute, "delivered_at": panel.delivery_minute}
-        if receipts := panel.audit.snapshot()[audit_start:]:
-            evidence["denied"] = any(
-                receipt["outcome"]["code"]["code"] != "0" for receipt in receipts
-            )
+        if panel.audit.denial_count > prior_denials:
+            evidence["denied"] = True
         if isinstance(action, ToolCall) and isinstance(result, dict):
             if action.name in {"fhir_create", "fhir_update"}:
                 resource = result.get("resource")
