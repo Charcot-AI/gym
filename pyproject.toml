@@ -36,6 +36,7 @@ ehr-web-daytona = ["charcot-gym[ehr-web]", "daytona==0.234.1"]
 openenv = ["openenv-core==0.3.0"]
 epicl = ["epicl==0.1.0", "torch>=2.6"]
 chronos = ["chronos-forecasting==3.0.0", "torch>=2.7,<3"]
+timestral = ["timestral @ git+https://github.com/mistralai/timestral.git@a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff", "torch>=2.7,<3"]
 langchain = [
     "langchain==1.4.6",
     "langchain-core==1.6.11",
@@ -82,6 +83,9 @@ include = [
     "src/charcot_gym/assets/fonts/*",
 ]
 exclude = ["private/**", "internal/**"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.ruff]
 target-version = "py311"
