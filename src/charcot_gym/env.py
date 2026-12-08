@@ -293,7 +293,7 @@ class ClinicalEnv:
             result = panel.wake()
             if result is None:
                 self._done = True
-                info["termination"] = "horizon"
+                info["termination"] = "no_pending_wake"
         return result
 
     def score(self) -> Score:

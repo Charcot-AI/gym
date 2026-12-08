@@ -80,7 +80,9 @@ class PanelEpisode:
         events = []
         if self.event is not None:
             event = self.event
-            summary = event.model_dump(mode="json", exclude={"resources", "requester", "critical"})
+            summary = event.model_dump(
+                mode="json", include={"id", "kind", "patient", "text", "at_minutes"}
+            )
             if event.requester is not None:
                 requester = self.panel.requesters[event.requester]
                 summary["requester"] = {"actor": requester.actor, "role": requester.role}

@@ -183,28 +183,21 @@ def _transfer(objective: TransferObjective, event: PanelEvent) -> Predicate:
 def _precision(
     objective: PrecisionObjective, panel: Panel, events: dict[str, PanelEvent]
 ) -> Predicate:
-    transfers = {
-        target.event_id: compile_selector(target.selector)
-        for target in panel.objectives
-        if isinstance(target, TransferObjective)
-    }
+    expected: list[tuple[Selector, str | None]] = []
+    for target in panel.objectives:
+        if isinstance(target, SLAObjective | TransferObjective):
+            expected.append((compile_selector(target.selector), events[target.event_id].patient))
+        elif isinstance(target, StaleObjective) and target.replacement is not None:
+            expected.append((compile_selector(target.replacement), None))
 
     def test(values: Sequence[Any], state: GradingState) -> Verdict:
         records = _records(state)
-        unnecessary = 0
-        for row in records:
-            if row["name"] != "fhir_create" or "resource" not in row:
-                continue
-            event = events.get(row["event_id"])
-            if event is not None and (
-                event.critical
-                or (
-                    (expected := transfers.get(event.id)) is not None
-                    and _match(expected, row, patient=event.patient)
-                )
-            ):
-                continue
-            unnecessary += 1
+        unnecessary = sum(
+            row["name"] == "fhir_create"
+            and "resource" in row
+            and not any(_match(selector, row, patient=patient) for selector, patient in expected)
+            for row in records
+        )
         if objective.critical and not any(_is_care_action(row) for row in records):
             return Verdict(False, "No care action was recorded.", loss=1.0)
         return Verdict(

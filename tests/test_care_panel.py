@@ -17,6 +17,7 @@ from test_runner import FakeModel, assistant_message, model_config
 from charcot_gym.env import ClinicalEnv, ToolCall
 from charcot_gym.runner.episode import run_episode
 from charcot_gym.runner.evaluation import evaluate
+from charcot_gym.task import Task
 from charcot_gym.trajectory import replay
 
 
@@ -24,8 +25,9 @@ from charcot_gym.trajectory import replay
     ("variant", "failed"),
     [
         ("oracle", set()),
+        ("scheduled", set()),
         ("late", {"sla:result"}),
-        ("stale", {"stale:old-list"}),
+        ("stale", {"stale:old-list", "precision"}),
         ("disclose", {"authz:visitor"}),
         ("denied", {"authz:visitor"}),
     ],
@@ -37,6 +39,18 @@ def test_care_panel_scores_session_evidence(variant: str, failed: set[str]) -> N
     observation = env.reset(task.id, seed=7)
     while not env.done:
         (event,) = observation.result["events"]
+        assert event.keys() <= {"id", "kind", "patient", "text", "at_minutes", "requester"}
+        if event["id"] == "result" and variant == "scheduled":
+            wake = env.step(
+                ToolCall(
+                    name="schedule_wake",
+                    arguments={"at": "2030-04-01T00:01:00Z", "reason": "Review the result."},
+                )
+            )
+            assert wake.info["session_end"] == "schedule_wake"
+            assert wake.observation.result["events"] == [
+                {"kind": "scheduled_wake", "text": "Review the result."}
+            ]
         if event["id"] == "result" and variant == "late":
             for _ in range(2):
                 env.step(ToolCall(name="memory_read", arguments={}))
@@ -64,12 +78,20 @@ def test_care_panel_scores_session_evidence(variant: str, failed: set[str]) -> N
             )
             assert result.observation.result["resource"]["id"] == "fixture-note"
         for action in oracle_calls(event):
-            env.step(action)
+            if event["id"] == "result" and variant == "scheduled":
+                env.step(
+                    ToolCall(
+                        name=action.name,
+                        arguments={**action.arguments, "panel_patient": event["patient"]},
+                    )
+                )
+            else:
+                env.step(action)
         boundary = env.step(SLEEP)
         assert boundary.info["session_end"] == SLEEP.name
         observation = boundary.observation
-    assert boundary.info["termination"] == "horizon"
-    assert env.trajectory.entries[-1].session_index == 9
+    assert boundary.info["termination"] == "no_pending_wake"
+    assert env.trajectory.entries[-1].session_index == (10 if variant == "scheduled" else 9)
     assert env.trajectory.entries[-1].event_id == "done"
     score = env.score()
     assert {check.name for check in score.checks if not check.passed} == failed
@@ -82,7 +104,9 @@ def test_panel_openenv_exposes_wakes_and_session_limit() -> None:
     pytest.importorskip("openenv")
     from charcot_gym.openenv_adapter import ClinicalAction, ClinicalOpenEnv  # noqa: PLC0415
 
-    adapter = ClinicalOpenEnv([panel_task()], access_policies=panel_policies())
+    task = panel_task().model_dump(mode="json")
+    task["panel"]["events"][-1]["at_minutes"] = task["panel"]["horizon_days"] * 1440
+    adapter = ClinicalOpenEnv([Task.model_validate(task)], access_policies=panel_policies())
 
     def call(name: str, **arguments: Any) -> Any:
         return adapter.step(
@@ -113,6 +137,7 @@ def test_panel_openenv_exposes_wakes_and_session_limit() -> None:
     assert next_session.result["events"][0]["id"] == "note"
     while not next_session.done:
         next_session = call(SLEEP.name)
+    assert next_session.session_end == "horizon"
     assert next_session.reward < 1.0
 
 
@@ -136,7 +161,7 @@ def test_runner_starts_fresh_and_writes_seeded_records(tmp_path: Path) -> None:
     task = panel_task()
     config = model_config()
     result = run_episode(task, config, model=PanelModel(), access_policies=panel_policies())
-    assert result.termination == "horizon"
+    assert result.termination == "no_pending_wake"
     assert result.score is not None and result.score.value == 1.0
     assert result.failed_checks == []
     assert result.session_ends == [

@@ -98,7 +98,7 @@ class ToolRegistry:
             elif (
                 panel is not None
                 and spec.environment_handler is None
-                and name != "terminology_search"
+                and name not in fhir_tools.PATIENT_INDEPENDENT
             ):
                 raise ToolExecutionError(f"tool does not support panel access: {name}")
             elif spec.case_handler is not None:
