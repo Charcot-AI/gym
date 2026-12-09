@@ -652,7 +652,7 @@
     "reason": "diabetic ketoacidosis triggered by a urinary tract infection",
     "code": "E11.10",
     "display": "Type 2 diabetes mellitus with ketoacidosis without coma",
-    "course": "Presented with glucose 486 mg/dL, bicarbonate 11 mmol/L and positive serum ketones; treated with intravenous insulin, fluids and potassium until the anion gap closed and bicarbonate rose to 20 mmol/L, then moved to subcutaneous insulin; the urinary tract infection was treated with oral cefalexin.",
+    "course": "Presented with glucose 486 mg/dL, bicarbonate 11 mmol/L and positive serum ketones; treated with intravenous insulin, fluids and potassium until the anion gap closed, bicarbonate rose to 20 mmol/L and beta-hydroxybutyrate fell to 0.4 mmol/L; subcutaneous insulin glargine was given 2 hours before the intravenous insulin infusion was stopped; the urinary tract infection was treated with oral cefalexin.",
     "plan": "inject insulin glargine U-100 10 units at bedtime; check glucose before breakfast and at bedtime; the diabetes educator taught injection technique, ketone testing and sick-day rules; see the diabetes clinic in 7 days",
     "starts": [
      {
@@ -1496,7 +1496,17 @@
     "code": "J45.901",
     "display": "Unspecified asthma with (acute) exacerbation",
     "course": "Treated with nebulized albuterol and ipratropium and oral prednisone; peak flow recovered to 80% of personal best.",
-    "plan": "finish prednisone 40 mg daily for 5 days, use budesonide / formoterol as the only reliever, follow the written asthma action plan, have inhaler technique and adherence reviewed, and see primary care in 2 days",
+    "plan": "finish prednisone 40 mg daily for 5 days, {reliever}, follow the written asthma action plan, have inhaler technique and adherence reviewed, and see primary care in 2 days",
+    "relievers": [
+     [
+      "budesonide / formoterol",
+      "use budesonide / formoterol as the only reliever"
+     ],
+     [
+      "albuterol",
+      "use albuterol as the reliever"
+     ]
+    ],
     "starts": [
      {
       "medication": {

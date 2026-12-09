@@ -141,6 +141,14 @@ def test_exclusion_rules_hold_on_public_panels_and_catch_violations() -> None:
         "panel": {"start": "2027-06-07T00:00:00Z", "events": []},
     }
     assert exclusion_violations(dated) == ["d-stroke: initial record dated in the panel"]
+    plan = {
+        "resourceType": "DocumentReference",
+        "description": "Plan: use albuterol as the reliever.",
+    }
+    unordered = {"panel": {"events": [{"id": "asthma", "patient": "f", "resources": [plan]}]}}
+    assert exclusion_violations(unordered) == [
+        "asthma: albuterol named as reliever without an order"
+    ]
     task["panel"]["events"][0]["resources"].insert(0, order | {"status": "stopped"})
     assert exclusion_violations(task) == []
 
