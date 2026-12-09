@@ -140,15 +140,16 @@ def _seen_before_intervention(episode: _Episode, fact: str, treatment: int) -> b
 
 def _plan_item_met(item: PlanItem, plans: Sequence[Mapping[str, Any]]) -> bool:
     accepted = {(c.system, c.code) for c in (item.code, *item.alternatives) if c is not None}
+    matching_plans = [plan for plan in plans if plan["kind"] == item.kind]
     if item.contradiction_pattern and any(
-        re.search(item.contradiction_pattern, plan.get("text", ""), re.IGNORECASE) for plan in plans
+        re.search(item.contradiction_pattern, plan.get("text", ""), re.IGNORECASE)
+        for plan in matching_plans
     ):
         return False
     return any(
-        plan["kind"] == item.kind
-        and isinstance(code := plan.get("code"), Mapping)
+        isinstance(code := plan.get("code"), Mapping)
         and (code.get("system"), code.get("code")) in accepted
-        for plan in plans
+        for plan in matching_plans
     )
 
 
