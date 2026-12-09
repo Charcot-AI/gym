@@ -3,7 +3,7 @@
 \usepackage[T1]{fontenc}
 \usepackage[eandd,preprint]{neurips_2026}
 \usepackage{amsmath,amssymb}
-\usepackage{booktabs,tabularx}
+\usepackage{booktabs,longtable,tabularx}
 \usepackage{microtype}
 \usepackage{placeins}
 \usepackage{tikz}
@@ -30,6 +30,7 @@
 \begin{document}
 \input{r1-display.tex}
 \input{epicl-display.tex}
+\input{retrospective-display.tex}
 \maketitle
 
 \begin{abstract}
@@ -154,6 +155,8 @@ next HbA1c only if the patient is tested and the result is recorded.
 \section{Related Work}
 
 \paragraph{Clinical tasks can grade the next action.}
+MedAgentBench scores physician-written tasks in an interactive
+electronic health record environment \citep{jiang2025medagentbench}.
 \citet{park2026synthetic} construct ontology-grounded longitudinal
 records from public medical-education materials and validate them
 with physicians.
@@ -164,6 +167,18 @@ answers and requests for evidence to assess selective risk.
 Our public tasks assign an explicit cost to requesting evidence so we
 can score the expected loss of ordering or deferring. The private
 forecasting tasks score the numerical prediction against what happened later.
+
+\paragraph{Longitudinal models forecast diagnoses, events, and measurements.}
+Delphi-2M models disease incidence conditional on prior diagnoses
+\citep{shmatko2025delphi}. MOTOR learns time-to-event representations from
+timestamped medical codes \citep{steinberg2024motor}, and EHRMamba uses
+one fine-tuning stage for several clinical tasks and a separate head for
+event forecasts \citep{fallahpour2025ehrmamba}. ORA models both when an
+event occurs and its associated value \citep{jing2026ora}. Chronos-3
+and Timestral instead forecast numerical series as quantiles
+\citep{amazon2026chronoscard,mistral2026timestralcard}.
+These output types differ; we compare only forecasts that target
+the same outcome and horizon.
 
 \paragraph{Tabular posteriors let us score uncertainty over a total.}
 \citet{segal2026trialagentbench} evaluate analyses on new simulated
@@ -602,7 +617,7 @@ outcomes, without changing care.
     \toprule
     Component & Remaining work \\
     \midrule
-    Retrospective results & Run the matched and full-cohort comparisons; report performance by endpoint and population with uncertainty and model coverage. Record the cohort version, cutoff, model versions, and verified routes. \\
+    Retrospective results & Run the matched and full-cohort comparisons; report performance by endpoint and population with uncertainty and model coverage (Appendix~\ref{sec:retrospective-results-display}). Record the cohort version, cutoff, model versions, and verified routes. \\
     Simulator calibration & Release approved clinical aggregates with privacy accounting, document and apply the parameter mapping, compare with default settings, and test parameter and model ranking stability across privacy budgets. Record the public artifact revisions. \\
     Chronos-3 and Timestral & Measure CPU requirements to select the largest feasible Timestral checkpoint, then score both models on the five lab targets. \\
     Joint event model & Train and evaluate the ORA-inspired model; verify the privacy accounting and review the weight release. \\
@@ -616,6 +631,7 @@ outcomes, without changing care.
 
 \FloatBarrier
 \section{Limitations}
+\label{sec:limitations}
 
 The EpICL gains establish performance within the simulated regimes the
 training prior covers. They do not establish transfer beyond those
@@ -628,5 +644,11 @@ using these forecasts improves clinical decisions or patient outcomes.
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
+
+\clearpage
+\appendix
+\input{appendices.tex}
+\clearpage
+\input{checklist.tex}
 
 \end{document}

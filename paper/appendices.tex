@@ -1,0 +1,159 @@
+\section{Reproducibility}
+\label{sec:reproducibility}
+
+\paragraph{Artifact build.}
+From the source repository, run \texttt{make -C paper bundle} to build
+the PDF and arXiv source archive. Two adapters convert the archived
+episode means and the fine-tuning replicate record into the same
+versioned aggregate format as the retrospective results. The build
+uses them to generate the plot coordinates and table rows. The arXiv
+archive already contains these \LaTeX{} inputs; it does not need Python
+or access to the dataset.
+
+\paragraph{Simulation studies.}
+The earlier archive records run seeds 0, 1, and 2 for each model,
+2,000 bootstrap replicates with seed 20261206, and US\$91.7455
+in recorded model costs. It does not use the later task definitions.
+The archived aggregate records benchmark split \texttt{public-2} and
+planned seeds 0, 1, and 2. Each model's record identifies the seeds
+with available or partial runs. Table~\ref{tab:synthetic-scores} reports
+the number of contributing episodes for each mean. The model
+identifiers are in the archive; exact served revisions, full
+environment versions, and realized inference costs are TODO.
+
+\paragraph{EpICL fine-tuning.}
+The Small replicates use training seeds 1--4 and the Large replicates
+use seeds 1--3. The reference recipe in the
+\href{https://github.com/Charcot-AI/gym/blob/afdba8eb22f2286a5e2252816b86986e7b132607/docs/epicl-finetune.md}{replicate record}
+uses 3,000 steps, learning rate \(10^{-4}\), validation every 250
+steps, 64 truth draws, four worlds per step, and context sizes
+3, 3, 6, and 12. The code places training, validation, calibration,
+and test world seeds in separate ranges starting at 10,000, 20,000,
+30,000, and 40,000. The reference recipe evaluates 36 test seed groups.
+Each Small replicate took 20 minutes on two CPU threads. Each Large
+replicate ran on one RTX 4090; the three runs cost US\$1.51 in total.
+The repository dependency lock specifies EpICL 0.1.0 and PyTorch
+2.15.0 (including a CPU build). It is not a per-run environment log.
+Installed package and checkpoint revisions, Large wall times and
+memory, and Small monetary costs are TODO.
+
+\paragraph{Retrospective evaluation.}
+The analysis record includes the cohort snapshot and cutoffs,
+sampling and bootstrap seeds, software versions, exact checkpoints
+or model routes, and realized compute and cost. These fields are
+TODO until the run record exists. The US\$350 limit is a spending
+cap, not an incurred cost.
+
+\section{Dataset Datasheet}
+\label{sec:datasheet}
+
+This datasheet follows the categories of \citet{gebru2021datasheets}.
+
+\paragraph{Motivation and composition.}
+The public benchmark tests uncertainty over synthetic clinical
+histories, outcomes, and pharmaceutical study tasks. The
+retrospective evaluation split tests predictions against later
+observed labs and events. An individual forecasting instance
+includes a cutoff, the available prior history, a target, and the
+later outcome if observed. Cohort instances instead target counts
+or means. Released eligibility, follow-up, and outcome counts are
+TODO; source inventory does not describe the evaluation split.
+
+\paragraph{Collection and preprocessing.}
+The public simulator generates histories and targets from specified
+parameters and seeds; the reported simulations do not use patient
+records. The retrospective split draws from an electronic health
+record extract. The protocol freezes the extract, uses only
+information available at the cutoff as forecast input, and keeps
+missing follow-up distinct from observed negatives. De-identification
+limits input fields and expresses dates relative to the cutoff.
+
+\paragraph{Uses and limitations.}
+The synthetic tasks support method development and reproducible
+comparisons, not estimates of clinical performance. The retrospective
+split supports research evaluation, not patient care, re-identification,
+or vendor training. Selective follow-up and differences between
+populations limit what the scores show (Section~\ref{sec:limitations}).
+Misreading a synthetic ranking as clinical evidence can lead to
+unwarranted reliance on a model.
+
+\paragraph{Distribution and maintenance.}
+The public repository distributes the synthetic generator and
+benchmark code under Apache~2.0, with third-party terms identified
+in its notices. The archived aggregate summaries and seed recipes
+allow readers to rebuild the reported displays. When task
+definitions change, record a new version and keep comparisons
+from earlier versions separate. The permanent release location,
+maintenance contact, and archival metadata are TODO for submission.
+
+\subsection{Access and governance for the retrospective evaluation split}
+\label{sec:governance}
+
+Access to patient-level records is not public. Under the protocol,
+researchers need authorization from the data custodian before they
+can work in the secure research environment. The application
+channel, eligibility criteria, and applicable ethics approval or
+exemption are TODO. The approved external inference path accepts
+only the permitted de-identified inputs and requires zero provider
+retention. Outcomes and stored patient-level predictions are not
+released.
+
+Only reviewed, differentially private aggregates qualify for
+public release. A published cell needs at least ten distinct
+patients with valid forecasts for the model and endpoint; binary
+outcome classes and both sides of released follow-up pairs must
+each meet the minimum. Small nonzero invalid or abstention
+counts also suppress the cell. Suppression is not itself a privacy
+mechanism: the clinical score release needs its own privacy
+accounting, separate from the simulator parameter budget. The
+aggregate format checks the shape of the export, not whether it
+satisfies disclosure rules.
+
+\section{Retrospective Results Display}
+\label{sec:retrospective-results-display}
+
+The display accepts approved aggregates only. An empty input
+produces TODO cells; a dash in a populated display denotes a value
+or count not released or unavailable.
+
+{\small
+\begin{longtable}{@{}p{.17\linewidth}p{.27\linewidth}p{.16\linewidth}p{.20\linewidth}r@{}}
+  \caption{Retrospective forecasts by model, target, and population.
+    Intervals and counts appear only where released.}
+  \label{tab:retrospective-scores}\\
+  \toprule
+  Model & Target / population & Metric & Estimate [interval] & \(n\) \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Model & Target / population & Metric & Estimate [interval] & \(n\) \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \RetrospectiveTable
+\end{longtable}
+}
+
+\subsection{Coverage by model}
+
+The plot shows empirical coverage of nominal 90\% intervals.
+Each panel fixes the target and population; the vertical marker
+shows nominal coverage. Intervals are listed in
+Table~\ref{tab:retrospective-scores} when released.
+
+\newcommand{\RetrospectiveCoverageRow}[2]{%
+  #1 &
+  \begin{tikzpicture}[x=4cm,y=1ex,baseline=-.3ex]
+    \fill[gymBlue] (0,0) rectangle (1,1);
+    \fill[gymInk] (0,0) rectangle (#2,1);
+    \draw[gymInk] (.9,-.25) -- (.9,1.25);
+  \end{tikzpicture}
+  & \pgfmathparse{100*#2}\pgfmathprintnumber[fixed,precision=1]{\pgfmathresult}\% \\}
+\newcommand{\RetrospectiveCoveragePanel}[2]{%
+  \par\smallskip\noindent
+  \begin{tabularx}{\linewidth}{@{}Xlr@{}}
+    \bfseries #1 & & \\
+    #2
+  \end{tabularx}\par}
+\RetrospectiveCoverage

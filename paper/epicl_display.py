@@ -4,8 +4,11 @@ import re
 import sys
 from pathlib import Path
 
+from aggregate_results import load, save, synthetic, tex
+
 _HEADER = "| Model | Seed | 3 rows | 6 rows | 12 rows |"
 _METRIC = re.compile(r"([+-]\d+\.\d+)% \(([+-]\d+\.\d+) pp\)")
+_CONTEXTS = (3, 6, 12)
 
 
 def _parse_metric(value):
@@ -15,7 +18,7 @@ def _parse_metric(value):
     return match.groups()
 
 
-def _render(source):
+def _normalize(source):
     section = source.split("\n## Replicates\n", 1)[1].split("\n## ", 1)[0]
     lines = iter(section.splitlines())
     for line in lines:
@@ -26,21 +29,42 @@ def _render(source):
     next(lines)
 
     rows = []
-    wis_by_context = [[], [], []]
     for line in lines:
         if not line:
             break
         model, seed, *metrics = (cell.strip() for cell in line.strip("|").split("|"))
         if model not in {"Small", "Large"} or not seed.isdecimal() or len(metrics) != 3:
             raise ValueError(f"Invalid EpICL replicate row: {line!r}")
-        cells = [model, seed]
-        for context, metric in enumerate(metrics):
-            wis, coverage = _parse_metric(metric)
-            wis_by_context[context].append(float(wis))
-            cells.append(rf"\({wis}\%\) (\({coverage}\) pp)")
+        estimates = {}
+        for context, metric in zip(_CONTEXTS, metrics, strict=True):
+            wis, coverage = map(float, _parse_metric(metric))
+            estimates[f"WIS change ({context} rows)"] = dict(value=wis, n=None, interval=None)
+            estimates[f"Coverage change ({context} rows)"] = dict(
+                value=coverage, n=None, interval=None
+            )
+        rows.append(
+            dict(
+                model=model,
+                target="Joint-total forecasts",
+                population=seed,
+                status="complete",
+                metrics=estimates,
+            )
+        )
+    return synthetic(rows)
+
+
+def _render(data):
+    rows = []
+    wis_by_context = [[], [], []]
+    for row in data["rows"]:
+        cells = [tex(row["model"]), tex(row["population"])]
+        for values, context in zip(wis_by_context, _CONTEXTS, strict=True):
+            wis = row["metrics"][f"WIS change ({context} rows)"]["value"]
+            coverage = row["metrics"][f"Coverage change ({context} rows)"]["value"]
+            values.append(wis)
+            cells.append(rf"\({wis:+.1f}\%\) (\({coverage:+.1f}\) pp)")
         rows.append(" & ".join(cells) + r" \\")
-    if not rows:
-        raise ValueError("Empty EpICL replicate table")
     ranges = []
     for name, values in zip(("Six", "Twelve"), wis_by_context[1:], strict=True):
         bounds = rf"\({min(values):+.1f}\%\) to \({max(values):+.1f}\%\)"
@@ -49,5 +73,12 @@ def _render(source):
 
 
 if __name__ == "__main__":
-    source, output = map(Path, sys.argv[1:])
-    output.write_text(_render(source.read_text(encoding="utf-8")), encoding="utf-8")
+    source, output = map(Path, sys.argv[1:3])
+    mode = sys.argv[3:]
+    data = (
+        load(source) if mode == ["--aggregate"] else _normalize(source.read_text(encoding="utf-8"))
+    )
+    if mode == ["--normalize"]:
+        save(output, data)
+    else:
+        output.write_text(_render(data), encoding="utf-8")
