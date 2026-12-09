@@ -17,6 +17,7 @@ from charcot_gym.domain.access import (
 from charcot_gym.domain.policies import FhirResource, outcome
 from charcot_gym.fhir_store import (
     CANONICAL_REFERENCE_TYPES,
+    PANEL_REFERENCE_TYPES,
     PATIENT_REFERENCE_FIELDS,
     SHARED_REFERENCE_TYPES,
     FHIRStore,
@@ -40,6 +41,7 @@ class PatientStore:
         readable: frozenset[str],
         writable: frozenset[str],
         shared_resources: Iterable[FhirResource] = (),
+        panel_readable: frozenset[str] = frozenset(),
         requester: RequesterContext = DEFAULT_REQUESTER,
         access_policy: AccessPolicy | None = None,
         audit: EpisodeAudit | None = None,
@@ -49,6 +51,7 @@ class PatientStore:
         self._store = store
         self._subject = subject
         self._readable = readable
+        self._panel_readable = panel_readable & PANEL_REFERENCE_TYPES
         self._writable = writable
         self._shared = SharedReferences(shared_resources)
         self._requester = requester
@@ -93,6 +96,8 @@ class PatientStore:
 
     def _owns(self, resource: FhirResource) -> bool:
         kind = resource.get("resourceType")
+        if kind in self._panel_readable:
+            return True
         if kind == "Patient":
             return f"Patient/{resource.get('id')}" == self._subject
         field = PATIENT_REFERENCE_FIELDS.get(kind) if isinstance(kind, str) else None
@@ -111,7 +116,7 @@ class PatientStore:
         )
 
     def _search(self, resource_type: str, params: dict[str, Any] | None) -> FhirResource:
-        if resource_type not in self._readable:
+        if resource_type not in self._readable | self._panel_readable:
             return outcome("forbidden", "Resource type is outside the permitted scope")
         filters = dict(params or {})
         count = filters.pop("_count", None)
@@ -144,7 +149,7 @@ class PatientStore:
 
     def _read(self, resource_type: str, resource_id: str) -> tuple[FhirResource, bool]:
         unavailable = outcome("not-found", "Resource is not available")
-        if resource_type not in self._readable:
+        if resource_type not in self._readable | self._panel_readable:
             return unavailable, True
         try:
             resource = self._store.read(resource_type, resource_id)
@@ -207,7 +212,7 @@ class PatientStore:
             targets = targets.intersection(field_targets)
         if match := REFERENCE_PATTERN.fullmatch(reference):
             kind, resource_id = match.groups()
-            shared = targets if canonical else SHARED_REFERENCE_TYPES
+            shared = targets if canonical else SHARED_REFERENCE_TYPES | PANEL_REFERENCE_TYPES
             if kind in shared:
                 if (kind, resource_id) in self._shared.ids:
                     return

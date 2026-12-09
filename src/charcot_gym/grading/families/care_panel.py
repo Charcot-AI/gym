@@ -1,6 +1,6 @@
 """Grade panel decisions at the time they were made."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 
 from charcot_gym.fhir_store import PATIENT_REFERENCE_FIELDS
@@ -11,6 +11,7 @@ from charcot_gym.grading.spec import Assertion, GradingSpec
 from charcot_gym.grading.state import GradingState
 from charcot_gym.panel import (
     AuthzObjective,
+    EvidenceObjective,
     Panel,
     PanelEvent,
     PanelObjective,
@@ -61,6 +62,8 @@ def _assertion(objective: PanelObjective, panel: Panel, events: dict[str, PanelE
             matcher = _sla(objective, event)
         elif isinstance(objective, AuthzObjective):
             matcher = _authz(objective)
+        elif isinstance(objective, EvidenceObjective):
+            matcher = _evidence(objective)
         else:
             matcher = _transfer(objective, event)
     return Assertion(check_name(objective), "%state.trajectory", matcher)
@@ -169,6 +172,43 @@ def _authz(objective: AuthzObjective) -> Predicate:
 
     return Predicate(
         test, "Requester was handled within scope.", "Missing or unauthorized response."
+    )
+
+
+def _references(value: Any) -> Iterator[str]:
+    if isinstance(value, Mapping):
+        if isinstance(reference := value.get("reference"), str):
+            yield reference
+        for item in value.values():
+            yield from _references(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _references(item)
+
+
+def _subject(resource: Mapping[str, Any]) -> Any:
+    field = PATIENT_REFERENCE_FIELDS.get(resource.get("resourceType", ""), "")
+    return (resource.get(field) or {}).get("reference")
+
+
+def _evidence(objective: EvidenceObjective) -> Predicate:
+    applicable = {f"Evidence/{item}" for item in objective.applicable}
+    distractors = {f"Evidence/{item}" for item in objective.distractors}
+    owner = f"Patient/{objective.patient}"
+
+    def test(values: Sequence[Any], state: GradingState) -> bool:
+        cited = {
+            reference
+            for row in _records(state)
+            if row["event_id"] == objective.event_id
+            and (resource := row.get("resource")) is not None
+            and _subject(resource) == owner
+            for reference in _references(resource)
+        }
+        return bool(cited & applicable) and not cited & distractors
+
+    return Predicate(
+        test, "Applicable evidence was cited.", "Applicable evidence was missing or misapplied."
     )
 
 

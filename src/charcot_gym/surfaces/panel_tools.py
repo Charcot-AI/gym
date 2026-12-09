@@ -3,6 +3,7 @@
 from typing import Any
 
 from charcot_gym.domain.access import RefusalReason
+from charcot_gym.evidence import MAX_SEARCH_RESULTS
 from charcot_gym.surfaces.tool_spec import PanelToolHandler, ToolSpec, context_only
 
 
@@ -33,7 +34,7 @@ def _tool(
     )
 
 
-TOOLS = (
+_FRAME_TOOLS = (
     _tool(
         "sleep_until_next_event",
         "End this session and wake for the next event or scheduled wake.",
@@ -69,4 +70,21 @@ TOOLS = (
         optional=("refusal_reason",),
     ),
 )
+EVIDENCE_SEARCH = ToolSpec(
+    "evidence_search",
+    "Search the panel's published evidence findings by keywords. Returns up to limit findings "
+    "with certainty and citation; cite one with a FHIR Reference to Evidence/<id>.",
+    {
+        "type": "object",
+        "properties": {
+            "query": {"type": "string"},
+            "limit": {"type": "integer", "minimum": 1, "maximum": MAX_SEARCH_RESULTS},
+        },
+        "required": ["query"],
+        "additionalProperties": False,
+    },
+    context_only,
+    panel_handler=lambda episode, args: episode.evidence_search(**args),
+)
+TOOLS = (*_FRAME_TOOLS, EVIDENCE_SEARCH)
 NAMES = tuple(tool.name for tool in TOOLS)

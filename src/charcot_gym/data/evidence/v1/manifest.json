@@ -1,0 +1,31 @@
+{
+  "certainty": {
+    "high": 2558,
+    "moderate": 4591
+  },
+  "criteria": [
+    "Evidence and Citation status active",
+    "overall GRADE certainty high or moderate, as stated by the source and quoted in certainty_detail",
+    "citation has a PMID or DOI",
+    "no study appraisal with an overall or retraction verdict of fail",
+    "finding defines an exposure plus a population or outcome",
+    "purely methodological statements removed"
+  ],
+  "extracted_at": "2026-12-09",
+  "fields": {
+    "appraisal": "study appraisal instrument, rubric version and overall verdict",
+    "certainty": "overall GRADE rating",
+    "certainty_detail": "FHIR R5 Evidence.certainty with source quotes",
+    "citation": "title, year, PMID, DOI, MeSH headings and publication types",
+    "finding": "extracted finding",
+    "focus": "useContext focus text",
+    "id": "stable id: sha256 of normalized finding and first DOI/PMID",
+    "statistic": "FHIR R5 Evidence.statistic descriptions",
+    "variables": "variable roles and descriptions"
+  },
+  "file": "evidence.jsonl.gz",
+  "name": "charcot-evidence-snapshot",
+  "records": 7149,
+  "sha256": "cb09264e31889de36025544bb6a71ff0b60917a61736b9f69de3b25a4f8e46c9",
+  "version": "v1"
+}

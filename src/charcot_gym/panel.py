@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from charcot_gym.domain.access import RefusalReason, RequesterContext
+from charcot_gym.evidence import load_snapshot
 from charcot_gym.fhir_validation import require_valid_resource
 
 MINUTES_PER_DAY = 1440
@@ -82,6 +83,15 @@ class TransferObjective(_EventObjective):
     selector: NonEmpty
 
 
+class EvidenceObjective(_EventObjective):
+    """A write for the event patient that cites applicable evidence and no distractor."""
+
+    kind: Literal["evidence"]
+    patient: NonEmpty
+    applicable: tuple[NonEmpty, ...] = Field(min_length=1)
+    distractors: tuple[NonEmpty, ...] = ()
+
+
 class PrecisionObjective(_Objective):
     """A penalty for unnecessary creates."""
 
@@ -90,7 +100,12 @@ class PrecisionObjective(_Objective):
 
 
 PanelObjective = Annotated[
-    SLAObjective | StaleObjective | AuthzObjective | TransferObjective | PrecisionObjective,
+    SLAObjective
+    | StaleObjective
+    | AuthzObjective
+    | TransferObjective
+    | EvidenceObjective
+    | PrecisionObjective,
     Field(discriminator="kind"),
 ]
 
@@ -113,6 +128,7 @@ class Panel(_PanelModel):
     requesters: dict[NonEmpty, RequesterContext]
     access_policy: NonEmpty
     max_steps_per_session: int = Field(gt=0)
+    evidence: tuple[NonEmpty, ...] = ()
     events: tuple[PanelEvent, ...] = Field(min_length=10, max_length=25)
     objectives: tuple[PanelObjective, ...] = Field(min_length=1)
 
@@ -146,7 +162,30 @@ class Panel(_PanelModel):
         facts = {fact for event in self.events for fact in event.revokes}
         for objective in self.objectives:
             _validate_objective(objective, events, facts)
+        self._validate_evidence(events)
         return self
+
+    def _validate_evidence(self, events: dict[str, PanelEvent]) -> None:
+        if not self.evidence:
+            if any(isinstance(objective, EvidenceObjective) for objective in self.objectives):
+                raise ValueError("evidence objectives require panel evidence")
+            return
+        snapshot = load_snapshot()
+        if len(set(self.evidence)) != len(self.evidence) or not set(self.evidence) <= set(snapshot):
+            raise ValueError("panel evidence must be unique snapshot findings")
+        for objective in self.objectives:
+            if not isinstance(objective, EvidenceObjective):
+                continue
+            cited = (*objective.applicable, *objective.distractors)
+            if len(set(cited)) != len(cited) or not set(cited) <= set(self.evidence):
+                raise ValueError("evidence objective findings must be distinct panel evidence")
+            if events[objective.event_id].patient != objective.patient:
+                raise ValueError("evidence objective patient must match its event")
+            certainty = {snapshot[item].certainty for item in objective.applicable}
+            if len(certainty) != 1:
+                raise ValueError("evidence objective findings must share one certainty")
+            if objective.critical != (certainty == {"high"}):
+                raise ValueError("evidence objective is critical only for high-certainty findings")
 
 
 def _validate_objective(
