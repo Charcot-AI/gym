@@ -143,6 +143,7 @@ DATE_FIELDS = {
     "Encounter": (("actualPeriod", "start"),),
     "Condition": (("recordedDate",),),
     "DocumentReference": (("date",),),
+    "DiagnosticReport": (("effectiveDateTime",), ("issued",)),
     "MedicationAdministration": (
         ("occurenceDateTime",),
         ("occurencePeriod", "start"),
