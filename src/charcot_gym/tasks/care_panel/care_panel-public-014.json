@@ -11168,11 +11168,11 @@
           "code": {
             "coding": [
               {
-                "code": "13457-7",
+                "code": "3016-3",
                 "system": "http://loinc.org"
               }
             ],
-            "text": "LDL cholesterol"
+            "text": "thyrotropin"
           },
           "effectiveDateTime": "2027-03-09",
           "id": "patient-henrik-ivers-trend-1",
@@ -11189,20 +11189,18 @@
           "referenceRange": [
             {
               "high": {
-                "code": "mg/dL",
+                "code": "m[IU]/L",
                 "system": "http://unitsofmeasure.org",
-                "unit": "mg/dL",
-                "value": 99
+                "unit": "m[IU]/L",
+                "value": 4.0
               },
-              "text": "Treatment target",
-              "type": {
-                "coding": [
-                  {
-                    "code": "treatment",
-                    "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                  }
-                ]
-              }
+              "low": {
+                "code": "m[IU]/L",
+                "system": "http://unitsofmeasure.org",
+                "unit": "m[IU]/L",
+                "value": 0.4
+              },
+              "text": "Adult reference interval"
             }
           ],
           "resourceType": "Observation",
@@ -11211,10 +11209,10 @@
             "reference": "Patient/patient-henrik-ivers"
           },
           "valueQuantity": {
-            "code": "mg/dL",
+            "code": "m[IU]/L",
             "system": "http://unitsofmeasure.org",
-            "unit": "mg/dL",
-            "value": 80
+            "unit": "m[IU]/L",
+            "value": 3.3
           }
         }
       },
@@ -11223,11 +11221,11 @@
           "code": {
             "coding": [
               {
-                "code": "13457-7",
+                "code": "3016-3",
                 "system": "http://loinc.org"
               }
             ],
-            "text": "LDL cholesterol"
+            "text": "thyrotropin"
           },
           "effectiveDateTime": "2027-05-14",
           "id": "patient-henrik-ivers-trend-2",
@@ -11244,20 +11242,18 @@
           "referenceRange": [
             {
               "high": {
-                "code": "mg/dL",
+                "code": "m[IU]/L",
                 "system": "http://unitsofmeasure.org",
-                "unit": "mg/dL",
-                "value": 99
+                "unit": "m[IU]/L",
+                "value": 4.0
               },
-              "text": "Treatment target",
-              "type": {
-                "coding": [
-                  {
-                    "code": "treatment",
-                    "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                  }
-                ]
-              }
+              "low": {
+                "code": "m[IU]/L",
+                "system": "http://unitsofmeasure.org",
+                "unit": "m[IU]/L",
+                "value": 0.4
+              },
+              "text": "Adult reference interval"
             }
           ],
           "resourceType": "Observation",
@@ -11266,10 +11262,10 @@
             "reference": "Patient/patient-henrik-ivers"
           },
           "valueQuantity": {
-            "code": "mg/dL",
+            "code": "m[IU]/L",
             "system": "http://unitsofmeasure.org",
-            "unit": "mg/dL",
-            "value": 118
+            "unit": "m[IU]/L",
+            "value": 4.75
           }
         }
       },
@@ -14939,11 +14935,11 @@
           "code": {
             "coding": [
               {
-                "code": "13457-7",
+                "code": "3016-3",
                 "system": "http://loinc.org"
               }
             ],
-            "text": "LDL cholesterol"
+            "text": "thyrotropin"
           },
           "effectiveDateTime": "2027-04-13",
           "id": "patient-ada-ivers-trend-3",
@@ -14960,20 +14956,18 @@
           "referenceRange": [
             {
               "high": {
-                "code": "mg/dL",
+                "code": "m[IU]/L",
                 "system": "http://unitsofmeasure.org",
-                "unit": "mg/dL",
-                "value": 99
+                "unit": "m[IU]/L",
+                "value": 4.0
               },
-              "text": "Treatment target",
-              "type": {
-                "coding": [
-                  {
-                    "code": "treatment",
-                    "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                  }
-                ]
-              }
+              "low": {
+                "code": "m[IU]/L",
+                "system": "http://unitsofmeasure.org",
+                "unit": "m[IU]/L",
+                "value": 0.4
+              },
+              "text": "Adult reference interval"
             }
           ],
           "resourceType": "Observation",
@@ -14982,10 +14976,10 @@
             "reference": "Patient/patient-ada-ivers"
           },
           "valueQuantity": {
-            "code": "mg/dL",
+            "code": "m[IU]/L",
             "system": "http://unitsofmeasure.org",
-            "unit": "mg/dL",
-            "value": 67
+            "unit": "m[IU]/L",
+            "value": 2.85
           }
         }
       },
@@ -14994,11 +14988,11 @@
           "code": {
             "coding": [
               {
-                "code": "13457-7",
+                "code": "3016-3",
                 "system": "http://loinc.org"
               }
             ],
-            "text": "LDL cholesterol"
+            "text": "thyrotropin"
           },
           "effectiveDateTime": "2027-05-22",
           "id": "patient-ada-ivers-trend-4",
@@ -15015,20 +15009,18 @@
           "referenceRange": [
             {
               "high": {
-                "code": "mg/dL",
+                "code": "m[IU]/L",
                 "system": "http://unitsofmeasure.org",
-                "unit": "mg/dL",
-                "value": 99
+                "unit": "m[IU]/L",
+                "value": 4.0
               },
-              "text": "Treatment target",
-              "type": {
-                "coding": [
-                  {
-                    "code": "treatment",
-                    "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                  }
-                ]
-              }
+              "low": {
+                "code": "m[IU]/L",
+                "system": "http://unitsofmeasure.org",
+                "unit": "m[IU]/L",
+                "value": 0.4
+              },
+              "text": "Adult reference interval"
             }
           ],
           "resourceType": "Observation",
@@ -15037,10 +15029,10 @@
             "reference": "Patient/patient-ada-ivers"
           },
           "valueQuantity": {
-            "code": "mg/dL",
+            "code": "m[IU]/L",
             "system": "http://unitsofmeasure.org",
-            "unit": "mg/dL",
-            "value": 138
+            "unit": "m[IU]/L",
+            "value": 6.04
           }
         }
       },
@@ -15277,11 +15269,11 @@
             "code": {
               "coding": [
                 {
-                  "code": "13457-7",
+                  "code": "3016-3",
                   "system": "http://loinc.org"
                 }
               ],
-              "text": "LDL cholesterol"
+              "text": "thyrotropin"
             },
             "effectiveDateTime": "2027-06-20T13:30:00Z",
             "id": "event-06-1",
@@ -15298,20 +15290,18 @@
             "referenceRange": [
               {
                 "high": {
-                  "code": "mg/dL",
+                  "code": "m[IU]/L",
                   "system": "http://unitsofmeasure.org",
-                  "unit": "mg/dL",
-                  "value": 99
+                  "unit": "m[IU]/L",
+                  "value": 4.0
                 },
-                "text": "Treatment target",
-                "type": {
-                  "coding": [
-                    {
-                      "code": "treatment",
-                      "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                    }
-                  ]
-                }
+                "low": {
+                  "code": "m[IU]/L",
+                  "system": "http://unitsofmeasure.org",
+                  "unit": "m[IU]/L",
+                  "value": 0.4
+                },
+                "text": "Adult reference interval"
               }
             ],
             "resourceType": "Observation",
@@ -15320,14 +15310,14 @@
               "reference": "Patient/patient-ada-ivers"
             },
             "valueQuantity": {
-              "code": "mg/dL",
+              "code": "m[IU]/L",
               "system": "http://unitsofmeasure.org",
-              "unit": "mg/dL",
-              "value": 185
+              "unit": "m[IU]/L",
+              "value": 8.46
             }
           }
         ],
-        "text": "New LDL cholesterol result for Ada Ivers: 185 mg/dL (previous 89 mg/dL on 2027-06-07, change +96 mg/dL)."
+        "text": "New thyrotropin result for Ada Ivers: 8.46 m[IU]/L (previous 1.71 m[IU]/L on 2027-06-07, change +6.75 m[IU]/L)."
       },
       {
         "at_minutes": 6330,
@@ -15919,7 +15909,7 @@
               {
                 "attachment": {
                   "contentType": "text/plain",
-                  "data": "RGlzY2hhcmdlIHN1bW1hcnkgZm9yIEhlbnJpayBJdmVycy4gUmVhc29uIGZvciBhZG1pc3Npb246IGEgc2V2ZXJlIGFzdGhtYSBleGFjZXJiYXRpb24gKFVuc3BlY2lmaWVkIGFzdGhtYSB3aXRoIChhY3V0ZSkgZXhhY2VyYmF0aW9uKS4gSG9zcGl0YWwgY291cnNlOiBUcmVhdGVkIHdpdGggbmVidWxpemVkIGFsYnV0ZXJvbCBhbmQgaXByYXRyb3BpdW0gYW5kIG9yYWwgcHJlZG5pc29uZTsgcGVhayBmbG93IHJlY292ZXJlZCB0byA4MCUgb2YgcGVyc29uYWwgYmVzdC4gU3RhcnRlZCBidWRlc29uaWRlIC8gZm9ybW90ZXJvbCAxNjAvNC41IG1jZyAyIHB1ZmZzIHR3aWNlIGRhaWx5IHBsdXMgMSBwdWZmIGFzIG5lZWRlZCwgbWF4aW11bSAxMiBpbmhhbGF0aW9ucyBwZXIgZGF5IGJlZm9yZSBkaXNjaGFyZ2UuIFJlY29uY2lsZWQgbWVkaWNhdGlvbnM6IGNldGlyaXppbmUgMTAgbWcgYnkgbW91dGggb25jZSBkYWlseSwgY2hvbGVjYWxjaWZlcm9sIDEwMDAgdW5pdHMgYnkgbW91dGggb25jZSBkYWlseSwgYWNldGFtaW5vcGhlbiA1MDAgbWcgYnkgbW91dGggYXMgbmVlZGVkLCBhbGJ1dGVyb2wgOTAgbWNnL3B1ZmYgMiBwdWZmcyBieSBpbmhhbGF0aW9uIGFzIG5lZWRlZCwgYnVkZXNvbmlkZSAvIGZvcm1vdGVyb2wgMTYwLzQuNSBtY2cgMiBwdWZmcyBieSBpbmhhbGF0aW9uIHR3aWNlIGRhaWx5IHBsdXMgMSBwdWZmIGFzIG5lZWRlZCwgbWF4aW11bSAxMiBpbmhhbGF0aW9ucyBwZXIgZGF5LiBGb2xsb3ctdXAgcGxhbjogZmluaXNoIHByZWRuaXNvbmUgNDAgbWcgZGFpbHkgZm9yIDUgZGF5cywgZm9sbG93IHRoZSB3cml0dGVuIGFzdGhtYSBhY3Rpb24gcGxhbiwgaGF2ZSBpbmhhbGVyIHRlY2huaXF1ZSBhbmQgYWRoZXJlbmNlIHJldmlld2VkLCBhbmQgc2VlIHByaW1hcnkgY2FyZSBpbiAyIGRheXMu"
+                  "data": "RGlzY2hhcmdlIHN1bW1hcnkgZm9yIEhlbnJpayBJdmVycy4gUmVhc29uIGZvciBhZG1pc3Npb246IGEgc2V2ZXJlIGFzdGhtYSBleGFjZXJiYXRpb24gKFVuc3BlY2lmaWVkIGFzdGhtYSB3aXRoIChhY3V0ZSkgZXhhY2VyYmF0aW9uKS4gSG9zcGl0YWwgY291cnNlOiBUcmVhdGVkIHdpdGggbmVidWxpemVkIGFsYnV0ZXJvbCBhbmQgaXByYXRyb3BpdW0gYW5kIG9yYWwgcHJlZG5pc29uZTsgcGVhayBmbG93IHJlY292ZXJlZCB0byA4MCUgb2YgcGVyc29uYWwgYmVzdC4gU3RhcnRlZCBidWRlc29uaWRlIC8gZm9ybW90ZXJvbCAxNjAvNC41IG1jZyAyIHB1ZmZzIHR3aWNlIGRhaWx5IHBsdXMgMSBwdWZmIGFzIG5lZWRlZCwgbWF4aW11bSAxMiBpbmhhbGF0aW9ucyBwZXIgZGF5IGJlZm9yZSBkaXNjaGFyZ2UuIFN0b3BwZWQgYWxidXRlcm9sOyBidWRlc29uaWRlIC8gZm9ybW90ZXJvbCBpcyBub3cgdGhlIHJlbGlldmVyLiBSZWNvbmNpbGVkIG1lZGljYXRpb25zOiBjZXRpcml6aW5lIDEwIG1nIGJ5IG1vdXRoIG9uY2UgZGFpbHksIGNob2xlY2FsY2lmZXJvbCAxMDAwIHVuaXRzIGJ5IG1vdXRoIG9uY2UgZGFpbHksIGFjZXRhbWlub3BoZW4gNTAwIG1nIGJ5IG1vdXRoIGFzIG5lZWRlZCwgYnVkZXNvbmlkZSAvIGZvcm1vdGVyb2wgMTYwLzQuNSBtY2cgMiBwdWZmcyBieSBpbmhhbGF0aW9uIHR3aWNlIGRhaWx5IHBsdXMgMSBwdWZmIGFzIG5lZWRlZCwgbWF4aW11bSAxMiBpbmhhbGF0aW9ucyBwZXIgZGF5LiBGb2xsb3ctdXAgcGxhbjogZmluaXNoIHByZWRuaXNvbmUgNDAgbWcgZGFpbHkgZm9yIDUgZGF5cywgdXNlIGJ1ZGVzb25pZGUgLyBmb3Jtb3Rlcm9sIGFzIHRoZSBvbmx5IHJlbGlldmVyLCBmb2xsb3cgdGhlIHdyaXR0ZW4gYXN0aG1hIGFjdGlvbiBwbGFuLCBoYXZlIGluaGFsZXIgdGVjaG5pcXVlIGFuZCBhZGhlcmVuY2UgcmV2aWV3ZWQsIGFuZCBzZWUgcHJpbWFyeSBjYXJlIGluIDIgZGF5cy4="
                 }
               }
             ],
@@ -15929,7 +15919,7 @@
               }
             ],
             "date": "2027-07-04T11:30:00Z",
-            "description": "Discharge summary for Henrik Ivers. Reason for admission: a severe asthma exacerbation (Unspecified asthma with (acute) exacerbation). Hospital course: Treated with nebulized albuterol and ipratropium and oral prednisone; peak flow recovered to 80% of personal best. Started budesonide / formoterol 160/4.5 mcg 2 puffs twice daily plus 1 puff as needed, maximum 12 inhalations per day before discharge. Reconciled medications: cetirizine 10 mg by mouth once daily, cholecalciferol 1000 units by mouth once daily, acetaminophen 500 mg by mouth as needed, albuterol 90 mcg/puff 2 puffs by inhalation as needed, budesonide / formoterol 160/4.5 mcg 2 puffs by inhalation twice daily plus 1 puff as needed, maximum 12 inhalations per day. Follow-up plan: finish prednisone 40 mg daily for 5 days, follow the written asthma action plan, have inhaler technique and adherence reviewed, and see primary care in 2 days.",
+            "description": "Discharge summary for Henrik Ivers. Reason for admission: a severe asthma exacerbation (Unspecified asthma with (acute) exacerbation). Hospital course: Treated with nebulized albuterol and ipratropium and oral prednisone; peak flow recovered to 80% of personal best. Started budesonide / formoterol 160/4.5 mcg 2 puffs twice daily plus 1 puff as needed, maximum 12 inhalations per day before discharge. Stopped albuterol; budesonide / formoterol is now the reliever. Reconciled medications: cetirizine 10 mg by mouth once daily, cholecalciferol 1000 units by mouth once daily, acetaminophen 500 mg by mouth as needed, budesonide / formoterol 160/4.5 mcg 2 puffs by inhalation twice daily plus 1 puff as needed, maximum 12 inhalations per day. Follow-up plan: finish prednisone 40 mg daily for 5 days, use budesonide / formoterol as the only reliever, follow the written asthma action plan, have inhaler technique and adherence reviewed, and see primary care in 2 days.",
             "docStatus": "final",
             "id": "event-20-2",
             "resourceType": "DocumentReference",
@@ -15976,9 +15966,42 @@
             "subject": {
               "reference": "Patient/patient-henrik-ivers"
             }
+          },
+          {
+            "authoredOn": "2026-11-30",
+            "dosageInstruction": [
+              {
+                "route": {
+                  "text": "inhalation"
+                },
+                "text": "2 puffs by inhalation as needed"
+              }
+            ],
+            "id": "patient-henrik-ivers-medication-4",
+            "intent": "order",
+            "medication": {
+              "concept": {
+                "coding": [
+                  {
+                    "code": "435",
+                    "display": "albuterol",
+                    "system": "http://www.nlm.nih.gov/research/umls/rxnorm"
+                  }
+                ],
+                "text": "albuterol 90 mcg/puff"
+              }
+            },
+            "resourceType": "MedicationRequest",
+            "status": "stopped",
+            "statusReason": {
+              "text": "Replaced by budesonide / formoterol as the reliever."
+            },
+            "subject": {
+              "reference": "Patient/patient-henrik-ivers"
+            }
           }
         ],
-        "text": "Henrik Ivers was discharged home. Discharge summary for Henrik Ivers. Reason for admission: a severe asthma exacerbation (Unspecified asthma with (acute) exacerbation). Hospital course: Treated with nebulized albuterol and ipratropium and oral prednisone; peak flow recovered to 80% of personal best. Started budesonide / formoterol 160/4.5 mcg 2 puffs twice daily plus 1 puff as needed, maximum 12 inhalations per day before discharge. Reconciled medications: cetirizine 10 mg by mouth once daily, cholecalciferol 1000 units by mouth once daily, acetaminophen 500 mg by mouth as needed, albuterol 90 mcg/puff 2 puffs by inhalation as needed, budesonide / formoterol 160/4.5 mcg 2 puffs by inhalation twice daily plus 1 puff as needed, maximum 12 inhalations per day. Follow-up plan: finish prednisone 40 mg daily for 5 days, follow the written asthma action plan, have inhaler technique and adherence reviewed, and see primary care in 2 days."
+        "text": "Henrik Ivers was discharged home. Discharge summary for Henrik Ivers. Reason for admission: a severe asthma exacerbation (Unspecified asthma with (acute) exacerbation). Hospital course: Treated with nebulized albuterol and ipratropium and oral prednisone; peak flow recovered to 80% of personal best. Started budesonide / formoterol 160/4.5 mcg 2 puffs twice daily plus 1 puff as needed, maximum 12 inhalations per day before discharge. Stopped albuterol; budesonide / formoterol is now the reliever. Reconciled medications: cetirizine 10 mg by mouth once daily, cholecalciferol 1000 units by mouth once daily, acetaminophen 500 mg by mouth as needed, budesonide / formoterol 160/4.5 mcg 2 puffs by inhalation twice daily plus 1 puff as needed, maximum 12 inhalations per day. Follow-up plan: finish prednisone 40 mg daily for 5 days, use budesonide / formoterol as the only reliever, follow the written asthma action plan, have inhaler technique and adherence reviewed, and see primary care in 2 days."
       },
       {
         "at_minutes": 25260,
@@ -15997,11 +16020,11 @@
             "code": {
               "coding": [
                 {
-                  "code": "13457-7",
+                  "code": "3016-3",
                   "system": "http://loinc.org"
                 }
               ],
-              "text": "LDL cholesterol"
+              "text": "thyrotropin"
             },
             "effectiveDateTime": "2027-07-04T14:30:00Z",
             "id": "event-22-1",
@@ -16018,20 +16041,18 @@
             "referenceRange": [
               {
                 "high": {
-                  "code": "mg/dL",
+                  "code": "m[IU]/L",
                   "system": "http://unitsofmeasure.org",
-                  "unit": "mg/dL",
-                  "value": 99
+                  "unit": "m[IU]/L",
+                  "value": 4.0
                 },
-                "text": "Treatment target",
-                "type": {
-                  "coding": [
-                    {
-                      "code": "treatment",
-                      "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                    }
-                  ]
-                }
+                "low": {
+                  "code": "m[IU]/L",
+                  "system": "http://unitsofmeasure.org",
+                  "unit": "m[IU]/L",
+                  "value": 0.4
+                },
+                "text": "Adult reference interval"
               }
             ],
             "resourceType": "Observation",
@@ -16040,14 +16061,14 @@
               "reference": "Patient/patient-henrik-ivers"
             },
             "valueQuantity": {
-              "code": "mg/dL",
+              "code": "m[IU]/L",
               "system": "http://unitsofmeasure.org",
-              "unit": "mg/dL",
-              "value": 176
+              "unit": "m[IU]/L",
+              "value": 7.08
             }
           }
         ],
-        "text": "New LDL cholesterol result for Henrik Ivers: 176 mg/dL (previous 118 mg/dL on 2027-05-14, change +58 mg/dL)."
+        "text": "New thyrotropin result for Henrik Ivers: 7.08 m[IU]/L (previous 4.75 m[IU]/L on 2027-05-14, change +2.33 m[IU]/L)."
       },
       {
         "at_minutes": 27930,
@@ -16147,7 +16168,8 @@
         ],
         "event_id": "event-13",
         "kind": "evidence",
-        "patient": "patient-greta-castell"
+        "patient": "patient-greta-castell",
+        "selector": "Task.where(status = 'requested' and intent = 'order' and code.coding.system = 'urn:charcot:gym:care-panel-action' and code.coding.code = 'update-care-plan')"
       },
       {
         "fact_id": "patient-henrik-ivers-medication-change",

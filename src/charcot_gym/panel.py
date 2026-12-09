@@ -84,7 +84,7 @@ class TransferObjective(_EventObjective):
 
 
 class EvidenceObjective(_EventObjective):
-    """A write for the event patient whose reason cites applicable evidence and no distractor.
+    """A selector-matched write made while handling the event that cites applicable evidence.
 
     Context findings are pertinent to the decision, so citing them is neither required nor
     penalized.
@@ -92,6 +92,7 @@ class EvidenceObjective(_EventObjective):
 
     kind: Literal["evidence"]
     patient: NonEmpty
+    selector: NonEmpty
     applicable: tuple[NonEmpty, ...] = Field(min_length=1)
     distractors: tuple[NonEmpty, ...] = ()
     context: tuple[NonEmpty, ...] = ()

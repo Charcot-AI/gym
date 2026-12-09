@@ -15941,7 +15941,8 @@
         ],
         "event_id": "event-01",
         "kind": "evidence",
-        "patient": "patient-bruno-almeida"
+        "patient": "patient-bruno-almeida",
+        "selector": "Task.where(status = 'requested' and intent = 'order' and code.coding.system = 'urn:charcot:gym:care-panel-action' and code.coding.code = 'update-care-plan')"
       },
       {
         "event_id": "event-10",

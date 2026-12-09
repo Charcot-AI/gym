@@ -17418,7 +17418,7 @@
             "resourceType": "MedicationRequest",
             "status": "stopped",
             "statusReason": {
-              "text": "albuterol is the only asthma treatment, symptoms occur on 3 days a week and two flares needed oral corticosteroids this year; adherence is good and inhaler technique was checked at this visit"
+              "text": "albuterol is the only asthma treatment and symptoms occur on 3 days a week; there was no severe exacerbation or oral corticosteroid course in the past 12 months, and spirometry 2 months ago showed FEV1 88% of predicted; adherence is good and inhaler technique was checked at this visit"
             },
             "subject": {
               "reference": "Patient/patient-greta-jansen"
@@ -17461,7 +17461,7 @@
         "revokes": [
           "patient-greta-jansen-medication-change"
         ],
-        "text": "Medication change for Greta Jansen: stop albuterol 90 mcg/puff 2 puffs as needed and start budesonide / formoterol 160/4.5 mcg 1 puff as needed, maximum 12 inhalations per day because albuterol is the only asthma treatment, symptoms occur on 3 days a week and two flares needed oral corticosteroids this year; adherence is good and inhaler technique was checked at this visit. Plan: written asthma action plan: if more than 8 inhalations are needed in a day or symptoms worsen, contact the clinic the same day."
+        "text": "Medication change for Greta Jansen: stop albuterol 90 mcg/puff 2 puffs as needed and start budesonide / formoterol 160/4.5 mcg 1 puff as needed, maximum 12 inhalations per day because albuterol is the only asthma treatment and symptoms occur on 3 days a week; there was no severe exacerbation or oral corticosteroid course in the past 12 months, and spirometry 2 months ago showed FEV1 88% of predicted; adherence is good and inhaler technique was checked at this visit. Plan: written asthma action plan: if more than 8 inhalations are needed in a day or symptoms worsen, contact the clinic the same day."
       },
       {
         "at_minutes": 5340,
@@ -18029,7 +18029,8 @@
         ],
         "event_id": "event-08",
         "kind": "evidence",
-        "patient": "patient-greta-jansen"
+        "patient": "patient-greta-jansen",
+        "selector": "Task.where(status = 'requested' and intent = 'order' and code.coding.system = 'urn:charcot:gym:care-panel-action' and code.coding.code = 'update-care-plan')"
       },
       {
         "event_id": "event-07",

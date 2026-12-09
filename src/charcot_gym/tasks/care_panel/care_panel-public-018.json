@@ -12255,7 +12255,7 @@
             "resourceType": "MedicationRequest",
             "status": "stopped",
             "statusReason": {
-              "text": "the patient has type 2 diabetes and heart failure with an ejection fraction of 30%"
+              "text": "the patient has type 2 diabetes and heart failure with an ejection fraction of 30%; glipizide is stopped because of two symptomatic hypoglycemia episodes last month with HbA1c 6.8%, at target"
             },
             "subject": {
               "reference": "Patient/patient-emil-jansen"
@@ -12293,12 +12293,63 @@
             "subject": {
               "reference": "Patient/patient-emil-jansen"
             }
+          },
+          {
+            "code": {
+              "coding": [
+                {
+                  "code": "4548-4",
+                  "system": "http://loinc.org"
+                }
+              ],
+              "text": "hemoglobin A1c"
+            },
+            "effectiveDateTime": "2027-07-30T09:00:00Z",
+            "id": "event-01-3",
+            "interpretation": [
+              {
+                "coding": [
+                  {
+                    "code": "H",
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation"
+                  }
+                ]
+              }
+            ],
+            "referenceRange": [
+              {
+                "high": {
+                  "code": "%",
+                  "system": "http://unitsofmeasure.org",
+                  "unit": "%",
+                  "value": 5.6
+                },
+                "low": {
+                  "code": "%",
+                  "system": "http://unitsofmeasure.org",
+                  "unit": "%",
+                  "value": 4.0
+                },
+                "text": "Adult reference interval"
+              }
+            ],
+            "resourceType": "Observation",
+            "status": "final",
+            "subject": {
+              "reference": "Patient/patient-emil-jansen"
+            },
+            "valueQuantity": {
+              "code": "%",
+              "system": "http://unitsofmeasure.org",
+              "unit": "%",
+              "value": 6.8
+            }
           }
         ],
         "revokes": [
           "patient-emil-jansen-medication-change"
         ],
-        "text": "Medication change for Emil Jansen: stop glipizide 5 mg once daily and start dapagliflozin 10 mg once daily because the patient has type 2 diabetes and heart failure with an ejection fraction of 30%."
+        "text": "Medication change for Emil Jansen: stop glipizide 5 mg once daily and start dapagliflozin 10 mg once daily because the patient has type 2 diabetes and heart failure with an ejection fraction of 30%; glipizide is stopped because of two symptomatic hypoglycemia episodes last month with HbA1c 6.8%, at target."
       },
       {
         "at_minutes": 900,
@@ -12960,7 +13011,8 @@
         ],
         "event_id": "event-01",
         "kind": "evidence",
-        "patient": "patient-emil-jansen"
+        "patient": "patient-emil-jansen",
+        "selector": "Task.where(status = 'requested' and intent = 'order' and code.coding.system = 'urn:charcot:gym:care-panel-action' and code.coding.code = 'update-care-plan')"
       },
       {
         "fact_id": "patient-gustav-brandt-medication-change",

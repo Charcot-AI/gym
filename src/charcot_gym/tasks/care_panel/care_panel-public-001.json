@@ -12915,7 +12915,8 @@
         ],
         "event_id": "event-13",
         "kind": "evidence",
-        "patient": "patient-hana-kowal"
+        "patient": "patient-hana-kowal",
+        "selector": "Task.where(status = 'requested' and intent = 'order' and code.coding.system = 'urn:charcot:gym:care-panel-action' and code.coding.code = 'update-care-plan')"
       },
       {
         "fact_id": "patient-davi-almeida-medication-change",

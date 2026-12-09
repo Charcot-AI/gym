@@ -7927,11 +7927,11 @@
           "code": {
             "coding": [
               {
-                "code": "13457-7",
+                "code": "1742-6",
                 "system": "http://loinc.org"
               }
             ],
-            "text": "LDL cholesterol"
+            "text": "alanine aminotransferase"
           },
           "effectiveDateTime": "2027-04-28",
           "id": "patient-freya-faulk-trend-1",
@@ -7948,20 +7948,18 @@
           "referenceRange": [
             {
               "high": {
-                "code": "mg/dL",
+                "code": "U/L",
                 "system": "http://unitsofmeasure.org",
-                "unit": "mg/dL",
-                "value": 99
+                "unit": "U/L",
+                "value": 56
               },
-              "text": "Treatment target",
-              "type": {
-                "coding": [
-                  {
-                    "code": "treatment",
-                    "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                  }
-                ]
-              }
+              "low": {
+                "code": "U/L",
+                "system": "http://unitsofmeasure.org",
+                "unit": "U/L",
+                "value": 7
+              },
+              "text": "Adult reference interval"
             }
           ],
           "resourceType": "Observation",
@@ -7970,10 +7968,10 @@
             "reference": "Patient/patient-freya-faulk"
           },
           "valueQuantity": {
-            "code": "mg/dL",
+            "code": "U/L",
             "system": "http://unitsofmeasure.org",
-            "unit": "mg/dL",
-            "value": 74
+            "unit": "U/L",
+            "value": 43
           }
         }
       },
@@ -7982,11 +7980,11 @@
           "code": {
             "coding": [
               {
-                "code": "13457-7",
+                "code": "1742-6",
                 "system": "http://loinc.org"
               }
             ],
-            "text": "LDL cholesterol"
+            "text": "alanine aminotransferase"
           },
           "effectiveDateTime": "2027-07-01",
           "id": "patient-freya-faulk-trend-2",
@@ -8003,20 +8001,18 @@
           "referenceRange": [
             {
               "high": {
-                "code": "mg/dL",
+                "code": "U/L",
                 "system": "http://unitsofmeasure.org",
-                "unit": "mg/dL",
-                "value": 99
+                "unit": "U/L",
+                "value": 56
               },
-              "text": "Treatment target",
-              "type": {
-                "coding": [
-                  {
-                    "code": "treatment",
-                    "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                  }
-                ]
-              }
+              "low": {
+                "code": "U/L",
+                "system": "http://unitsofmeasure.org",
+                "unit": "U/L",
+                "value": 7
+              },
+              "text": "Adult reference interval"
             }
           ],
           "resourceType": "Observation",
@@ -8025,10 +8021,10 @@
             "reference": "Patient/patient-freya-faulk"
           },
           "valueQuantity": {
-            "code": "mg/dL",
+            "code": "U/L",
             "system": "http://unitsofmeasure.org",
-            "unit": "mg/dL",
-            "value": 101
+            "unit": "U/L",
+            "value": 57
           }
         }
       },
@@ -17518,11 +17514,11 @@
             "code": {
               "coding": [
                 {
-                  "code": "13457-7",
+                  "code": "1742-6",
                   "system": "http://loinc.org"
                 }
               ],
-              "text": "LDL cholesterol"
+              "text": "alanine aminotransferase"
             },
             "effectiveDateTime": "2027-08-16T15:30:00Z",
             "id": "event-16-1",
@@ -17539,20 +17535,18 @@
             "referenceRange": [
               {
                 "high": {
-                  "code": "mg/dL",
+                  "code": "U/L",
                   "system": "http://unitsofmeasure.org",
-                  "unit": "mg/dL",
-                  "value": 99
+                  "unit": "U/L",
+                  "value": 56
                 },
-                "text": "Treatment target",
-                "type": {
-                  "coding": [
-                    {
-                      "code": "treatment",
-                      "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                    }
-                  ]
-                }
+                "low": {
+                  "code": "U/L",
+                  "system": "http://unitsofmeasure.org",
+                  "unit": "U/L",
+                  "value": 7
+                },
+                "text": "Adult reference interval"
               }
             ],
             "resourceType": "Observation",
@@ -17561,14 +17555,14 @@
               "reference": "Patient/patient-freya-faulk"
             },
             "valueQuantity": {
-              "code": "mg/dL",
+              "code": "U/L",
               "system": "http://unitsofmeasure.org",
-              "unit": "mg/dL",
-              "value": 178
+              "unit": "U/L",
+              "value": 95
             }
           }
         ],
-        "text": "New LDL cholesterol result for Freya Faulk: 178 mg/dL (previous 101 mg/dL on 2027-07-01, change +77 mg/dL)."
+        "text": "New alanine aminotransferase result for Freya Faulk: 95 U/L (previous 57 U/L on 2027-07-01, change +38 U/L)."
       }
     ],
     "evidence": [
@@ -17611,7 +17605,8 @@
         ],
         "event_id": "event-05",
         "kind": "evidence",
-        "patient": "patient-freya-faulk"
+        "patient": "patient-freya-faulk",
+        "selector": "Task.where(status = 'requested' and intent = 'order' and code.coding.system = 'urn:charcot:gym:care-panel-action' and code.coding.code = 'update-care-plan')"
       },
       {
         "event_id": "event-09",

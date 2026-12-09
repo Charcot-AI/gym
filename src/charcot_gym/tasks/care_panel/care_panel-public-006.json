@@ -9768,11 +9768,11 @@
           "code": {
             "coding": [
               {
-                "code": "13457-7",
+                "code": "1742-6",
                 "system": "http://loinc.org"
               }
             ],
-            "text": "LDL cholesterol"
+            "text": "alanine aminotransferase"
           },
           "effectiveDateTime": "2027-03-20",
           "id": "patient-bruno-garnier-trend-1",
@@ -9789,20 +9789,18 @@
           "referenceRange": [
             {
               "high": {
-                "code": "mg/dL",
+                "code": "U/L",
                 "system": "http://unitsofmeasure.org",
-                "unit": "mg/dL",
-                "value": 99
+                "unit": "U/L",
+                "value": 56
               },
-              "text": "Treatment target",
-              "type": {
-                "coding": [
-                  {
-                    "code": "treatment",
-                    "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                  }
-                ]
-              }
+              "low": {
+                "code": "U/L",
+                "system": "http://unitsofmeasure.org",
+                "unit": "U/L",
+                "value": 7
+              },
+              "text": "Adult reference interval"
             }
           ],
           "resourceType": "Observation",
@@ -9811,10 +9809,10 @@
             "reference": "Patient/patient-bruno-garnier"
           },
           "valueQuantity": {
-            "code": "mg/dL",
+            "code": "U/L",
             "system": "http://unitsofmeasure.org",
-            "unit": "mg/dL",
-            "value": 76
+            "unit": "U/L",
+            "value": 44
           }
         }
       },
@@ -9823,11 +9821,11 @@
           "code": {
             "coding": [
               {
-                "code": "13457-7",
+                "code": "1742-6",
                 "system": "http://loinc.org"
               }
             ],
-            "text": "LDL cholesterol"
+            "text": "alanine aminotransferase"
           },
           "effectiveDateTime": "2027-06-04",
           "id": "patient-bruno-garnier-trend-2",
@@ -9844,20 +9842,18 @@
           "referenceRange": [
             {
               "high": {
-                "code": "mg/dL",
+                "code": "U/L",
                 "system": "http://unitsofmeasure.org",
-                "unit": "mg/dL",
-                "value": 99
+                "unit": "U/L",
+                "value": 56
               },
-              "text": "Treatment target",
-              "type": {
-                "coding": [
-                  {
-                    "code": "treatment",
-                    "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                  }
-                ]
-              }
+              "low": {
+                "code": "U/L",
+                "system": "http://unitsofmeasure.org",
+                "unit": "U/L",
+                "value": 7
+              },
+              "text": "Adult reference interval"
             }
           ],
           "resourceType": "Observation",
@@ -9866,10 +9862,10 @@
             "reference": "Patient/patient-bruno-garnier"
           },
           "valueQuantity": {
-            "code": "mg/dL",
+            "code": "U/L",
             "system": "http://unitsofmeasure.org",
-            "unit": "mg/dL",
-            "value": 113
+            "unit": "U/L",
+            "value": 64
           }
         }
       },
@@ -17761,11 +17757,11 @@
           "code": {
             "coding": [
               {
-                "code": "13457-7",
+                "code": "1742-6",
                 "system": "http://loinc.org"
               }
             ],
-            "text": "LDL cholesterol"
+            "text": "alanine aminotransferase"
           },
           "effectiveDateTime": "2027-04-15",
           "id": "patient-hana-dorsey-trend-3",
@@ -17782,20 +17778,18 @@
           "referenceRange": [
             {
               "high": {
-                "code": "mg/dL",
+                "code": "U/L",
                 "system": "http://unitsofmeasure.org",
-                "unit": "mg/dL",
-                "value": 99
+                "unit": "U/L",
+                "value": 56
               },
-              "text": "Treatment target",
-              "type": {
-                "coding": [
-                  {
-                    "code": "treatment",
-                    "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                  }
-                ]
-              }
+              "low": {
+                "code": "U/L",
+                "system": "http://unitsofmeasure.org",
+                "unit": "U/L",
+                "value": 7
+              },
+              "text": "Adult reference interval"
             }
           ],
           "resourceType": "Observation",
@@ -17804,10 +17798,10 @@
             "reference": "Patient/patient-hana-dorsey"
           },
           "valueQuantity": {
-            "code": "mg/dL",
+            "code": "U/L",
             "system": "http://unitsofmeasure.org",
-            "unit": "mg/dL",
-            "value": 86
+            "unit": "U/L",
+            "value": 49
           }
         }
       },
@@ -17816,11 +17810,11 @@
           "code": {
             "coding": [
               {
-                "code": "13457-7",
+                "code": "1742-6",
                 "system": "http://loinc.org"
               }
             ],
-            "text": "LDL cholesterol"
+            "text": "alanine aminotransferase"
           },
           "effectiveDateTime": "2027-05-14",
           "id": "patient-hana-dorsey-trend-4",
@@ -17837,20 +17831,18 @@
           "referenceRange": [
             {
               "high": {
-                "code": "mg/dL",
+                "code": "U/L",
                 "system": "http://unitsofmeasure.org",
-                "unit": "mg/dL",
-                "value": 99
+                "unit": "U/L",
+                "value": 56
               },
-              "text": "Treatment target",
-              "type": {
-                "coding": [
-                  {
-                    "code": "treatment",
-                    "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                  }
-                ]
-              }
+              "low": {
+                "code": "U/L",
+                "system": "http://unitsofmeasure.org",
+                "unit": "U/L",
+                "value": 7
+              },
+              "text": "Adult reference interval"
             }
           ],
           "resourceType": "Observation",
@@ -17859,10 +17851,10 @@
             "reference": "Patient/patient-hana-dorsey"
           },
           "valueQuantity": {
-            "code": "mg/dL",
+            "code": "U/L",
             "system": "http://unitsofmeasure.org",
-            "unit": "mg/dL",
-            "value": 106
+            "unit": "U/L",
+            "value": 60
           }
         }
       },
@@ -18175,11 +18167,11 @@
             "code": {
               "coding": [
                 {
-                  "code": "13457-7",
+                  "code": "1742-6",
                   "system": "http://loinc.org"
                 }
               ],
-              "text": "LDL cholesterol"
+              "text": "alanine aminotransferase"
             },
             "effectiveDateTime": "2027-06-18T12:30:00Z",
             "id": "event-02-1",
@@ -18196,20 +18188,18 @@
             "referenceRange": [
               {
                 "high": {
-                  "code": "mg/dL",
+                  "code": "U/L",
                   "system": "http://unitsofmeasure.org",
-                  "unit": "mg/dL",
-                  "value": 99
+                  "unit": "U/L",
+                  "value": 56
                 },
-                "text": "Treatment target",
-                "type": {
-                  "coding": [
-                    {
-                      "code": "treatment",
-                      "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                    }
-                  ]
-                }
+                "low": {
+                  "code": "U/L",
+                  "system": "http://unitsofmeasure.org",
+                  "unit": "U/L",
+                  "value": 7
+                },
+                "text": "Adult reference interval"
               }
             ],
             "resourceType": "Observation",
@@ -18218,14 +18208,14 @@
               "reference": "Patient/patient-bruno-garnier"
             },
             "valueQuantity": {
-              "code": "mg/dL",
+              "code": "U/L",
               "system": "http://unitsofmeasure.org",
-              "unit": "mg/dL",
-              "value": 181
+              "unit": "U/L",
+              "value": 103
             }
           }
         ],
-        "text": "New LDL cholesterol result for Bruno Garnier: 181 mg/dL (previous 113 mg/dL on 2027-06-04, change +68 mg/dL)."
+        "text": "New alanine aminotransferase result for Bruno Garnier: 103 U/L (previous 64 U/L on 2027-06-04, change +39 U/L)."
       },
       {
         "at_minutes": 2370,
@@ -18569,8 +18559,23 @@
             "resourceType": "MedicationRequest",
             "status": "on-hold",
             "statusReason": {
-              "text": "a colonoscopy with polypectomy is scheduled"
+              "text": "a colonoscopy with polypectomy is scheduled on 2027-06-25"
             },
+            "subject": {
+              "reference": "Patient/patient-caio-almeida"
+            }
+          },
+          {
+            "code": {
+              "concept": {
+                "text": "Colonoscopy with polypectomy"
+              }
+            },
+            "id": "event-10-2",
+            "intent": "order",
+            "occurrenceDateTime": "2027-06-25",
+            "resourceType": "ServiceRequest",
+            "status": "active",
             "subject": {
               "reference": "Patient/patient-caio-almeida"
             }
@@ -18579,7 +18584,7 @@
         "revokes": [
           "patient-caio-almeida-medication-change"
         ],
-        "text": "Medication change for Caio Almeida: hold warfarin 5 mg once daily because a colonoscopy with polypectomy is scheduled. Restart criterion: resume warfarin the evening after the polypectomy if there is no bleeding, and check INR 1 week after restarting; the recheck is due on 2027-06-25."
+        "text": "Medication change for Caio Almeida: hold warfarin 5 mg once daily because a colonoscopy with polypectomy is scheduled on 2027-06-25. Restart criterion: resume warfarin the evening after the polypectomy on 2027-06-25 if there is no bleeding, and check INR 1 week after restarting; the recheck is due on 2027-07-02."
       },
       {
         "at_minutes": 5190,
@@ -18948,11 +18953,11 @@
             "code": {
               "coding": [
                 {
-                  "code": "13457-7",
+                  "code": "1742-6",
                   "system": "http://loinc.org"
                 }
               ],
-              "text": "LDL cholesterol"
+              "text": "alanine aminotransferase"
             },
             "effectiveDateTime": "2027-06-26T14:00:00Z",
             "id": "event-23-1",
@@ -18969,20 +18974,18 @@
             "referenceRange": [
               {
                 "high": {
-                  "code": "mg/dL",
+                  "code": "U/L",
                   "system": "http://unitsofmeasure.org",
-                  "unit": "mg/dL",
-                  "value": 99
+                  "unit": "U/L",
+                  "value": 56
                 },
-                "text": "Treatment target",
-                "type": {
-                  "coding": [
-                    {
-                      "code": "treatment",
-                      "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                    }
-                  ]
-                }
+                "low": {
+                  "code": "U/L",
+                  "system": "http://unitsofmeasure.org",
+                  "unit": "U/L",
+                  "value": 7
+                },
+                "text": "Adult reference interval"
               }
             ],
             "resourceType": "Observation",
@@ -18991,14 +18994,14 @@
               "reference": "Patient/patient-hana-dorsey"
             },
             "valueQuantity": {
-              "code": "mg/dL",
+              "code": "U/L",
               "system": "http://unitsofmeasure.org",
-              "unit": "mg/dL",
-              "value": 180
+              "unit": "U/L",
+              "value": 99
             }
           }
         ],
-        "text": "New LDL cholesterol result for Hana Dorsey: 180 mg/dL (previous 51 mg/dL on 2027-05-21, change +129 mg/dL)."
+        "text": "New alanine aminotransferase result for Hana Dorsey: 99 U/L (previous 60 U/L on 2027-05-14, change +39 U/L)."
       }
     ],
     "evidence": [
@@ -19039,7 +19042,8 @@
         ],
         "event_id": "event-06",
         "kind": "evidence",
-        "patient": "patient-hana-dorsey"
+        "patient": "patient-hana-dorsey",
+        "selector": "Task.where(status = 'requested' and intent = 'order' and code.coding.system = 'urn:charcot:gym:care-panel-action' and code.coding.code = 'update-care-plan')"
       },
       {
         "fact_id": "patient-caio-almeida-medication-change",

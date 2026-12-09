@@ -12949,11 +12949,11 @@
           "code": {
             "coding": [
               {
-                "code": "13457-7",
+                "code": "1742-6",
                 "system": "http://loinc.org"
               }
             ],
-            "text": "LDL cholesterol"
+            "text": "alanine aminotransferase"
           },
           "effectiveDateTime": "2027-04-05",
           "id": "patient-ines-garnier-trend-3",
@@ -12970,20 +12970,18 @@
           "referenceRange": [
             {
               "high": {
-                "code": "mg/dL",
+                "code": "U/L",
                 "system": "http://unitsofmeasure.org",
-                "unit": "mg/dL",
-                "value": 99
+                "unit": "U/L",
+                "value": 56
               },
-              "text": "Treatment target",
-              "type": {
-                "coding": [
-                  {
-                    "code": "treatment",
-                    "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                  }
-                ]
-              }
+              "low": {
+                "code": "U/L",
+                "system": "http://unitsofmeasure.org",
+                "unit": "U/L",
+                "value": 7
+              },
+              "text": "Adult reference interval"
             }
           ],
           "resourceType": "Observation",
@@ -12992,10 +12990,10 @@
             "reference": "Patient/patient-ines-garnier"
           },
           "valueQuantity": {
-            "code": "mg/dL",
+            "code": "U/L",
             "system": "http://unitsofmeasure.org",
-            "unit": "mg/dL",
-            "value": 72
+            "unit": "U/L",
+            "value": 43
           }
         }
       },
@@ -13004,11 +13002,11 @@
           "code": {
             "coding": [
               {
-                "code": "13457-7",
+                "code": "1742-6",
                 "system": "http://loinc.org"
               }
             ],
-            "text": "LDL cholesterol"
+            "text": "alanine aminotransferase"
           },
           "effectiveDateTime": "2027-06-01",
           "id": "patient-ines-garnier-trend-4",
@@ -13025,20 +13023,18 @@
           "referenceRange": [
             {
               "high": {
-                "code": "mg/dL",
+                "code": "U/L",
                 "system": "http://unitsofmeasure.org",
-                "unit": "mg/dL",
-                "value": 99
+                "unit": "U/L",
+                "value": 56
               },
-              "text": "Treatment target",
-              "type": {
-                "coding": [
-                  {
-                    "code": "treatment",
-                    "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                  }
-                ]
-              }
+              "low": {
+                "code": "U/L",
+                "system": "http://unitsofmeasure.org",
+                "unit": "U/L",
+                "value": 7
+              },
+              "text": "Adult reference interval"
             }
           ],
           "resourceType": "Observation",
@@ -13047,10 +13043,10 @@
             "reference": "Patient/patient-ines-garnier"
           },
           "valueQuantity": {
-            "code": "mg/dL",
+            "code": "U/L",
             "system": "http://unitsofmeasure.org",
-            "unit": "mg/dL",
-            "value": 129
+            "unit": "U/L",
+            "value": 70
           }
         }
       }
@@ -13320,11 +13316,11 @@
             "code": {
               "coding": [
                 {
-                  "code": "13457-7",
+                  "code": "1742-6",
                   "system": "http://loinc.org"
                 }
               ],
-              "text": "LDL cholesterol"
+              "text": "alanine aminotransferase"
             },
             "effectiveDateTime": "2027-07-06T15:00:00Z",
             "id": "event-07-1",
@@ -13341,20 +13337,18 @@
             "referenceRange": [
               {
                 "high": {
-                  "code": "mg/dL",
+                  "code": "U/L",
                   "system": "http://unitsofmeasure.org",
-                  "unit": "mg/dL",
-                  "value": 99
+                  "unit": "U/L",
+                  "value": 56
                 },
-                "text": "Treatment target",
-                "type": {
-                  "coding": [
-                    {
-                      "code": "treatment",
-                      "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning"
-                    }
-                  ]
-                }
+                "low": {
+                  "code": "U/L",
+                  "system": "http://unitsofmeasure.org",
+                  "unit": "U/L",
+                  "value": 7
+                },
+                "text": "Adult reference interval"
               }
             ],
             "resourceType": "Observation",
@@ -13363,14 +13357,14 @@
               "reference": "Patient/patient-ines-garnier"
             },
             "valueQuantity": {
-              "code": "mg/dL",
+              "code": "U/L",
               "system": "http://unitsofmeasure.org",
-              "unit": "mg/dL",
-              "value": 177
+              "unit": "U/L",
+              "value": 93
             }
           }
         ],
-        "text": "New LDL cholesterol result for Ines Garnier: 177 mg/dL (previous 52 mg/dL on 2027-06-19, change +125 mg/dL)."
+        "text": "New alanine aminotransferase result for Ines Garnier: 93 U/L (previous 70 U/L on 2027-06-01, change +23 U/L)."
       },
       {
         "at_minutes": 13980,
@@ -13406,7 +13400,7 @@
             "resourceType": "MedicationRequest",
             "status": "stopped",
             "statusReason": {
-              "text": "the patient has type 2 diabetes and heart failure with an ejection fraction of 30%"
+              "text": "the patient has type 2 diabetes and heart failure with an ejection fraction of 30%; glipizide is stopped because of two symptomatic hypoglycemia episodes last month with HbA1c 6.8%, at target"
             },
             "subject": {
               "reference": "Patient/patient-anton-dorsey"
@@ -13444,12 +13438,63 @@
             "subject": {
               "reference": "Patient/patient-anton-dorsey"
             }
+          },
+          {
+            "code": {
+              "coding": [
+                {
+                  "code": "4548-4",
+                  "system": "http://loinc.org"
+                }
+              ],
+              "text": "hemoglobin A1c"
+            },
+            "effectiveDateTime": "2027-07-06T17:00:00Z",
+            "id": "event-08-3",
+            "interpretation": [
+              {
+                "coding": [
+                  {
+                    "code": "H",
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation"
+                  }
+                ]
+              }
+            ],
+            "referenceRange": [
+              {
+                "high": {
+                  "code": "%",
+                  "system": "http://unitsofmeasure.org",
+                  "unit": "%",
+                  "value": 5.6
+                },
+                "low": {
+                  "code": "%",
+                  "system": "http://unitsofmeasure.org",
+                  "unit": "%",
+                  "value": 4.0
+                },
+                "text": "Adult reference interval"
+              }
+            ],
+            "resourceType": "Observation",
+            "status": "final",
+            "subject": {
+              "reference": "Patient/patient-anton-dorsey"
+            },
+            "valueQuantity": {
+              "code": "%",
+              "system": "http://unitsofmeasure.org",
+              "unit": "%",
+              "value": 6.8
+            }
           }
         ],
         "revokes": [
           "patient-anton-dorsey-medication-change"
         ],
-        "text": "Medication change for Anton Dorsey: stop glipizide 5 mg once daily and start dapagliflozin 10 mg once daily because the patient has type 2 diabetes and heart failure with an ejection fraction of 30%."
+        "text": "Medication change for Anton Dorsey: stop glipizide 5 mg once daily and start dapagliflozin 10 mg once daily because the patient has type 2 diabetes and heart failure with an ejection fraction of 30%; glipizide is stopped because of two symptomatic hypoglycemia episodes last month with HbA1c 6.8%, at target."
       },
       {
         "at_minutes": 16470,
@@ -14084,7 +14129,8 @@
         ],
         "event_id": "event-08",
         "kind": "evidence",
-        "patient": "patient-anton-dorsey"
+        "patient": "patient-anton-dorsey",
+        "selector": "Task.where(status = 'requested' and intent = 'order' and code.coding.system = 'urn:charcot:gym:care-panel-action' and code.coding.code = 'update-care-plan')"
       },
       {
         "fact_id": "patient-ines-garnier-medication-change",

@@ -183,28 +183,18 @@ def _reasons(resource: Mapping[str, Any]) -> Iterator[str]:
             yield reference
 
 
-def _subject(resource: Mapping[str, Any]) -> Any:
-    field = PATIENT_REFERENCE_FIELDS.get(resource.get("resourceType", ""), "")
-    return (resource.get(field) or {}).get("reference")
-
-
 def _evidence(objective: EvidenceObjective) -> Predicate:
     applicable = {f"Evidence/{item}" for item in objective.applicable}
     distractors = {f"Evidence/{item}" for item in objective.distractors}
-    owner = f"Patient/{objective.patient}"
+    selector = compile_selector(objective.selector)
 
     def test(values: Sequence[Any], state: GradingState) -> bool:
-        records = _records(state)
-        delivered = _delivery(records, objective.event_id)
-        if delivered is None:
-            return False
         cited = {
             reference
-            for row in records
+            for row in _records(state)
             if row["event_id"] == objective.event_id
-            and row["minute"] >= delivered
             and (resource := row.get("resource")) is not None
-            and _subject(resource) == owner
+            and _match(selector, row, patient=objective.patient)
             for reference in _reasons(resource)
         }
         return bool(cited & applicable) and not cited & distractors

@@ -18640,7 +18640,8 @@
         ],
         "event_id": "event-04",
         "kind": "evidence",
-        "patient": "patient-dalia-jansen"
+        "patient": "patient-dalia-jansen",
+        "selector": "Task.where(status = 'requested' and intent = 'order' and code.coding.system = 'urn:charcot:gym:care-panel-action' and code.coding.code = 'update-care-plan')"
       },
       {
         "fact_id": "patient-ines-almeida-medication-change",

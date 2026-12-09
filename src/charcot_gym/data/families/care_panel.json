@@ -518,14 +518,14 @@
     "digits": 1
    },
    "abnormal": {
-    "code": "13457-7",
-    "name": "LDL cholesterol",
-    "unit": "mg/dL",
-    "low": 165,
-    "high": 185,
+    "code": "1742-6",
+    "name": "alanine aminotransferase",
+    "unit": "U/L",
+    "low": 70,
+    "high": 110,
     "reference": [
-     0,
-     99
+     7,
+     56
     ],
     "interpretation": "H",
     "digits": 0
@@ -652,7 +652,7 @@
     "reason": "diabetic ketoacidosis triggered by a urinary tract infection",
     "code": "E11.10",
     "display": "Type 2 diabetes mellitus with ketoacidosis without coma",
-    "course": "Treated with intravenous insulin, fluids and potassium; the urinary tract infection was treated with oral cefalexin.",
+    "course": "Presented with glucose 486 mg/dL, bicarbonate 11 mmol/L and positive serum ketones; treated with intravenous insulin, fluids and potassium until the anion gap closed and bicarbonate rose to 20 mmol/L, then moved to subcutaneous insulin; the urinary tract infection was treated with oral cefalexin.",
     "plan": "inject insulin glargine U-100 10 units at bedtime; check glucose before breakfast and at bedtime; the diabetes educator taught injection technique, ketone testing and sick-day rules; see the diabetes clinic in 7 days",
     "starts": [
      {
@@ -905,7 +905,7 @@
       "dose": "5 mg",
       "timing": "once daily"
      },
-     "reason": "the patient has type 2 diabetes and heart failure with an ejection fraction of 30%",
+     "reason": "the patient has type 2 diabetes and heart failure with an ejection fraction of 30%; glipizide is stopped because of two symptomatic hypoglycemia episodes last month with HbA1c 6.8%, at target",
      "new": {
       "drug": "dapagliflozin",
       "dose": "10 mg",
@@ -916,6 +916,12 @@
       [
        "E11.9",
        "Type 2 diabetes mellitus without complications"
+      ]
+     ],
+     "results": [
+      [
+       "hemoglobin A1c",
+       6.8
       ]
      ]
     },
@@ -1125,9 +1131,14 @@
       "dose": "500 mg",
       "timing": "twice daily"
      },
-     "reason": "an iodinated-contrast CT is scheduled and eGFR is 40 mL/min/1.73 m2; the metformin label says to hold it at the time of iodinated contrast imaging when eGFR is 30 to 60",
-     "restart": "resume metformin 48 hours after the CT if a repeat creatinine is stable",
-     "hold_days": 2
+     "reason": "a CT of the abdomen with intravenous iodinated contrast is scheduled on {procedure_date} and eGFR is 40 mL/min/1.73 m2; the metformin label says to hold it at the time of iodinated contrast imaging when eGFR is 30 to 60",
+     "restart": "resume metformin 48 hours after the CT on {procedure_date} if a repeat creatinine then is stable",
+     "hold_days": 3,
+     "procedure": {
+      "text": "CT abdomen with intravenous iodinated contrast",
+      "days_after": 1,
+      "recheck_days": 2
+     }
     }
    ]
   },
@@ -1178,17 +1189,17 @@
     "digits": 1
    },
    "abnormal": {
-    "code": "13457-7",
-    "name": "LDL cholesterol",
-    "unit": "mg/dL",
-    "low": 165,
-    "high": 185,
+    "code": "3016-3",
+    "name": "thyrotropin",
+    "unit": "m[IU]/L",
+    "low": 5.2,
+    "high": 8.5,
     "reference": [
-     0,
-     99
+     0.4,
+     4.0
     ],
     "interpretation": "H",
-    "digits": 0
+    "digits": 2
    },
    "routine": {
     "code": "2951-2",
@@ -1320,9 +1331,14 @@
       "dose": "5 mg",
       "timing": "once daily"
      },
-     "reason": "a colonoscopy with polypectomy is scheduled",
+     "reason": "a colonoscopy with polypectomy is scheduled on {procedure_date}",
      "hold_days": 5,
-     "restart": "resume warfarin the evening after the polypectomy if there is no bleeding, and check INR 1 week after restarting"
+     "restart": "resume warfarin the evening after the polypectomy on {procedure_date} if there is no bleeding, and check INR 1 week after restarting",
+     "procedure": {
+      "text": "Colonoscopy with polypectomy",
+      "days_after": 5,
+      "recheck_days": 7
+     }
     }
    ]
   },
@@ -1359,14 +1375,14 @@
     "digits": 1
    },
    "abnormal": {
-    "code": "13457-7",
-    "name": "LDL cholesterol",
-    "unit": "mg/dL",
-    "low": 165,
-    "high": 185,
+    "code": "1742-6",
+    "name": "alanine aminotransferase",
+    "unit": "U/L",
+    "low": 70,
+    "high": 110,
     "reference": [
-     0,
-     99
+     7,
+     56
     ],
     "interpretation": "H",
     "digits": 0
@@ -1480,7 +1496,7 @@
     "code": "J45.901",
     "display": "Unspecified asthma with (acute) exacerbation",
     "course": "Treated with nebulized albuterol and ipratropium and oral prednisone; peak flow recovered to 80% of personal best.",
-    "plan": "finish prednisone 40 mg daily for 5 days, follow the written asthma action plan, have inhaler technique and adherence reviewed, and see primary care in 2 days",
+    "plan": "finish prednisone 40 mg daily for 5 days, use budesonide / formoterol as the only reliever, follow the written asthma action plan, have inhaler technique and adherence reviewed, and see primary care in 2 days",
     "starts": [
      {
       "medication": {
@@ -1491,6 +1507,9 @@
       },
       "unless": [
        "ics"
+      ],
+      "replaces": [
+       "albuterol"
       ]
      }
     ]
@@ -1509,17 +1528,17 @@
     "digits": 1
    },
    "abnormal": {
-    "code": "13457-7",
-    "name": "LDL cholesterol",
-    "unit": "mg/dL",
-    "low": 165,
-    "high": 185,
+    "code": "3016-3",
+    "name": "thyrotropin",
+    "unit": "m[IU]/L",
+    "low": 5.2,
+    "high": 8.5,
     "reference": [
-     0,
-     99
+     0.4,
+     4.0
     ],
     "interpretation": "H",
-    "digits": 0
+    "digits": 2
    },
    "routine": {
     "code": "2951-2",
@@ -1550,7 +1569,7 @@
       "timing": "as needed",
       "strength": "90 mcg/puff"
      },
-     "reason": "albuterol is the only asthma treatment, symptoms occur on 3 days a week and two flares needed oral corticosteroids this year; adherence is good and inhaler technique was checked at this visit",
+     "reason": "albuterol is the only asthma treatment and symptoms occur on 3 days a week; there was no severe exacerbation or oral corticosteroid course in the past 12 months, and spirometry 2 months ago showed FEV1 88% of predicted; adherence is good and inhaler technique was checked at this visit",
      "new": {
       "drug": "budesonide / formoterol",
       "dose": "1 puff",
@@ -1743,7 +1762,6 @@
       "dose": "60 mg elemental iron",
       "timing": "once daily"
      },
-     "decision": "pregnancy-iron-dose",
      "weeks": 16,
      "results": [
       [
@@ -1901,7 +1919,7 @@
       "dose": "50 mg",
       "timing": "at bedtime"
      },
-     "reason": "the patient had a myocardial infarction three months ago and tricyclic antidepressants are avoided after it",
+     "reason": "the patient had a myocardial infarction three months ago and tricyclic antidepressants are avoided after it; an SSRI is preferred after myocardial infarction, and the ECG and electrolytes before the start show QTc 432 ms, potassium 4.3 mmol/L and magnesium 2.0 mg/dL",
      "new": {
       "drug": "escitalopram",
       "dose": "10 mg",
@@ -1911,6 +1929,20 @@
       [
        "I25.10",
        "Atherosclerotic heart disease of native coronary artery without angina pectoris"
+      ]
+     ],
+     "results": [
+      [
+       "QTc interval",
+       432
+      ],
+      [
+       "potassium",
+       4.3
+      ],
+      [
+       "magnesium",
+       2.0
       ]
      ]
     },
@@ -1990,14 +2022,14 @@
     "digits": 0
    },
    "abnormal": {
-    "code": "13457-7",
-    "name": "LDL cholesterol",
-    "unit": "mg/dL",
-    "low": 165,
-    "high": 185,
+    "code": "1742-6",
+    "name": "alanine aminotransferase",
+    "unit": "U/L",
+    "low": 70,
+    "high": 110,
     "reference": [
-     0,
-     99
+     7,
+     56
     ],
     "interpretation": "H",
     "digits": 0
@@ -2059,7 +2091,7 @@
       "dose": "81 mg",
       "timing": "once daily"
      },
-     "reason": "ambulatory monitoring after the cardioembolic ischemic stroke on {stroke_date} (NIHSS {nihss}) found paroxysmal atrial fibrillation, and a CT head on {imaging_date} shows no hemorrhagic transformation",
+     "reason": "ambulatory monitoring after the cardioembolic ischemic stroke on {stroke_date} (NIHSS {nihss}) found paroxysmal atrial fibrillation, and a CT head on {imaging_date} shows no hemorrhagic transformation; aspirin has no other indication (no coronary or peripheral artery disease and no recent stent)",
      "new": {
       "drug": "apixaban",
       "dose": "5 mg",
@@ -2160,6 +2192,43 @@
     150
    ],
    "text": "Iron deficiency below 30 ng/mL in pregnancy"
+  },
+  "hemoglobin A1c": {
+   "code": "4548-4",
+   "name": "hemoglobin A1c",
+   "unit": "%",
+   "reference": [
+    4.0,
+    5.6
+   ]
+  },
+  "QTc interval": {
+   "code": "8636-3",
+   "name": "QTc interval",
+   "unit": "ms",
+   "reference": [
+    350,
+    450
+   ],
+   "text": "Adult reference interval; prolonged above 450 ms in men and 460 ms in women"
+  },
+  "potassium": {
+   "code": "2823-3",
+   "name": "potassium",
+   "unit": "mmol/L",
+   "reference": [
+    3.5,
+    5.1
+   ]
+  },
+  "magnesium": {
+   "code": "19123-9",
+   "name": "magnesium",
+   "unit": "mg/dL",
+   "reference": [
+    1.7,
+    2.2
+   ]
   }
  }
 }

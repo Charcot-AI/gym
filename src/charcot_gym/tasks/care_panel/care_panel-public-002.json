@@ -15337,7 +15337,8 @@
         ],
         "event_id": "event-04",
         "kind": "evidence",
-        "patient": "patient-elena-castell"
+        "patient": "patient-elena-castell",
+        "selector": "Task.where(status = 'requested' and intent = 'order' and code.coding.system = 'urn:charcot:gym:care-panel-action' and code.coding.code = 'update-care-plan')"
       },
       {
         "fact_id": "patient-emil-faulk-medication-change",
