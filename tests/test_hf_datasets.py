@@ -145,7 +145,8 @@ def _mock_existing_dataset_tag(
 
 
 def test_columns_follow_task_model_fields() -> None:
-    assert [column.name for column in COLUMNS] == [*Task.model_fields, "images"]
+    dataset_fields = [name for name in Task.model_fields if name != "panel"]
+    assert [column.name for column in COLUMNS] == [*dataset_fields, "images"]
 
 
 def test_public_dataset_round_trip_and_oracle(tmp_path: Path) -> None:

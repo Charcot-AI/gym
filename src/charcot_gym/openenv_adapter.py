@@ -32,6 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.json_schema import SkipJsonSchema
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from charcot_gym.domain.access import AccessPolicies
 from charcot_gym.ehr_web.actions import EhrAction
 from charcot_gym.ehr_web.backends import BackendUnavailableError
 from charcot_gym.ehr_web.env import EhrObservation, EhrWebConfig, EhrWebEnv
@@ -72,6 +73,7 @@ class OpenEnvObservation(Observation):
     step_count: int
     result: Any = None
     images: list[str]
+    session_end: str | None = Field(default=None, exclude_if=lambda reason: reason is None)
 
 
 class OpenEnvState(State):
@@ -87,12 +89,14 @@ class ClinicalOpenEnv(Environment[ClinicalAction, OpenEnvObservation, OpenEnvSta
 
     SUPPORTS_CONCURRENT_SESSIONS = True
 
-    def __init__(self, tasks: Iterable[Task]) -> None:
+    def __init__(
+        self, tasks: Iterable[Task], *, access_policies: AccessPolicies | None = None
+    ) -> None:
         super().__init__()
         task_list = [
             task for task in tasks if task.split == "public" and task.modality != "browser"
         ]
-        self._env = ClinicalEnv(task_list)
+        self._env = ClinicalEnv(task_list, access_policies=access_policies)
         self._tasks = {task.id: task for task in task_list}
         self._state = OpenEnvState()
 
@@ -135,7 +139,11 @@ class ClinicalOpenEnv(Environment[ClinicalAction, OpenEnvObservation, OpenEnvSta
                 "reward": reward,
             }
         )
-        return self._observation(result.observation, reward=reward if reward is not None else 0.0)
+        return self._observation(
+            result.observation,
+            reward=reward if reward is not None else 0.0,
+            session_end=result.info.get("session_end"),
+        )
 
     @property
     def state(self) -> OpenEnvState:
@@ -151,7 +159,11 @@ class ClinicalOpenEnv(Environment[ClinicalAction, OpenEnvObservation, OpenEnvSta
         )
 
     def _observation(
-        self, observation: ClinicalObservation, *, reward: float
+        self,
+        observation: ClinicalObservation,
+        *,
+        reward: float,
+        session_end: str | None = None,
     ) -> OpenEnvObservation:
         images: list[str] = []
         task_id = self._state.task_id
@@ -163,7 +175,11 @@ class ClinicalOpenEnv(Environment[ClinicalAction, OpenEnvObservation, OpenEnvSta
             refs = observation.result.get("pages") or observation.image_refs
             images = [image_data_uri(reference) for reference in refs]
         return OpenEnvObservation(
-            **observation.model_dump(), images=images, reward=reward, done=self._state.done
+            **observation.model_dump(),
+            images=images,
+            reward=reward,
+            done=self._state.done,
+            session_end=session_end,
         )
 
 
@@ -494,6 +510,7 @@ def create_app(
     environment: str | None = None,
     backend: str | None = None,
     token: str | None = None,
+    access_policies: AccessPolicies | None = None,
 ) -> FastAPI:
     """Serve OpenEnv reset, step, state, and schema for public tasks."""
     task_list = tuple(load_tasks() if tasks is None else tasks)
@@ -502,7 +519,7 @@ def create_app(
     max_sessions = int(os.environ.get("CHARCOT_OPENENV_MAX_SESSIONS", "8"))
     if environment == "clinical":
         server: HTTPEnvServer = HTTPEnvServer(
-            partial(ClinicalOpenEnv, task_list),
+            partial(ClinicalOpenEnv, task_list, access_policies=access_policies),
             ClinicalAction,
             OpenEnvObservation,
             max_concurrent_envs=max_sessions,

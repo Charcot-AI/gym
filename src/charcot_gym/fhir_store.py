@@ -240,6 +240,7 @@ class FHIRStore:
         self._seed = seed
         self._resources: dict[tuple[str, str], dict[str, Any]] = {}
         self._counters: dict[str, int] = {}
+        self._reserved_ids: set[tuple[str, str]] = set()
         entries = bundle.get("entry", [])
         if not isinstance(entries, list):
             raise ValueError("Bundle.entry must be a list")
@@ -383,7 +384,10 @@ class FHIRStore:
         resource_id = candidate.get("id")
         self._validate(candidate)
         if resource_type == "Device" and isinstance(resource_id, str) and resource_id:
-            if (resource_type, resource_id) in self._resources:
+            if (resource_type, resource_id) in self._resources or (
+                resource_type,
+                resource_id,
+            ) in self._reserved_ids:
                 raise ValueError(f"duplicate resource: {resource_type}/{resource_id}")
         else:
             resource_id = self._next_id(str(resource_type))
@@ -414,12 +418,37 @@ class FHIRStore:
         self._resources[key] = candidate
         return deepcopy(candidate)
 
+    def reserve_event_ids(self, resources: Iterable[dict[str, Any]]) -> None:
+        """Keep future event resource IDs out of the agent's allocation namespace."""
+        for resource in resources:
+            if resource_id := resource.get("id"):
+                key = (resource["resourceType"], resource_id)
+                if key in self._resources or key in self._reserved_ids:
+                    raise ValueError(f"duplicate event resource: {key[0]}/{key[1]}")
+                self._reserved_ids.add(key)
+
+    def add_event_resources(self, resources: Iterable[dict[str, Any]]) -> None:
+        """Insert trusted event resources together so references can resolve within the event."""
+        resources = tuple(deepcopy(resource) for resource in resources)
+        with self._atomic_write():
+            for resource in resources:
+                self._validate(resource)
+                kind, resource_id = resource["resourceType"], resource.get("id")
+                if resource_id is None:
+                    resource_id = resource["id"] = self._next_id(kind)
+                if (kind, resource_id) in self._resources:
+                    raise ValueError(f"duplicate event resource: {kind}/{resource_id}")
+                self._resources[kind, resource_id] = resource
+            for resource in resources:
+                require_valid_resource(resource, check_reference=self._check_reference)
+
     def _next_id(self, resource_type: str) -> str:
         counter = self._counters.get(resource_type, 0)
         while True:
             counter += 1
             resource_id = f"{resource_type.lower()}-{self._seed}-{counter}"
-            if (resource_type, resource_id) not in self._resources:
+            key = (resource_type, resource_id)
+            if key not in self._resources and key not in self._reserved_ids:
                 self._counters[resource_type] = counter
                 return resource_id
 

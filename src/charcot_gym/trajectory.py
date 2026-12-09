@@ -8,8 +8,9 @@ from collections.abc import Callable, Iterable
 from copy import deepcopy
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
+from charcot_gym.domain.access import AccessPolicies
 from charcot_gym.domain.store import PatientStore
 from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.grading import GRADERS, Check, GraderRegistry, Score
@@ -25,6 +26,8 @@ class TrajectoryEntry(BaseModel):
     action: dict[str, Any]
     observation_hash: str
     info: dict[str, Any]
+    session_index: int | None = Field(default=None, exclude_if=lambda index: index is None)
+    event_id: str | None = Field(default=None, exclude_if=lambda event_id: event_id is None)
 
     @property
     def assistant_turn(self) -> int | None:
@@ -42,7 +45,13 @@ class Trajectory:
         self.entries = deepcopy(list(entries))
 
     def append(
-        self, action: dict[str, Any], observation: dict[str, Any], info: dict[str, Any]
+        self,
+        action: dict[str, Any],
+        observation: dict[str, Any],
+        info: dict[str, Any],
+        *,
+        session_index: int | None = None,
+        event_id: str | None = None,
     ) -> None:
         """Append a step and hash its canonical observation."""
         digest = hashlib.sha256(_canonical_json(observation).encode()).hexdigest()
@@ -51,6 +60,8 @@ class Trajectory:
                 action=json.loads(json.dumps(action)),
                 observation_hash=digest,
                 info=json.loads(json.dumps(info)),
+                session_index=session_index,
+                event_id=event_id,
             )
         )
 
@@ -92,6 +103,7 @@ def replay(  # noqa: PLR0913
     tools: ToolRegistry | None = None,
     require_all_actions: bool = False,
     patient_port: Callable[[Task, FHIRStore], PatientStore] | None = None,
+    access_policies: AccessPolicies | None = None,
 ) -> Score:
     """Replay actions from a fresh reset and return the resulting score."""
     from charcot_gym.env import ClinicalEnv  # noqa: PLC0415
@@ -102,6 +114,7 @@ def replay(  # noqa: PLR0913
         graders=graders or GRADERS,
         tools=tools or CORE_TOOLS,
         patient_port=patient_port,
+        access_policies=access_policies,
     )
     environment.reset(task.id, seed=seed)
     for entry, action in zip(recorded.entries, recorded.actions(), strict=True):

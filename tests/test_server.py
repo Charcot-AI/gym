@@ -5,8 +5,41 @@ from hashlib import sha256
 from json import dumps
 
 import pytest
+from care_panel_fixtures import SLEEP, oracle_calls, panel_policies, panel_task
 
 from charcot_gym import ClinicalEnv, Submit, load_tasks, oracle_turns
+
+
+def test_panel_server_uses_registered_policy_for_reset_and_verify() -> None:
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: PLC0415
+    from fastapi.testclient import TestClient  # noqa: PLC0415
+
+    from charcot_gym.server import create_app  # noqa: PLC0415
+
+    task = panel_task()
+    policies = panel_policies()
+    client = TestClient(
+        create_app([task], signing_key=Ed25519PrivateKey.generate(), access_policies=policies)
+    )
+    assert client.post("/reset", json={"task_id": task.id, "seed": 7}).status_code == 200
+    env = ClinicalEnv([task], access_policies=policies)
+    observation = env.reset(task.id, seed=7)
+    while not env.done:
+        for action in oracle_calls(observation.result["events"][0]):
+            env.step(action)
+        observation = env.step(SLEEP).observation
+    verified = client.post(
+        "/verify",
+        json={
+            "schema_version": "charcot.verify/1",
+            "task_id": task.id,
+            "task_version": task.version,
+            "seed": 7,
+            "trajectory": [entry.model_dump(mode="json") for entry in env.trajectory.entries],
+        },
+    )
+    assert verified.status_code == 200, verified.text
+    assert verified.json()["payload"]["score"] == 1.0
 
 
 def test_verify_action_hash_preserves_number_types(monkeypatch: pytest.MonkeyPatch) -> None:
