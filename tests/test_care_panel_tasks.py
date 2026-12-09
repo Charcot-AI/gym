@@ -113,10 +113,13 @@ def test_exclusion_rules_hold_on_public_panels_and_catch_violations() -> None:
         {"id": "sglt2", "patient": "b", "revokes": ["y"], "resources": [_order(empagliflozin)]},
         {"id": "dka", "patient": "c", "resources": [_admission("E11.10")]},
         {"id": "insulin", "patient": "c", "revokes": ["z"], "resources": [_order(glargine)]},
+        {"id": "asthma", "patient": "e", "resources": [_admission("J45.901")]},
+        {"id": "air", "patient": "e", "text": "There was no severe exacerbation last year."},
     ]
     assert exclusion_violations({"panel": {"events": events}}) == [
         "doac: anticoagulant start after thrombocytopenia",
         "sglt2: SGLT2 inhibitor start after kidney injury",
+        "air: no severe exacerbation claimed after an admission",
         "c: ketoacidosis admission with a glucose-lowering change",
     ]
     order = {

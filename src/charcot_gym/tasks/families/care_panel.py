@@ -1605,19 +1605,24 @@ def _stamp(resource: dict[str, Any], moment: str, admitted: dict[str, str]) -> N
         resource["actualPeriod"] = period
 
 
+NO_SEVERE_EXACERBATION = "no severe exacerbation"
+
+
 def exclusion_violations(task: Mapping[str, Any]) -> list[str]:
     """Return the same-patient chronology rules a generated panel breaks.
 
     A platelet count below 100,000/uL never precedes an anticoagulant start, a diabetic
     ketoacidosis admission never falls on a patient whose insulin or SGLT2 inhibitor changes in
-    the panel, an acute kidney injury admission never precedes an SGLT2 inhibitor start, and a
-    discharge summary never names a removed drug that is still prescribed.
+    the panel, an acute kidney injury admission never precedes an SGLT2 inhibitor start, no event
+    after an admission states there was no severe exacerbation, and a discharge summary never
+    names a removed drug that is still prescribed.
     """
     drugs = _catalog()["drugs"].values()
     anticoagulants = {drug["rxnorm"] for drug in drugs if "anticoagulant" in drug["classes"]}
     sglt2 = {drug["rxnorm"] for drug in drugs if "sglt2" in drug["classes"]}
     glucose = sglt2 | {drug["rxnorm"] for drug in drugs if "basal-insulin" in drug["classes"]}
     seen: set[tuple[str, str]] = set()
+    admitted: set[str] = set()
     violations = []
     orders = {
         entry["resource"]["id"]: entry["resource"]
@@ -1655,6 +1660,8 @@ def exclusion_violations(task: Mapping[str, Any]) -> list[str]:
             violations.append(f"{event['id']}: anticoagulant start after thrombocytopenia")
         if started & sglt2 and (patient, "aki") in seen:
             violations.append(f"{event['id']}: SGLT2 inhibitor start after kidney injury")
+        if patient in admitted and NO_SEVERE_EXACERBATION in json.dumps(event):
+            violations.append(f"{event['id']}: no severe exacerbation claimed after an admission")
         if {_order_code(item) for item in changed} & glucose:
             seen.add((patient, "glucose-lowering change"))
         for resource in resources:
@@ -1666,6 +1673,7 @@ def exclusion_violations(task: Mapping[str, Any]) -> list[str]:
             if resource["resourceType"] == "Encounter" and resource["status"] == "in-progress":
                 code = resource["reason"][0]["value"][0]["concept"]["coding"][0]["code"]
                 seen.add((patient, {"E11.10": "dka", "N17.9": "aki"}.get(code, "admission")))
+                admitted.add(patient)
     violations.extend(
         f"{patient}: ketoacidosis admission with a glucose-lowering change"
         for patient, flag in sorted(seen)
