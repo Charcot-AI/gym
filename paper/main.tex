@@ -26,7 +26,7 @@
 
 \newcommand{\todo}[1]{\textcolor{red!75!black}{\textbf{TODO: #1}}}
 
-\title{Before Clinical Autonomy: Benchmarking Uncertainty in Simulation and Real-Outcome Replay}
+\title{Before Clinical Autonomy: Evaluating Forecast Uncertainty With Synthetic and Clinical Data}
 \author{Solano Amadori\\\nolinkurl{charcot.ai}}
 
 \begin{document}
@@ -36,18 +36,18 @@
 
 \begin{abstract}
 Before an agent acts in clinical care, its confidence should be tested
-against known outcomes. The Charcot benchmark lays the empirical
-foundation for two rungs of an autonomy ladder: public simulation (R0)
-and private real-outcome replay (R1). R0 supports reproducible training
-and testing; calibration from approved differentially private (DP)
-summaries is pending. In R1, models forecast the next lab or a future
-event from records frozen at a cutoff. The enclave scores predictions
-against later observed outcomes. In simulation, fine-tuned EpICL cleared
-its prespecified gate: weighted interval score versus Bayesian changed
+against known outcomes. We test forecasts on public synthetic data
+and design a retrospective evaluation using clinical records. In the
+retrospective study, models use only records available at a fixed date.
+We compare forecasts with lab results and events recorded after that
+date in a secure research environment. We plan to calibrate the
+simulator using approved differentially private (DP) summaries.
+In simulation, fine-tuned EpICL met the prespecified success criteria:
+weighted interval score relative to the Bayesian baseline changed
 by \EpICLSixWIS{} at six rows and \EpICLTwelveWIS{} at twelve. The
 training prior covered the test shifts by design, and coverage remained
 uncertain at the shortest context. Clinical estimates are pending.
-Shadow, physician-precepted use, and regulator-cleared release remain
+Prospective silent evaluation, physician-supervised use, and regulatory clearance remain
 future work.
 \todo{Report the final DP calibration results.}
 \end{abstract}
@@ -60,45 +60,44 @@ future work.
     edge/.style={-{Stealth[length=2mm]},draw=gymInk,semithick},
     lane/.style={anchor=west,font=\sffamily\scriptsize\bfseries,text=gymInk}]
     \node[card,fill=gymMint,minimum width=2.27cm] (r0) at (-0.15,1.91)
-      {\textbf{R0: Simulation}\\Public benchmark};
+      {\textbf{Simulation}\\Synthetic data};
     \node[card,fill=gymBlue,minimum width=2.27cm] (r1) at (2.25,1.91)
-      {\textbf{R1: Replay}\\Private benchmark};
+      {\textbf{Retrospective}\\Clinical records};
     \node[card,fill=black!4,minimum width=2.27cm] (r2) at (4.65,1.91)
-      {\textbf{R2: Shadow}\\Future};
+      {\textbf{Prospective}\\Silent evaluation};
     \node[card,fill=black!4,minimum width=2.27cm] (r3) at (7.05,1.91)
-      {\textbf{R3: Precepted}\\Future};
+      {\textbf{Clinical use}\\Physician oversight};
     \node[card,fill=black!4,minimum width=2.27cm] (r4) at (9.45,1.91)
-      {\textbf{R4: Cleared}\\Future};
+      {\textbf{Regulatory}\\Clearance};
     \draw[edge] (r0) -- (r1);
     \draw[edge] (r1) -- (r2);
     \draw[edge] (r2) -- (r3);
     \draw[edge] (r3) -- (r4);
-    \node[lane] at (-1.31,0.68) {R1: PRIVATE REAL-OUTCOME REPLAY};
-    \node[card,fill=gymBlue] (ehr) at (0,0) {\textbf{Clinical enclave}\\Voa production EHRs};
+    \node[lane] at (-1.31,0.68) {RETROSPECTIVE EVALUATION};
+    \node[card,fill=gymBlue] (ehr) at (0,0) {\textbf{Secure research}\\\textbf{environment}\\Voa production EHRs};
     \node[card,fill=gymAmber] (cutoff) at (3.1,0) {\textbf{At the cutoff}\\Patient and cohort\\forecast targets};
     \node[card,fill=gymBlue] (predict) at (6.2,0) {\textbf{Comparators}\\LLMs, Chronos-3, Timestral,\\EpICL and baselines};
     \node[card,fill=gymMint] (score) at (9.3,0) {\textbf{Shared scoring}\\Against later outcomes};
     \draw[edge] (ehr) -- (cutoff);
     \draw[edge] (cutoff) -- (predict);
     \draw[edge] (predict) -- (score);
-    \node[lane] at (-1.31,-1.03) {R0: PUBLIC SYNTHETIC SIMULATION};
-    \node[card,fill=gymBlue] (gym) at (0,-1.69) {\textbf{Public simulator}\\Seeded tasks};
+    \node[lane] at (-1.31,-1.03) {SIMULATION};
+    \node[card,fill=gymBlue] (gym) at (0,-1.69) {\textbf{Public simulator}\\Reproducible tasks};
     \node[card,fill=gymAmber] (dp) at (3.1,-1.69) {\textbf{DP calibration}\\Simulator parameters};
     \node[card,fill=gymBlue] (epicl) at (6.2,-1.69) {\textbf{EpICL adaptation}\\Synthetic training tables};
     \node[card,fill=gymMint] (heldout) at (9.3,-1.69) {\textbf{Held-out test}\\Compare with Bayesian};
     \draw[edge] (gym) -- (dp);
     \draw[edge] (dp) -- (epicl);
     \draw[edge] (epicl) -- (heldout);
-    \draw[edge,dashed] (ehr.south) -- ++(0,-0.35) -| (dp.north);
+    \draw[edge,dashed] (ehr.south east) -- ++(0,-0.24) -| (dp.north);
   \end{tikzpicture}
-  \caption{The benchmark addresses the first two rungs of the Charcot
-  autonomy ladder. The dashed arrow marks planned DP calibration of
-  R0 from approved R1 summaries. The benchmark does not authorize
-  progression to a higher rung.}
+  \caption{The study covers simulation and retrospective evaluation
+  (colored boxes). The other boxes describe future work. The dashed
+  arrow shows how approved clinical summaries would inform the simulator.}
   \label{fig:workflow}
 \end{figure}
 
-\noindent Code: \href{https://github.com/Charcot-AI/gym}{\texttt{Charcot-AI/gym}}.
+\noindent \href{https://github.com/Charcot-AI/gym}{Charcot source code}.
 
 \section{Introduction}
 
@@ -109,15 +108,18 @@ found that only 5.2\% reached clinical implementation by its August
 fixed benchmark answer a different question: the MedAgentBench team
 reported that frontier task completion rose from under 70\% in early
 2025 to over 90\% by 2026 \citep{stanford2026medicalai}. That gain
-illustrates how a fixed suite can lose headroom without measuring
-calibration against future patient outcomes.
+shows that task completion can improve on a fixed benchmark that does
+not measure calibration against future patient outcomes.
 
-The Charcot ladder starts with public simulation (R0) and retrospective
-replay in a private enclave (R1). These rungs test model behavior
-without altering care. R2 would run prospectively in shadow with no
-care impact. At R3, physicians would precept agents and retain final
-decision authority. R4 would require regulator-cleared release. We
-make no claim to evaluate or clear systems for those later rungs.
+Simulation and retrospective evaluation both test forecasts without
+altering care. We use prediction-model evaluation terminology from
+TRIPOD+AI \citep{collins2024tripod}. A future prospective silent
+evaluation would generate predictions without showing them to clinicians
+\citep{zachariah2022prospective}. In clinical use, physicians would retain
+final decision authority; DECIDE-AI addresses early evaluation of
+decision support in that setting \citep{vasey2022decide}. Clinical use
+under physician supervision and release after regulatory clearance
+are outside this study.
 
 Suppose a clinic freezes patient histories on June 30. An interval for
 one patient's next HbA1c can inform whether to seek another measurement.
@@ -128,13 +130,13 @@ matches what happens. Agreement among model answers can coexist with
 error \citep{wang2026unanimously}. Proper scores reward honest reporting
 of uncertainty in expectation \citep{gneiting2007proper}.
 
-Public clinical benchmarks often grade answers or actions against
-verifiers or physician-written criteria
+Public clinical benchmarks often grade answers or actions using
+automated checks or criteria written by physicians
 \citep{jiang2025medagentbench,arora2025healthbench}. To check a forecast
 against a later chart event, an evaluator must see both the history
 at the cutoff and the outcome. Those records are private. Even inside
-the enclave, follow-up is selective: the next HbA1c is observable
-only if the patient is tested and the result is recorded.
+the secure research environment, follow-up is selective. We observe the
+next HbA1c only if the patient is tested and the result is recorded.
 
 We compare models on shared targets in the same patients or cohorts
 before comparing results at broader scale. The simulator lets other
@@ -144,10 +146,10 @@ matched synthetic conditions. The final DP run will test what approved
 clinical summaries add to the simulator.
 
 \begin{enumerate}
-  \item R0 provides reproducible synthetic controls. We test EpICL
+  \item The public simulation provides reproducible comparisons. We test EpICL
   adaptation and specify a paired comparison with a future DP-calibrated
   simulator.
-  \item R1 specifies fixed-cutoff patient forecasts for the next observed
+  \item The retrospective protocol specifies fixed-cutoff forecasts for the next observed
   lab or a 180-day event, and cohort forecasts for counts and means.
   \item We align scores across frontier language models, zero-shot
   time-series models, fine-tuned EpICL, and clinical baselines wherever
@@ -192,13 +194,14 @@ Differential privacy calibrates randomization to the sensitivity of
 the released statistic and accounts for composition
 \citep{dwork2006calibrating,dwork2014foundations}.
 
-\section{R1 Replay Scores Later Measurements and Events}
+\section{Retrospective Evaluation Uses Later Measurements and Events}
 
 The Voa production EHRs snapshot dated December 7, 2026 recorded
 3.65 million encounters and 450.5 thousand unique patients, including
 130.9 thousand patients with at least two visits. These counts describe
-the source inventory, not the replay cohort or outcome ascertainment.
-\todo{Report the eligible replay cohort and outcome counts.}
+the source records. They do not give the number of patients eligible for
+evaluation or the number of observed outcomes.
+\todo{Report the eligible cohort and outcome counts.}
 
 \subsection{Individual forecasts use one history at a time}
 
@@ -214,7 +217,7 @@ We take a 365-day history up to and including the index day, using
 complete UTC days. Where timestamps exist, we exclude records created,
 updated, or published after the cutoff. We include only cutoffs with
 the full event window elapsed. We freeze the source extract and record
-the cohort revision, cutoff, and as-of date so the cohort can be replayed
+the cohort version, cutoff, and as-of date so the cohort can be reconstructed
 from that extract. Overwritten versions cannot be reconstructed.
 \todo{Record the run's cohort revision and cutoff, eligible counts
 with and without usable follow-up, and unavailable strata.}
@@ -231,16 +234,19 @@ decisions reflect how care is delivered and recorded, so we exclude
 them from the targets. Death and missing records also fall outside
 this target set.
 
-\paragraph{Language models receive only the coded history.}
-For the individual batch, language models receive a standard forecast
-prompt and the allowlisted history processed with deid-v2. Dates are
+\paragraph{Language models receive only de-identified histories.}
+For individual forecasts, language models receive a standard prompt and
+the permitted fields from each history after de-identification
+(protocol version \texttt{deid-v2}). Dates are
 relative to the cutoff. Outcomes and stored individual responses stay
-in the enclave. After verifying the cohort manifest, we send one
-request per model and task via OpenRouter.
+in the secure research environment \citep{nhs2024sde}. After checking
+the records against the cohort specification, we send one request per
+model and task via OpenRouter.
 
-Sending requests outside the enclave requires \texttt{--egress-approved},
-zero data retention (ZDR), and a US\$\allowbreak350 cap. The operator
-verifies the account or routing guardrail for Safety Retention. We
+We send requests to external providers only with explicit approval
+(\texttt{--egress-approved}), zero data retention (ZDR), and a
+US\$\allowbreak350 spending cap. The operator verifies the account
+or route settings for Safety Retention. We
 restrict requests to ZDR routes without Safety Retention, deny provider
 data collection, and disable fallback and inference retries. The policy
 admits eight models; neither Gemini model on the roster has an eligible
@@ -303,7 +309,7 @@ refit the verification model and weights in each replicate.
 Sensitivity bounds for Brier skill, O/E, and AUROC vary the odds of
 unmeasured selection or verification by factors of \(1.25\), \(1.5\), and \(2\).
 
-\paragraph{Only approved aggregates can leave the enclave.}
+\paragraph{Only approved summaries can leave the secure research environment.}
 We require at least ten distinct patients with valid predictions for
 each model and endpoint. That minimum also applies to each binary
 outcome class and to both sides of a published follow-up count pair.
@@ -320,8 +326,8 @@ privacy mechanism and accounting.}
 
 \subsection{Cohort forecasts test uncertainty over counts and means}
 
-The planned cohort arm draws directly from the frozen source rather
-than summing forecasts from the class-balanced batch. We define cohorts
+The planned cohort evaluation uses the fixed source extract.
+It does not combine forecasts from the class-balanced sample. We define cohorts
 by condition, age band, and clinical unit, with 30--200 patients per
 cohort and multiple quarterly cutoffs. Each registered target fixes
 the denominator, outcome window, and missing-follow-up rule. Forecasts
@@ -331,13 +337,13 @@ intervals. For example, a clinic can forecast how many patients will
 have a next observed HbA1c below 7\%.
 
 Language models will receive a cohort summary table subject to the
-same egress rules and budget. Bayesian and EpICL forecasts aggregate
+same rules for external requests and the same budget. Bayesian and EpICL forecasts aggregate
 each joint draw before computing quantiles; adding the endpoints of
 individual intervals would ignore dependence. We score aggregate
 intervals against outcomes observed at each cohort and cutoff, and
 account for overlap when estimating uncertainty in coverage.
 
-The enclave computes the observed-group reference from recorded
+We compute the reference outcome in the secure research environment using recorded
 follow-up. Any weighted estimate targets a separately defined
 population, depends on the follow-up assumptions, and is reported
 apart from the observed reference, with effective sample size. Approved
@@ -405,7 +411,7 @@ as Chronos-3. Inference will use a pinned revision with local files
 only. \todo{Select the largest Timestral checkpoint that fits on CPU
 after measurement.}
 
-\paragraph{Structured inputs stay in the enclave.}
+\paragraph{Restricted variables stay in the secure research environment.}
 Age is calculated at cutoff. When available, we use the latest
 valid systolic blood pressure, total cholesterol, and HDL measurements
 as of that date. The structured fields for Charlson (Quan), Elixhauser
@@ -431,15 +437,15 @@ cohort intervals, and probability calibration and Brier score for
 individual events. We use the same weighting and suppression rules
 on shared cases and report the fraction each model could score.
 Local lab baselines will also run on all eligible patients in the
-frozen source for HbA1c, creatinine, eGFR, glucose, and LDL. The
-individual language-model run stays on the 350-patient batch.
+fixed source extract for HbA1c, creatinine, eGFR, glucose, and LDL.
+Language-model forecasts for individuals use the 350-patient sample.
 We report the larger local evaluation separately from the matched
 comparison.
 \todo{Report discrimination, calibration, and interval performance
 where applicable, with uncertainty and baseline coverage.}
 
 \paragraph{A single event model would forecast timing and values.}
-As a planned R1 arm, we will train a unified marked time-to-event EHR
+For the retrospective study, we plan to train a marked time-to-event EHR
 model inspired by ORA \citep{jing2026ora}. It will forecast the time
 to the next event of each type and its measurement value when present,
 using only the history available at the cutoff. We will evaluate it
@@ -447,19 +453,19 @@ on the same held-out lab and event targets. We plan to publish
 weights trained with patient-level DP-SGD \citep{abadi2016deep} at
 \(\varepsilon=4\) and \(\delta=10^{-6}\), subject to release review.
 This budget applies to the weight release and is distinct from the
-DP summaries that calibrate R0.
+DP summaries that would calibrate the simulator.
 \todo{Train the model, verify privacy accounting, and report results.}
 
-\section{Physician Preceptors Define Decision Gold}
+\section{Physicians Define the Reference Standard for Decisions}
 
 The recorded action shows what a clinician did. In a separate pilot,
-two physician preceptors will independently judge what actions were reasonable
+two physicians will independently judge what actions were reasonable
 given the history and guidance available at the cutoff. A third
 physician will adjudicate disagreements. The panel will record
 acceptable alternatives and their supporting citations, and leave
-unresolved cases indeterminate. This decision gold is separate from
-the observed-outcome gold in R1. The pilot does not affect care or
-implement physician-precepted deployment at R3.
+unresolved cases indeterminate. This expert reference standard is
+separate from the observed outcomes used to score forecasts. The
+pilot does not change care or evaluate supervised clinical use.
 
 We freeze private evidence snapshots by revision and exclude
 materials whose availability at the cutoff is uncertain. We will
@@ -467,17 +473,16 @@ report agreement, disagreements, and review time per case separately
 from forecast accuracy.
 \todo{Name the panel, lock the evidence snapshots, and report the pilot.}
 
-\section{R0 Simulation Runs Without Patient Records}
+\section{Simulation Uses No Patient Records}
 
-Researchers can replay the public clinical and study tasks with
+Researchers can rerun the public clinical and study tasks with
 fixed seeds, score against known outcomes, and assign costs to
 requests for evidence. We publish
 \href{https://huggingface.co/datasets/charcot-ai/gym-sft}{synthetic trajectories}
 and keep held-out responses separate. The
-\href{https://github.com/Charcot-AI/gym/blob/653d02fae16428e7107f49ad076e862eec31fbca/paper/results/r1/summary.json}{synthetic archive v1}
-used earlier task definitions and remains a separate record. Synthetic
-archive v1 and v2 are both R0 evidence; their historical file names do
-not refer to the R1 replay rung.
+\href{https://github.com/Charcot-AI/gym/blob/653d02fae16428e7107f49ad076e862eec31fbca/paper/results/r1/summary.json}{first simulation study}
+used earlier task definitions. We report it separately from the later
+simulation study.
 \todo{Record the approved public artifact revisions.}
 
 \paragraph{Confidence in an answer differs from clinical risk.}
@@ -493,11 +498,11 @@ without imputing values, and report confidence separately from
 correctness and rank. Reliability bins appear only in public runs
 because a bin can isolate an individual episode.
 
-\section{DP Summaries Can Calibrate R0}
+\section{Clinical Summaries Can Calibrate the Simulator}
 
 \paragraph{The clinical release is a paired test of calibration.}
 In Figure~\ref{fig:workflow}, DP summaries provide the proposed link
-from the enclave to the simulator. The final run targets cumulative
+from protected clinical data to the simulator. The final run targets cumulative
 \(\varepsilon\) near \(1.0\). We will document the realized
 \((\varepsilon,\delta)\), which released cells are useful, and how we
 turn them into simulator parameters. Matching task templates and
@@ -506,13 +511,14 @@ the new parameters on forecast performance.
 \todo{Complete the final DP calibration run and the paired comparison.}
 
 \paragraph{EpICL trains on the quantity the test scores.}
-We apply LoRA to the public Small checkpoint and minimize CRPS on
-joint totals, clipping cohort draws at zero in the loss. We draw
-training worlds from a DP-matched prior and sample three-row
+We use low-rank adaptation (LoRA) on the public Small model. The loss is
+the continuous ranked probability score (CRPS) for joint totals, with
+cohort draws clipped at zero. We simulate training datasets using the
+prior chosen for the DP calibration design and sample three-row
 contexts twice as often as each longer context.
 
-The gate applies to six- and twelve-row contexts in held-out worlds.
-Against each control, it requires a reduction of at least 5\% in
+We apply the success criteria to six- and twelve-row contexts in
+held-out simulations. For each baseline, we require a reduction of at least 5\% in
 weighted interval score (WIS) and a paired WIS difference interval
 below zero. The lower bound of the width-matched coverage difference
 must be at least \(-2\) percentage points. We cluster the paired
@@ -520,7 +526,7 @@ bootstrap by test seed.
 
 \section{Fine-Tuning Improves Synthetic Joint Forecasts}
 
-\paragraph{Every replicate passed at the gated context sizes.}
+\paragraph{Every replicate met the criteria at six and twelve rows.}
 The four Small replicates ran on CPU and the three Large replicates
 on RTX 4090. Both sizes passed against Bayesian and recalibrated
 EpICL. Large offered no gain over Small
@@ -535,18 +541,18 @@ the simulator can support training within that range. Transfer
 beyond it and calibration with a clinical DP release remain open.
 
 \paragraph{Double weighting addressed the short-context weakness.}
-The last-layer pilot failed the gate, as did the tail-only, full
+The last-layer pilot did not meet the criteria, nor did the tail-only, full
 fine-tuning, joint negative log-likelihood, and larger-context
-variants. Without double weighting, LoRA passed at the gated context
-sizes but trailed Bayesian at the shortest context; we dropped that
+variants. Without double weighting, LoRA met the criteria at six and
+twelve rows but trailed Bayesian at the shortest context; we dropped that
 \href{https://github.com/Charcot-AI/gym/pull/100}{variant}.
 
 \begin{table}[ht]
   \centering
-  \caption{Change from the Bayesian control in simulated worlds:
+  \caption{Change from the Bayesian baseline in simulation:
   relative WIS change (lower is better) and width-matched coverage
   change in percentage points (pp). The shortest context is outside
-  the gate. See the
+  the prespecified success criteria. See the
   \href{https://github.com/Charcot-AI/gym/blob/afdba8eb22f2286a5e2252816b86986e7b132607/docs/epicl-finetune.md\#replicates}{replicate record}.}
   \label{tab:epicl-replicates}
   \small
@@ -560,7 +566,7 @@ sizes but trailed Bayesian at the shortest context; we dropped that
 \end{table}
 
 \paragraph{Incomplete runs describe performance without ranking models.}
-The public archive covers partial runs of the main models and omits
+The later simulation study covers partial runs of the main models and omits
 the baselines and the Grok pilot backup. Episodes contributing to each
 mean differ by model and metric (Figure~\ref{fig:r1-v2},
 Table~\ref{tab:r1-v2}). The means describe these runs; clinical
@@ -569,7 +575,7 @@ calibration remains unmeasured.
   \centering
   \begin{tikzpicture}[y=-0.35cm,font=\sffamily\scriptsize,text=gymInk]
     \node[anchor=west,font=\sffamily\small\bfseries] at (0,0)
-      {Synthetic archive v2: clinical forecasts (R0)};
+      {Clinical forecasts on synthetic data};
     \node[anchor=west] at (0,1) {Model};
     \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (3.1,1) {Brier loss};
     \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (7.7,1) {Interval coverage};
@@ -598,16 +604,16 @@ calibration remains unmeasured.
       \fi}
     \RonePlot
   \end{tikzpicture}
-  \caption{Clinical forecasts in synthetic archive v2. Each dot is the
+  \caption{Clinical forecasts from the later simulation study. Each dot is the
   mean over valid episodes for that metric; the line starts at zero.
   Clinical Brier loss and initial-interval coverage are expectations
-  under the simulator. The archive contains no confidence intervals.}
+  under the simulator. The results do not include confidence intervals.}
   \label{fig:r1-v2}
 \end{figure}
 
 \begin{table}[ht]
   \centering\small
-  \caption{Mean scores from partial runs in synthetic archive v2. Parentheses give the
+  \caption{Mean scores from partial runs in the later simulation study. Parentheses give the
   number of episodes behind each mean. We score pharmaceutical
   coverage against simulated outcomes and average cohort endpoints
   within episodes. A dash means no episode contributed.}
@@ -623,7 +629,7 @@ calibration remains unmeasured.
 
 \paragraph{Clinical performance remains open.}
 The synthetic gain establishes a training result in a controlled
-setting. The enclave comparison will test the forecasts against later
+setting. The retrospective evaluation will test the forecasts against later
 patient and cohort outcomes, and the paired calibration run will test
 what the approved summaries add to the simulator. No clinical
 comparison or cohort calibration estimate is available yet.
@@ -678,7 +684,7 @@ comparison or cohort calibration estimate is available yet.
     Report & Comparison or summary & Status \\
     \midrule
     Simulator calibration & Default vs.\ DP-calibrated, matched tasks & TODO \\
-    Held-out adaptation & Fine-tuned EpICL vs.\ Bayesian and recalibrated public EpICL & Passed gate \\
+    Synthetic test & Fine-tuned EpICL vs.\ Bayesian and recalibrated public EpICL & Met criteria \\
     Real-data baselines & Statistical baselines, then clinical scores after input validation & TODO \\
     Chronos-3 & Five lab targets: coverage, WIS, width, abstention and fallback & TODO \\
     Timestral & Same five lab targets and scores; checkpoint pending & TODO \\
