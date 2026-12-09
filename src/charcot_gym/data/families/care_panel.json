@@ -1507,6 +1507,12 @@
       "use albuterol as the reliever"
      ]
     ],
+    "fallback_reliever": {
+     "drug": "albuterol",
+     "dose": "2 puffs",
+     "timing": "as needed",
+     "strength": "90 mcg/puff"
+    },
     "starts": [
      {
       "medication": {

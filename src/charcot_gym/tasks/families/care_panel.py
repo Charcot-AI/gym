@@ -1316,6 +1316,16 @@ def _admission(chart: _Chart, start: datetime) -> tuple[dict[str, Any], dict[str
         }
         plan = admission["plan"]
         if relievers := admission.get("relievers"):
+            # An asthma discharge always leaves the patient with a reliever.
+            if not current & {drug for drug, _ in relievers}:
+                fallback = admission["fallback_reliever"]
+                discharged["resources"].append(
+                    _medication_request(
+                        patient, f"{patient.id}-discharge-reliever", fallback, authoredOn=stamp
+                    )
+                )
+                course += f" Started {_label(fallback)} as the reliever before discharge."
+                current.add(fallback["drug"])
             reliever = next(text for drug, text in relievers if drug in current)
             plan = plan.replace("{reliever}", reliever)
         medications = ", ".join(_reconciled(chart, events, discharged)) or "none"
