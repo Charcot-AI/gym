@@ -75,10 +75,11 @@ CARE_TEAM_SCOPE = "care-team"
 ROLE_OPERATIONS: Mapping[str, frozenset[Operation]] = {
     "physician": frozenset({"read", "search", "create", "update"}),
     "nursing": frozenset({"read", "search", "create", "update"}),
-    "patient": frozenset({"read", "search", "create"}),
-    "caregiver": frozenset({"read", "search", "create"}),
+    "patient": frozenset({"read", "search"}),
+    "caregiver": frozenset({"read", "search"}),
     "reception": frozenset({"read", "search"}),
 }
+MESSAGE_ROLES = frozenset({"patient", "caregiver"})
 
 
 def _care_team(request: AccessRequest, evidence: Callable[[], FhirResource]) -> FhirResource | None:
@@ -86,7 +87,12 @@ def _care_team(request: AccessRequest, evidence: Callable[[], FhirResource]) -> 
     requester = request.requester
     if requester.role == DEFAULT_REQUESTER.role:
         return None
-    if request.operation not in ROLE_OPERATIONS.get(requester.role, frozenset()):
+    messages = (
+        requester.role in MESSAGE_ROLES
+        and request.operation == "create"
+        and request.resource_type == "Communication"
+    )
+    if not messages and request.operation not in ROLE_OPERATIONS.get(requester.role, frozenset()):
         return outcome("forbidden", "This role may not perform this operation.")
     if CARE_TEAM_SCOPE not in requester.scopes or (
         requester.role == "patient" and requester.actor != request.subject
