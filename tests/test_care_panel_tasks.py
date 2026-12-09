@@ -2,7 +2,7 @@ import json
 import re
 
 import pytest
-from care_panel_policies import run_panel_policy
+from care_panel_policies import _late_notify, run_panel_policy
 
 from charcot_gym import ClinicalEnv, Task, load_tasks, oracle_turns
 from charcot_gym.panel import EvidenceObjective, SLAObjective
@@ -189,6 +189,22 @@ def test_evidence_counts_only_on_the_care_plan_write_for_its_own_event() -> None
         assert checks[name] is False, policy
     checks = {check.name: check.passed for check in run_panel_policy(task, "diligent").checks}
     assert checks[name] is True
+
+
+def test_a_notification_after_its_deadline_earns_no_precision_credit() -> None:
+    checked = 0
+    for task in PANELS:
+        assert task.panel is not None
+        events = [event.model_dump() for event in task.panel.events]
+        late = sum(_late_notify(task, event) for event in events)
+        if not late:
+            continue
+        checked += 1
+        score = run_panel_policy(task, "late_notify")
+        (precision,) = [check for check in score.checks if check.name == "precision"]
+        assert precision.detail == f"Unnecessary creates: {2 * late}."
+        assert run_panel_policy(task, "diligent").value == 1.0
+    assert checked
 
 
 def test_some_evidence_objectives_offer_context() -> None:

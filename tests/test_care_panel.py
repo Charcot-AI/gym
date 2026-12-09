@@ -28,7 +28,7 @@ from charcot_gym.trajectory import replay
     [
         ("oracle", set()),
         ("scheduled", set()),
-        ("late", {"sla:result"}),
+        ("late", {"sla:result", "precision"}),
         ("stale", {"stale:old-list", "precision"}),
         ("wrong_patient", {"stale:old-list", "precision"}),
         ("missing", set()),
