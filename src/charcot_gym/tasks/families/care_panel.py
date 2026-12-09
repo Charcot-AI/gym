@@ -1059,7 +1059,11 @@ def _dating(  # noqa: PLR0913
             chart.weeks = change["weeks"] - (moment - start) / timedelta(weeks=1)
         if stroke is None:
             return
-        day = moment.date()
+        # The initial chart holds the stroke records, so they must predate the panel.
+        latest = min(
+            stroke["days_before"], stroke.get("imaging_days_before", stroke["days_before"])
+        )
+        day = min(moment.date(), start.date() + timedelta(days=latest - 1))
         onset = (day - timedelta(days=stroke["days_before"])).isoformat()
         records["condition"] |= {"onsetDateTime": onset, "recordedDate": onset}
         records["nihss"]["effectiveDateTime"] = onset
