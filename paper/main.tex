@@ -35,23 +35,24 @@
 \maketitle
 
 \begin{abstract}
-Before a system can act autonomously in clinical care, it must be able
-to forecast what happens to patients, from changes in lab results to
-hospital admission and death, with confidence that matches observed
-outcomes. Public benchmarks can test whether a model gives the
-expected answer, but they rarely show whether its forecasts hold up
-against what happens to real patients. We built a public synthetic-data
-benchmark that anyone can reproduce and designed a retrospective
-evaluation against later outcomes in patient records. The clinical
-evaluation starts with lab results and selected events. Patient records
-stay private. We plan to publish only approved differentially private
-aggregates and use them to calibrate the simulator. Calibration and
-clinical results are pending. In simulation, fine-tuned EpICL achieved
-a weighted interval score about 13--23\% lower than the Bayesian baseline in test
-settings covered by the training prior. Researchers can use the public
-benchmark to train and compare forecasts without access to patient
-records, while retrospective evaluation provides a way to check
-calibration before testing models in supervised clinical use.
+Autonomous clinical care requires forecasts whose confidence matches
+what happens to patients. Clinical benchmarks such as MedAgentBench
+and HealthBench score task completion or responses
+\citep{jiang2025medagentbench,arora2025healthbench}. We test a different
+capability: whether models forecast later lab results and clinical
+events with calibrated uncertainty. Our benchmark pairs public
+simulation with retrospective evaluation against observed outcomes.
+Under the protocol, patient records stay in a secure research
+environment. Only approved differentially private aggregates leave for
+simulator calibration. In simulation, fine-tuned EpICL achieved a
+weighted interval score about 13--23\% lower than the Bayesian
+baseline in test settings covered by the training prior. The public
+benchmark lets researchers train and compare forecasts without
+access to patient records. Retrospective evaluation tests calibration
+against real outcomes before models are evaluated in supervised
+clinical use. We report simulation results here; retrospective
+performance and the effect of simulator calibration with clinical
+aggregates remain unmeasured.
 \end{abstract}
 
 \begin{figure}[!h]
@@ -95,7 +96,8 @@ calibration before testing models in supervised clinical use.
   \end{tikzpicture}
   \caption{The study covers simulation and retrospective evaluation
   (colored boxes). The other boxes describe future work. The dashed
-  arrow shows how approved clinical summaries would inform the simulator.}
+  arrow shows how the protocol uses approved differentially private
+  aggregates to calibrate the simulator.}
   \label{fig:workflow}
 \end{figure}
 
@@ -115,13 +117,12 @@ not measure calibration against future patient outcomes.
 
 Simulation and retrospective evaluation both test forecasts without
 altering care. We use prediction-model evaluation terminology from
-TRIPOD+AI \citep{collins2024tripod}. A future prospective silent
-evaluation would generate predictions without showing them to clinicians
-\citep{zachariah2022prospective}. In clinical use, physicians would retain
-final decision authority; DECIDE-AI addresses early evaluation of
-decision support in that setting \citep{vasey2022decide}. Clinical use
-under physician supervision and release after regulatory clearance
-are outside this study.
+TRIPOD+AI \citep{collins2024tripod}. Prospective silent evaluation
+generates predictions without showing them to clinicians
+\citep{zachariah2022prospective}. In supervised clinical use, physicians
+retain final decision authority; DECIDE-AI addresses early evaluation
+of decision support in that setting \citep{vasey2022decide}. Those later
+stages and regulatory clearance are outside this study.
 
 Suppose a clinic freezes patient histories on June 30. An interval for
 one patient's next HbA1c can inform whether to seek another measurement.
@@ -144,13 +145,13 @@ We compare models on shared targets in the same patients or cohorts
 before comparing results at broader scale. The simulator lets other
 researchers repeat the scoring and train their own models without
 patient records. EpICL's gain shows what training can achieve under
-matched synthetic conditions. The final DP run will test what approved
-clinical summaries add to the simulator.
+matched synthetic conditions.
 
 \begin{enumerate}
-  \item The public simulation provides reproducible comparisons. We test EpICL
-  adaptation and specify a paired comparison with a future DP-calibrated
-  simulator.
+  \item The public simulation provides reproducible comparisons. We test
+  EpICL adaptation and define a paired comparison of default simulator
+  parameters and parameters calibrated with differentially private
+  aggregates.
   \item The retrospective protocol specifies fixed-cutoff forecasts for the next observed
   lab or a 180-day event, and cohort forecasts for counts and means.
   \item We align scores across frontier language models, zero-shot
@@ -317,8 +318,8 @@ Small nonzero counts of invalid predictions or abstentions suppress the
 cell. We compute weighted estimates from the balanced cell's valid
 forecasts and withhold them if the inputs or support are insufficient.
 
-Only approved DP summaries would feed the public simulator. Its DP
-budget applies to the parameter release. Small-cell suppression alone
+The protocol uses only approved DP summaries to calibrate the public
+simulator. Its DP budget applies to the parameter release. Small-cell suppression alone
 cannot establish DP for clinical metrics; a DP release of those metrics
 requires its own mechanism and accounting.
 \todo{Record release-safe aggregates, if approved, and the separate
