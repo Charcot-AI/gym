@@ -106,24 +106,28 @@ def save(path: Path, data: AggregateResults) -> None:
 
 
 _ESCAPES = str.maketrans(
-    dict(
-        zip(
-            "\\{}$&#%_^~",
-            (
-                r"\textbackslash{}",
-                r"\{",
-                r"\}",
-                r"\$",
-                r"\&",
-                r"\#",
-                r"\%",
-                r"\_",
-                r"\textasciicircum{}",
-                r"\textasciitilde{}",
-            ),
-            strict=True,
-        )
-    )
+    {
+        "\\": r"\textbackslash{}",
+        "{": r"\{",
+        "}": r"\}",
+        "$": r"\$",
+        "&": r"\&",
+        "#": r"\#",
+        "%": r"\%",
+        "_": r"\_",
+        "^": r"\textasciicircum{}",
+        "~": r"\textasciitilde{}",
+        "≥": r"\ensuremath{\geq}",
+        "≤": r"\ensuremath{\leq}",
+        "±": r"\ensuremath{\pm}",
+        "∓": r"\ensuremath{\mp}",
+        "≠": r"\ensuremath{\neq}",
+        "≈": r"\ensuremath{\approx}",
+        "\N{MULTIPLICATION SIGN}": r"\ensuremath{\times}",
+        "÷": r"\ensuremath{\div}",
+        "\N{MINUS SIGN}": r"\ensuremath{-}",
+        "∞": r"\ensuremath{\infty}",
+    }
 )
 
 

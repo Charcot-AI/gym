@@ -80,6 +80,19 @@ def test_retrospective_accepts_same_schema_as_synthetic(tmp_path):
     assert r"\RetrospectiveCoverageRow{Mock\&example}{0.900000}" in output.read_text()
 
 
+def test_retrospective_escapes_math_in_labels(tmp_path):
+    data = _released_example()
+    data["rows"][0]["target"] = "HbA1c ≥ 7% (± 1%)"
+    data["rows"][0]["population"] = "Age ≤ 65"
+    source, output = tmp_path / "example.json", tmp_path / "out"
+    source.write_text(json.dumps(data))
+    _run("aggregate_results.py", source, output)
+    heading = r"HbA1c \ensuremath{\geq} 7\% (\ensuremath{\pm} 1\%) / Age \ensuremath{\leq} 65"
+    rendered = output.read_text()
+    assert f" & {heading} & " in rendered
+    assert rf"\RetrospectiveCoveragePanel{{{heading}}}" in rendered
+
+
 @pytest.mark.parametrize("error", ["pending_rows", "patient_fields", "empty_available", "interval"])
 def test_rejects_invalid_aggregates(error, tmp_path):
     data = _released_example()
