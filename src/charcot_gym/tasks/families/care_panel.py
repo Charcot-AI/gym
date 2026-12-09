@@ -1240,6 +1240,7 @@ def _admission(chart: _Chart, start: datetime) -> tuple[dict[str, Any], dict[str
 
     def discharge(moment: datetime, events: list[dict[str, Any]]) -> None:
         course = admission["course"]
+        stamp = moment.isoformat().replace("+00:00", "Z")
         for order in _orders(chart, events, discharged):
             if order["status"] == "active" and _drug_name(order) in admission.get("stops", ()):
                 stopped = deepcopy(order) | {"status": "stopped"}
@@ -1264,7 +1265,10 @@ def _admission(chart: _Chart, start: datetime) -> tuple[dict[str, Any], dict[str
             ):
                 continue
             started = _medication_request(
-                patient, f"{patient.id}-discharge-medication-{index + 1}", start_rule["medication"]
+                patient,
+                f"{patient.id}-discharge-medication-{index + 1}",
+                start_rule["medication"],
+                authoredOn=stamp,
             )
             discharged["resources"].append(started)
             course += f" Started {_label(start_rule['medication'])} before discharge."
