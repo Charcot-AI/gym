@@ -293,6 +293,17 @@ def test_unranked_final_differential_does_not_take_priority_over_confirmation(ta
     assert _check(score, "diagnosis_rank")
 
 
+def test_null_rank_does_not_displace_explicit_final_priority(task: Task) -> None:
+    actions = _oracle_actions(task)
+    final = actions[-2]
+    assert isinstance(final, ToolCall)
+    diagnoses = final.arguments["differential"]
+    assert diagnoses[0]["status"] == "confirmed" and diagnoses[0]["rank"] == 1
+    diagnoses[1]["rank"] = None
+    score = _score(task, actions)
+    assert score.passed and score.value == 1.0, score.checks
+
+
 def _variant(task: Task, **update: Any) -> Task:
     case = task.case
     assert case is not None

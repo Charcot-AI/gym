@@ -144,7 +144,11 @@ class _Assessment:
 
     def final_priorities(self, status: str) -> dict[str, int]:
         active = [item for item in self.hypotheses if item.get("status") != "refuted"]
-        declared = {str(item["code"]): item["rank"] for item in active if "rank" in item}
+        declared = {
+            str(item["code"]): rank
+            for item in active
+            if isinstance(rank := item.get("rank"), int) and not isinstance(rank, bool)
+        }
         return declared or {str(item["code"]): 1 for item in active if item.get("status") == status}
 
     def cited(self) -> set[str]:
