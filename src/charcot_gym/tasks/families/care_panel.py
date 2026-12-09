@@ -1619,7 +1619,7 @@ def exclusion_violations(task: Mapping[str, Any]) -> list[str]:
     glucose = sglt2 | {drug["rxnorm"] for drug in drugs if "basal-insulin" in drug["classes"]}
     seen: set[tuple[str, str]] = set()
     admitted: set[str] = set()
-    violations = []
+    violations: list[str] = []
     orders = {
         entry["resource"]["id"]: entry["resource"]
         for entry in task.get("initial_state", {}).get("entry", ())
