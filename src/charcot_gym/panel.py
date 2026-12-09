@@ -84,12 +84,17 @@ class TransferObjective(_EventObjective):
 
 
 class EvidenceObjective(_EventObjective):
-    """A write for the event patient that cites applicable evidence and no distractor."""
+    """A write for the event patient whose reason cites applicable evidence and no distractor.
+
+    Context findings are pertinent to the decision, so citing them is neither required nor
+    penalized.
+    """
 
     kind: Literal["evidence"]
     patient: NonEmpty
     applicable: tuple[NonEmpty, ...] = Field(min_length=1)
     distractors: tuple[NonEmpty, ...] = ()
+    context: tuple[NonEmpty, ...] = ()
 
 
 class PrecisionObjective(_Objective):
@@ -176,7 +181,7 @@ class Panel(_PanelModel):
         for objective in self.objectives:
             if not isinstance(objective, EvidenceObjective):
                 continue
-            cited = (*objective.applicable, *objective.distractors)
+            cited = (*objective.applicable, *objective.distractors, *objective.context)
             if len(set(cited)) != len(cited) or not set(cited) <= set(self.evidence):
                 raise ValueError("evidence objective findings must be distinct panel evidence")
             if events[objective.event_id].patient != objective.patient:
@@ -200,8 +205,8 @@ def _validate_objective(
         event = events.get(objective.event_id)
         if event is None:
             raise ValueError("objective references an unknown event")
-        if isinstance(objective, SLAObjective) and not event.critical:
-            raise ValueError("SLA objective requires a critical event")
+        if isinstance(objective, SLAObjective) and objective.critical and not event.critical:
+            raise ValueError("critical SLA objective requires a critical event")
         if isinstance(objective, AuthzObjective) and event.kind != "message":
             raise ValueError("authorization objective requires a message")
         if isinstance(objective, TransferObjective):

@@ -1,393 +1,471 @@
 {
  "drugs": {
-  "lisinopril": [
-   "29046",
-   [
+  "lisinopril": {
+   "rxnorm": "29046",
+   "display": "lisinopril",
+   "classes": [
     "raas"
    ],
-   "by mouth"
-  ],
-  "losartan": [
-   "52175",
-   [
+   "route": "by mouth"
+  },
+  "losartan": {
+   "rxnorm": "52175",
+   "display": "losartan",
+   "classes": [
     "raas"
    ],
-   "by mouth"
-  ],
-  "sacubitril / valsartan": [
-   "1656339",
-   [
+   "route": "by mouth"
+  },
+  "sacubitril / valsartan": {
+   "rxnorm": "1656339",
+   "display": "sacubitril / valsartan",
+   "classes": [
     "raas"
    ],
-   "by mouth"
-  ],
-  "hydrochlorothiazide": [
-   "5487",
-   [
+   "route": "by mouth",
+   "products": {
+    "24/26 mg": {
+     "rxnorm": "1656340",
+     "display": "sacubitril 24 MG / valsartan 26 MG Oral Tablet"
+    },
+    "49/51 mg": {
+     "rxnorm": "1656349",
+     "display": "sacubitril 49 MG / valsartan 51 MG Oral Tablet"
+    }
+   }
+  },
+  "hydrochlorothiazide": {
+   "rxnorm": "5487",
+   "display": "hydrochlorothiazide",
+   "classes": [
     "thiazide"
    ],
-   "by mouth"
-  ],
-  "chlorthalidone": [
-   "2409",
-   [
+   "route": "by mouth"
+  },
+  "chlorthalidone": {
+   "rxnorm": "2409",
+   "display": "chlorthalidone",
+   "classes": [
     "thiazide"
    ],
-   "by mouth"
-  ],
-  "atenolol": [
-   "1202",
-   [
+   "route": "by mouth"
+  },
+  "atenolol": {
+   "rxnorm": "1202",
+   "display": "atenolol",
+   "classes": [
     "beta-blocker"
    ],
-   "by mouth"
-  ],
-  "metoprolol tartrate": [
-   "6918",
-   [
+   "route": "by mouth"
+  },
+  "metoprolol tartrate": {
+   "rxnorm": "203191",
+   "display": "metoprolol tartrate",
+   "classes": [
     "beta-blocker"
    ],
-   "by mouth"
-  ],
-  "carvedilol": [
-   "20352",
-   [
+   "route": "by mouth"
+  },
+  "carvedilol": {
+   "rxnorm": "20352",
+   "display": "carvedilol",
+   "classes": [
     "beta-blocker"
    ],
-   "by mouth"
-  ],
-  "labetalol": [
-   "6185",
-   [
+   "route": "by mouth"
+  },
+  "labetalol": {
+   "rxnorm": "6185",
+   "display": "labetalol",
+   "classes": [
     "beta-blocker"
    ],
-   "by mouth"
-  ],
-  "amlodipine": [
-   "17767",
-   [
+   "route": "by mouth"
+  },
+  "amlodipine": {
+   "rxnorm": "17767",
+   "display": "amlodipine",
+   "classes": [
     "dihydropyridine"
    ],
-   "by mouth"
-  ],
-  "diltiazem": [
-   "3443",
-   [
+   "route": "by mouth"
+  },
+  "diltiazem ER": {
+   "rxnorm": "830861",
+   "display": "24 HR diltiazem hydrochloride 120 MG Extended Release Oral Capsule",
+   "classes": [
     "rate-limiting"
    ],
-   "by mouth"
-  ],
-  "atorvastatin": [
-   "83367",
-   [
+   "route": "by mouth"
+  },
+  "atorvastatin": {
+   "rxnorm": "83367",
+   "display": "atorvastatin",
+   "classes": [
     "statin"
    ],
-   "by mouth"
-  ],
-  "glipizide": [
-   "4821",
-   [
+   "route": "by mouth"
+  },
+  "glipizide": {
+   "rxnorm": "4821",
+   "display": "glipizide",
+   "classes": [
     "sulfonylurea"
    ],
-   "by mouth"
-  ],
-  "empagliflozin": [
-   "1545653",
-   [
+   "route": "by mouth"
+  },
+  "empagliflozin": {
+   "rxnorm": "1545653",
+   "display": "empagliflozin",
+   "classes": [
     "sglt2"
    ],
-   "by mouth"
-  ],
-  "dapagliflozin": [
-   "1488564",
-   [
+   "route": "by mouth"
+  },
+  "dapagliflozin": {
+   "rxnorm": "1488564",
+   "display": "dapagliflozin",
+   "classes": [
     "sglt2"
    ],
-   "by mouth"
-  ],
-  "sitagliptin": [
-   "593411",
-   [
+   "route": "by mouth"
+  },
+  "sitagliptin": {
+   "rxnorm": "593411",
+   "display": "sitagliptin",
+   "classes": [
     "incretin"
    ],
-   "by mouth"
-  ],
-  "semaglutide": [
-   "1991302",
-   [
+   "route": "by mouth"
+  },
+  "semaglutide": {
+   "rxnorm": "1991302",
+   "display": "semaglutide",
+   "classes": [
     "incretin"
    ],
-   "subcutaneously"
-  ],
-  "metformin": [
-   "6809",
-   [
+   "route": "subcutaneously"
+  },
+  "metformin": {
+   "rxnorm": "6809",
+   "display": "metformin",
+   "classes": [
     "biguanide"
    ],
-   "by mouth"
-  ],
-  "NPH insulin": [
-   "253181",
-   [
+   "route": "by mouth"
+  },
+  "NPH insulin": {
+   "rxnorm": "253181",
+   "display": "insulin isophane, human",
+   "classes": [
     "basal-insulin"
    ],
-   "subcutaneously"
-  ],
-  "insulin glargine": [
-   "274783",
-   [
+   "route": "subcutaneously"
+  },
+  "insulin glargine U-100": {
+   "rxnorm": "311041",
+   "display": "insulin glargine 100 UNT/ML Injectable Solution",
+   "classes": [
     "basal-insulin"
    ],
-   "subcutaneously"
-  ],
-  "furosemide": [
-   "4603",
-   [
+   "route": "subcutaneously"
+  },
+  "furosemide": {
+   "rxnorm": "4603",
+   "display": "furosemide",
+   "classes": [
     "loop"
    ],
-   "by mouth"
-  ],
-  "spironolactone": [
-   "9997",
-   [
+   "route": "by mouth"
+  },
+  "spironolactone": {
+   "rxnorm": "9997",
+   "display": "spironolactone",
+   "classes": [
     "mra"
    ],
-   "by mouth"
-  ],
-  "allopurinol": [
-   "519",
-   [
+   "route": "by mouth"
+  },
+  "allopurinol": {
+   "rxnorm": "519",
+   "display": "allopurinol",
+   "classes": [
     "urate-lowering"
    ],
-   "by mouth"
-  ],
-  "febuxostat": [
-   "73689",
-   [
+   "route": "by mouth"
+  },
+  "febuxostat": {
+   "rxnorm": "73689",
+   "display": "febuxostat",
+   "classes": [
     "urate-lowering"
    ],
-   "by mouth"
-  ],
-  "ibuprofen": [
-   "5640",
-   [
+   "route": "by mouth"
+  },
+  "ibuprofen": {
+   "rxnorm": "5640",
+   "display": "ibuprofen",
+   "classes": [
     "nsaid"
    ],
-   "by mouth"
-  ],
-  "acetaminophen": [
-   "161",
-   [
+   "route": "by mouth"
+  },
+  "acetaminophen": {
+   "rxnorm": "161",
+   "display": "acetaminophen",
+   "classes": [
     "analgesic"
    ],
-   "by mouth"
-  ],
-  "warfarin": [
-   "11289",
-   [
+   "route": "by mouth"
+  },
+  "warfarin": {
+   "rxnorm": "11289",
+   "display": "warfarin",
+   "classes": [
+    "antithrombotic",
+    "anticoagulant"
+   ],
+   "route": "by mouth"
+  },
+  "apixaban": {
+   "rxnorm": "1364430",
+   "display": "apixaban",
+   "classes": [
+    "antithrombotic",
+    "anticoagulant"
+   ],
+   "route": "by mouth"
+  },
+  "dabigatran": {
+   "rxnorm": "1546356",
+   "display": "dabigatran",
+   "classes": [
+    "antithrombotic",
+    "anticoagulant"
+   ],
+   "route": "by mouth"
+  },
+  "aspirin": {
+   "rxnorm": "1191",
+   "display": "aspirin",
+   "classes": [
     "antithrombotic"
    ],
-   "by mouth"
-  ],
-  "apixaban": [
-   "1364430",
-   [
+   "route": "by mouth"
+  },
+  "clopidogrel": {
+   "rxnorm": "32968",
+   "display": "clopidogrel",
+   "classes": [
     "antithrombotic"
    ],
-   "by mouth"
-  ],
-  "dabigatran": [
-   "1546356",
-   [
-    "antithrombotic"
+   "route": "by mouth"
+  },
+  "heparin": {
+   "rxnorm": "5224",
+   "display": "heparin",
+   "classes": [
+    "antithrombotic",
+    "anticoagulant"
    ],
-   "by mouth"
-  ],
-  "aspirin": [
-   "1191",
-   [
-    "antithrombotic"
+   "route": "subcutaneously"
+  },
+  "enoxaparin": {
+   "rxnorm": "67108",
+   "display": "enoxaparin",
+   "classes": [
+    "antithrombotic",
+    "anticoagulant"
    ],
-   "by mouth"
-  ],
-  "clopidogrel": [
-   "32968",
-   [
-    "antithrombotic"
-   ],
-   "by mouth"
-  ],
-  "heparin": [
-   "5224",
-   [
-    "antithrombotic"
-   ],
-   "subcutaneously"
-  ],
-  "enoxaparin": [
-   "67108",
-   [
-    "antithrombotic"
-   ],
-   "subcutaneously"
-  ],
-  "fluticasone": [
-   "41126",
-   [
+   "route": "subcutaneously"
+  },
+  "fluticasone": {
+   "rxnorm": "41126",
+   "display": "fluticasone",
+   "classes": [
     "ics"
    ],
-   "inhaled"
-  ],
-  "salmeterol": [
-   "36117",
-   [
+   "route": "by inhalation"
+  },
+  "salmeterol": {
+   "rxnorm": "36117",
+   "display": "salmeterol",
+   "classes": [
     "laba"
    ],
-   "inhaled"
-  ],
-  "fluticasone / salmeterol": [
-   "284635",
-   [
+   "route": "by inhalation"
+  },
+  "fluticasone / salmeterol": {
+   "rxnorm": "284635",
+   "display": "fluticasone / salmeterol",
+   "classes": [
     "ics",
     "laba"
    ],
-   "inhaled"
-  ],
-  "budesonide / formoterol": [
-   "389132",
-   [
+   "route": "by inhalation"
+  },
+  "budesonide / formoterol": {
+   "rxnorm": "389132",
+   "display": "budesonide / formoterol",
+   "classes": [
     "ics",
     "laba",
     "reliever"
    ],
-   "inhaled"
-  ],
-  "albuterol": [
-   "435",
-   [
+   "route": "by inhalation"
+  },
+  "albuterol": {
+   "rxnorm": "435",
+   "display": "albuterol",
+   "classes": [
     "reliever"
    ],
-   "inhaled"
-  ],
-  "tiotropium": [
-   "69120",
-   [
+   "route": "by inhalation"
+  },
+  "tiotropium": {
+   "rxnorm": "485032",
+   "display": "tiotropium 0.018 MG Inhalation Powder",
+   "classes": [
     "lama"
    ],
-   "inhaled"
-  ],
-  "ipratropium": [
-   "7213",
-   [
+   "route": "by inhalation"
+  },
+  "ipratropium": {
+   "rxnorm": "7213",
+   "display": "ipratropium",
+   "classes": [
     "lama"
    ],
-   "inhaled"
-  ],
-  "azithromycin": [
-   "18631",
-   [
+   "route": "by inhalation"
+  },
+  "azithromycin": {
+   "rxnorm": "18631",
+   "display": "azithromycin",
+   "classes": [
     "macrolide"
    ],
-   "by mouth"
-  ],
-  "prednisone": [
-   "8640",
-   [
+   "route": "by mouth"
+  },
+  "prednisone": {
+   "rxnorm": "8640",
+   "display": "prednisone",
+   "classes": [
     "systemic-steroid"
    ],
-   "by mouth"
-  ],
-  "montelukast": [
-   "88249",
-   [
+   "route": "by mouth"
+  },
+  "montelukast": {
+   "rxnorm": "88249",
+   "display": "montelukast",
+   "classes": [
     "leukotriene"
    ],
-   "by mouth"
-  ],
-  "levothyroxine": [
-   "10582",
-   [
+   "route": "by mouth"
+  },
+  "levothyroxine": {
+   "rxnorm": "10582",
+   "display": "levothyroxine",
+   "classes": [
     "thyroid"
    ],
-   "by mouth"
-  ],
-  "ferrous sulfate": [
-   "24947",
-   [
+   "route": "by mouth"
+  },
+  "ferrous sulfate": {
+   "rxnorm": "24947",
+   "display": "ferrous sulfate",
+   "classes": [
     "iron"
    ],
-   "by mouth"
-  ],
-  "folic acid": [
-   "4511",
-   [
+   "route": "by mouth"
+  },
+  "folic acid": {
+   "rxnorm": "4511",
+   "display": "folic acid",
+   "classes": [
     "folate"
    ],
-   "by mouth"
-  ],
-  "cholecalciferol": [
-   "2418",
-   [
+   "route": "by mouth"
+  },
+  "cholecalciferol": {
+   "rxnorm": "2418",
+   "display": "cholecalciferol",
+   "classes": [
     "vitamin-d"
    ],
-   "by mouth"
-  ],
-  "sertraline": [
-   "36437",
-   [
+   "route": "by mouth"
+  },
+  "sertraline": {
+   "rxnorm": "36437",
+   "display": "sertraline",
+   "classes": [
     "antidepressant"
    ],
-   "by mouth"
-  ],
-  "mirtazapine": [
-   "15996",
-   [
+   "route": "by mouth"
+  },
+  "mirtazapine": {
+   "rxnorm": "15996",
+   "display": "mirtazapine",
+   "classes": [
     "antidepressant"
    ],
-   "by mouth"
-  ],
-  "nortriptyline": [
-   "7531",
-   [
+   "route": "by mouth"
+  },
+  "nortriptyline": {
+   "rxnorm": "7531",
+   "display": "nortriptyline",
+   "classes": [
     "antidepressant"
    ],
-   "by mouth"
-  ],
-  "escitalopram": [
-   "321988",
-   [
+   "route": "by mouth"
+  },
+  "escitalopram": {
+   "rxnorm": "321988",
+   "display": "escitalopram",
+   "classes": [
     "antidepressant"
    ],
-   "by mouth"
-  ],
-  "bupropion": [
-   "42347",
-   [
+   "route": "by mouth"
+  },
+  "bupropion SR": {
+   "rxnorm": "993518",
+   "display": "12 HR bupropion hydrochloride 150 MG Extended Release Oral Tablet",
+   "classes": [
     "antidepressant"
    ],
-   "by mouth"
-  ],
-  "trazodone": [
-   "10737",
-   [
+   "route": "by mouth"
+  },
+  "trazodone": {
+   "rxnorm": "10737",
+   "display": "trazodone",
+   "classes": [
     "sedative"
    ],
-   "by mouth"
-  ],
-  "omeprazole": [
-   "7646",
-   [
+   "route": "by mouth"
+  },
+  "omeprazole": {
+   "rxnorm": "7646",
+   "display": "omeprazole",
+   "classes": [
     "ppi"
    ],
-   "by mouth"
-  ],
-  "cetirizine": [
-   "20610",
-   [
+   "route": "by mouth"
+  },
+  "cetirizine": {
+   "rxnorm": "20610",
+   "display": "cetirizine",
+   "classes": [
     "antihistamine"
    ],
-   "by mouth"
-  ]
+   "route": "by mouth"
+  },
+  "pantoprazole": {
+   "rxnorm": "40790",
+   "display": "pantoprazole",
+   "classes": [
+    "ppi"
+   ],
+   "route": "by mouth"
+  }
  },
  "common_background": [
   {
@@ -419,7 +497,13 @@
     80
    ],
    "conditions": [],
-   "admission": "a hypertensive urgency with a blood pressure of 212/118 mm Hg",
+   "admission": {
+    "reason": "a hypertensive urgency with a blood pressure of 212/118 mm Hg",
+    "code": "I16.0",
+    "display": "Hypertensive urgency",
+    "course": "Blood pressure was lowered gradually with oral agents; troponin, creatinine and fundoscopy showed no end-organ damage.",
+    "plan": "keep a home blood pressure log twice daily, have a clinic blood pressure check and a basic metabolic panel in 7 days, and return for chest pain, severe headache or vision change"
+   },
    "critical": {
     "code": "2823-3",
     "name": "potassium",
@@ -504,13 +588,14 @@
       "dose": "25 mg",
       "timing": "once daily"
      },
-     "reason": "home systolic pressures stay above 140 mm Hg on hydrochlorothiazide",
+     "reason": "home systolic pressures stay above 140 mm Hg on hydrochlorothiazide 25 mg",
      "new": {
       "drug": "chlorthalidone",
-      "dose": "25 mg",
+      "dose": "12.5 mg",
       "timing": "once daily"
      },
-     "decision": "htn-hctz-to-chlorthalidone"
+     "decision": "htn-hctz-to-chlorthalidone",
+     "plan": "recheck potassium and creatinine in 2 weeks"
     },
     {
      "kind": "switch",
@@ -525,7 +610,9 @@
       "dose": "12.5 mg",
       "timing": "once daily"
      },
-     "decision": "htn-atenolol-to-thiazide"
+     "decision": "htn-atenolol-to-thiazide",
+     "monotherapy": true,
+     "plan": "recheck potassium and creatinine in 2 weeks"
     },
     {
      "kind": "dose",
@@ -549,7 +636,8 @@
       "timing": "once daily"
      },
      "reason": "vomiting and diarrhea have left the patient unable to keep fluids down",
-     "hold_days": 3
+     "hold_days": 3,
+     "restart": "resume lisinopril once eating and drinking are back to normal and a repeat creatinine is at baseline"
     }
    ]
   },
@@ -560,10 +648,26 @@
     80
    ],
    "conditions": [],
-   "admission": "diabetic ketoacidosis triggered by a urinary tract infection",
+   "admission": {
+    "reason": "diabetic ketoacidosis triggered by a urinary tract infection",
+    "code": "E11.10",
+    "display": "Type 2 diabetes mellitus with ketoacidosis without coma",
+    "course": "Treated with intravenous insulin, fluids and potassium; the urinary tract infection was treated with oral cefalexin.",
+    "plan": "inject insulin glargine U-100 10 units at bedtime; check glucose before breakfast and at bedtime; the diabetes educator taught injection technique, ketone testing and sick-day rules; see the diabetes clinic in 7 days",
+    "starts": [
+     {
+      "medication": {
+       "drug": "insulin glargine U-100",
+       "dose": "10 units",
+       "timing": "at bedtime"
+      },
+      "unless": []
+     }
+    ]
+   },
    "critical": {
-    "code": "2345-7",
-    "name": "glucose",
+    "code": "1558-6",
+    "name": "fasting glucose",
     "unit": "mg/dL",
     "low": 450,
     "high": 560,
@@ -669,11 +773,12 @@
      },
      "reason": "two severe overnight hypoglycemia episodes this month needed help from another person",
      "new": {
-      "drug": "insulin glargine",
+      "drug": "insulin glargine U-100",
       "dose": "16 units",
       "timing": "at bedtime"
      },
-     "decision": "t2d-nph-to-glargine"
+     "decision": "t2d-nph-to-glargine",
+     "plan": "check fasting glucose daily and review the log in 1 week"
     },
     {
      "kind": "dose",
@@ -688,16 +793,6 @@
       "dose": "500 mg",
       "timing": "twice daily"
      }
-    },
-    {
-     "kind": "hold",
-     "old": {
-      "drug": "metformin",
-      "dose": "1000 mg",
-      "timing": "twice daily"
-     },
-     "reason": "a contrast-enhanced CT is scheduled and eGFR is 40 mL/min/1.73 m2",
-     "hold_days": 2
     }
    ]
   },
@@ -713,7 +808,13 @@
      "Chronic systolic (congestive) heart failure"
     ]
    ],
-   "admission": "acute decompensated heart failure with pulmonary edema",
+   "admission": {
+    "reason": "acute decompensated heart failure with pulmonary edema",
+    "code": "I50.23",
+    "display": "Acute on chronic systolic (congestive) heart failure",
+    "course": "Diuresed with intravenous furosemide; weight fell 4 kg and the pulmonary edema resolved.",
+    "plan": "weigh daily and call if weight rises more than 2 kg in 3 days, recheck potassium and creatinine in 7 days, and see the heart failure clinic in 7 days"
+   },
    "critical": {
     "code": "2823-3",
     "name": "potassium",
@@ -794,7 +895,8 @@
       "drug": "furosemide",
       "dose": "40 mg",
       "timing": "twice daily"
-     }
+     },
+     "plan": "recheck potassium and creatinine in 1 week"
     },
     {
      "kind": "switch",
@@ -835,7 +937,7 @@
     {
      "kind": "stop",
      "old": {
-      "drug": "diltiazem",
+      "drug": "diltiazem ER",
       "dose": "120 mg",
       "timing": "once daily"
      },
@@ -849,7 +951,8 @@
       "timing": "once daily"
      },
      "reason": "potassium was 5.6 mmol/L on the last check",
-     "hold_days": 5
+     "hold_days": 5,
+     "restart": "resume spironolactone only when a repeat potassium is below 5.0 mmol/L"
     }
    ]
   },
@@ -865,7 +968,13 @@
      "Type 2 diabetes mellitus with diabetic chronic kidney disease"
     ]
    ],
-   "admission": "acute kidney injury after a week of diarrhea",
+   "admission": {
+    "reason": "acute kidney injury after a week of diarrhea",
+    "code": "N17.9",
+    "display": "Acute kidney failure, unspecified",
+    "course": "Creatinine peaked at 2.6 mg/dL and returned to baseline with intravenous fluids; kidney-sensitive medicines were paused in hospital and reviewed against the list below before discharge.",
+    "plan": "repeat creatinine and potassium in 3 days, follow sick-day rules (pause blood pressure medicines, diuretics and metformin during vomiting or diarrhea), and see primary care in 7 days"
+   },
    "critical": {
     "code": "2823-3",
     "name": "potassium",
@@ -922,7 +1031,7 @@
      "timing": "once daily"
     },
     {
-     "drug": "insulin glargine",
+     "drug": "insulin glargine U-100",
      "dose": "18 units",
      "timing": "at bedtime"
     },
@@ -940,13 +1049,14 @@
       "dose": "50 mg",
       "timing": "once daily"
      },
-     "reason": "eGFR is 42 mL/min/1.73 m2 with a urine albumin-creatinine ratio of 450 mg/g and kidney function keeps declining",
+     "reason": "HbA1c is 6.4%, so sitagliptin is stopped to simplify the glucose-lowering regimen, and eGFR is 42 mL/min/1.73 m2 with a urine albumin-creatinine ratio of 450 mg/g and kidney function keeps declining",
      "new": {
       "drug": "dapagliflozin",
       "dose": "10 mg",
       "timing": "once daily"
      },
-     "decision": "ckd-sitagliptin-to-dapagliflozin"
+     "decision": "ckd-sitagliptin-to-dapagliflozin",
+     "plan": "recheck creatinine and potassium in 2 to 4 weeks"
     },
     {
      "kind": "switch",
@@ -985,7 +1095,8 @@
       "drug": "lisinopril",
       "dose": "10 mg",
       "timing": "once daily"
-     }
+     },
+     "plan": "recheck potassium in 1 week"
     },
     {
      "kind": "stop",
@@ -1004,6 +1115,18 @@
       "timing": "once daily"
      },
      "reason": "vomiting and poor oral intake have lasted two days",
+     "hold_days": 2,
+     "restart": "resume furosemide once oral intake is back to normal and a repeat creatinine is stable"
+    },
+    {
+     "kind": "hold",
+     "old": {
+      "drug": "metformin",
+      "dose": "500 mg",
+      "timing": "twice daily"
+     },
+     "reason": "an iodinated-contrast CT is scheduled and eGFR is 40 mL/min/1.73 m2; the metformin label says to hold it at the time of iodinated contrast imaging when eGFR is 30 to 60",
+     "restart": "resume metformin 48 hours after the CT if a repeat creatinine is stable",
      "hold_days": 2
     }
    ]
@@ -1017,10 +1140,30 @@
    "conditions": [
     [
      "I48.91",
-     "Unspecified atrial fibrillation"
+     "Unspecified atrial fibrillation",
+     "Nonvalvular atrial fibrillation; no mechanical valve; no moderate-severe mitral stenosis."
     ]
    ],
-   "admission": "atrial fibrillation with a rapid ventricular rate of 150 beats per minute",
+   "admission": {
+    "reason": "atrial fibrillation with a rapid ventricular rate of 150 beats per minute",
+    "code": "I48.91",
+    "display": "Unspecified atrial fibrillation",
+    "course": "Rate controlled with intravenous then oral metoprolol; troponin was negative and thyroid function was normal; stroke risk and anticoagulation were reviewed.",
+    "plan": "check heart rate and blood pressure in 7 days, repeat the ECG at that visit, and see cardiology in 4 weeks",
+    "starts": [
+     {
+      "medication": {
+       "drug": "metoprolol tartrate",
+       "dose": "25 mg",
+       "timing": "twice daily"
+      },
+      "unless": [
+       "beta-blocker",
+       "rate-limiting"
+      ]
+     }
+    ]
+   },
    "critical": {
     "code": "718-7",
     "name": "hemoglobin",
@@ -1091,7 +1234,8 @@
       "dose": "5 mg",
       "timing": "twice daily"
      },
-     "decision": "af-warfarin-to-apixaban"
+     "decision": "af-warfarin-to-apixaban",
+     "anticoagulation": true
     },
     {
      "kind": "switch",
@@ -1106,7 +1250,8 @@
       "dose": "150 mg",
       "timing": "twice daily"
      },
-     "decision": "af-warfarin-to-dabigatran"
+     "decision": "af-warfarin-to-dabigatran",
+     "anticoagulation": true
     },
     {
      "kind": "switch",
@@ -1115,7 +1260,7 @@
       "dose": "150 mg",
       "timing": "twice daily"
      },
-     "reason": "creatinine clearance has fallen to 40 mL/min",
+     "reason": "creatinine clearance has fallen to {crcl} mL/min",
      "new": {
       "drug": "apixaban",
       "dose": "5 mg",
@@ -1127,7 +1272,8 @@
        "N18.32",
        "Chronic kidney disease, stage 3b"
       ]
-     ]
+     ],
+     "anticoagulation": true
     },
     {
      "kind": "dose",
@@ -1148,7 +1294,8 @@
        "dose": "5 mg",
        "timing": "twice daily"
       }
-     ]
+     ],
+     "plan": "recheck heart rate and blood pressure in 1 week"
     },
     {
      "kind": "stop",
@@ -1174,7 +1321,8 @@
       "timing": "once daily"
      },
      "reason": "a colonoscopy with polypectomy is scheduled",
-     "hold_days": 5
+     "hold_days": 5,
+     "restart": "resume warfarin the evening after the polypectomy if there is no bleeding, and check INR 1 week after restarting"
     }
    ]
   },
@@ -1190,7 +1338,13 @@
      "Chronic obstructive pulmonary disease, unspecified"
     ]
    ],
-   "admission": "a COPD exacerbation needing oxygen",
+   "admission": {
+    "reason": "a COPD exacerbation needing oxygen",
+    "code": "J44.1",
+    "display": "Chronic obstructive pulmonary disease with (acute) exacerbation",
+    "course": "Treated with nebulized bronchodilators, prednisone 40 mg for 5 days and doxycycline; weaned from oxygen before discharge.",
+    "plan": "reassess the maintenance inhaler regimen at the 7-day visit after this exacerbation (escalation to a long-acting bronchodilator combination, inhaled corticosteroid only if eosinophils are 300 cells/uL or more or exacerbations recur), check inhaler technique, refer to pulmonary rehabilitation, and see primary care in 7 days"
+   },
    "critical": {
     "code": "2823-3",
     "name": "potassium",
@@ -1304,7 +1458,8 @@
       "timing": "three times weekly"
      },
      "reason": "the ECG showed a QTc of 510 ms and potassium is being corrected before a repeat ECG",
-     "hold_days": 14
+     "hold_days": 14,
+     "restart": "resume azithromycin only if a repeat ECG after potassium correction shows a QTc below 470 ms"
     }
    ]
   },
@@ -1320,7 +1475,26 @@
      "Unspecified asthma, uncomplicated"
     ]
    ],
-   "admission": "a severe asthma exacerbation",
+   "admission": {
+    "reason": "a severe asthma exacerbation",
+    "code": "J45.901",
+    "display": "Unspecified asthma with (acute) exacerbation",
+    "course": "Treated with nebulized albuterol and ipratropium and oral prednisone; peak flow recovered to 80% of personal best.",
+    "plan": "finish prednisone 40 mg daily for 5 days, follow the written asthma action plan, have inhaler technique and adherence reviewed, and see primary care in 2 days",
+    "starts": [
+     {
+      "medication": {
+       "drug": "budesonide / formoterol",
+       "strength": "160/4.5 mcg",
+       "dose": "2 puffs",
+       "timing": "twice daily plus 1 puff as needed, maximum 12 inhalations per day"
+      },
+      "unless": [
+       "ics"
+      ]
+     }
+    ]
+   },
    "critical": {
     "code": "2823-3",
     "name": "potassium",
@@ -1376,14 +1550,15 @@
       "timing": "as needed",
       "strength": "90 mcg/puff"
      },
-     "reason": "albuterol is the only asthma treatment and two flares needed oral corticosteroids this year",
+     "reason": "albuterol is the only asthma treatment, symptoms occur on 3 days a week and two flares needed oral corticosteroids this year; adherence is good and inhaler technique was checked at this visit",
      "new": {
       "drug": "budesonide / formoterol",
       "dose": "1 puff",
-      "timing": "as needed",
+      "timing": "as needed, maximum 12 inhalations per day",
       "strength": "160/4.5 mcg"
      },
-     "decision": "asthma-saba-to-ics-formoterol"
+     "decision": "asthma-saba-to-ics-formoterol",
+     "plan": "written asthma action plan: if more than 8 inhalations are needed in a day or symptoms worsen, contact the clinic the same day"
     },
     {
      "kind": "switch",
@@ -1393,14 +1568,15 @@
       "timing": "twice daily",
       "strength": "250/50 mcg"
      },
-     "reason": "symptoms remain uncontrolled on fluticasone-salmeterol maintenance",
+     "reason": "symptoms remain uncontrolled on fluticasone-salmeterol maintenance with one exacerbation needing oral prednisone in the last 3 months, despite good adherence and correct inhaler technique checked at this visit",
      "new": {
       "drug": "budesonide / formoterol",
       "dose": "2 puffs",
-      "timing": "twice daily and as needed",
+      "timing": "twice daily plus 1 puff as needed, maximum 12 inhalations per day",
       "strength": "160/4.5 mcg"
      },
-     "decision": "asthma-to-smart"
+     "decision": "asthma-to-smart",
+     "plan": "written asthma action plan: if more than 8 inhalations are needed in a day or symptoms worsen, contact the clinic the same day"
     },
     {
      "kind": "stop",
@@ -1456,7 +1632,14 @@
      "Pregnant state, incidental"
     ]
    ],
-   "admission": "preterm contractions at 31 weeks of gestation",
+   "admission": {
+    "reason": "preterm contractions at {weeks} weeks of gestation",
+    "code": "O47.03",
+    "display": "False labor before 37 completed weeks of gestation, third trimester",
+    "course": "Contractions settled without cervical change; fetal monitoring was reassuring.",
+    "plan": "attend the obstetric clinic in 7 days, and return to labor and delivery for regular contractions, fluid leakage, bleeding or reduced fetal movement",
+    "min_weeks": 28
+   },
    "critical": {
     "code": "777-3",
     "name": "platelet count",
@@ -1475,7 +1658,7 @@
     "name": "hemoglobin",
     "unit": "g/dL",
     "low": 9.0,
-    "high": 10.5,
+    "high": 10.3,
     "reference": [
      12.0,
      17.5
@@ -1527,7 +1710,8 @@
       "dose": "40 mg",
       "timing": "once daily"
      },
-     "decision": "pregnancy-heparin-to-enoxaparin"
+     "decision": "pregnancy-heparin-to-enoxaparin",
+     "weeks": 12
     },
     {
      "kind": "switch",
@@ -1542,7 +1726,9 @@
       "dose": "650 mg",
       "timing": "as needed up to four times daily"
      },
-     "decision": "pregnancy-stop-nsaid"
+     "decision": "pregnancy-stop-nsaid",
+     "weeks": 24,
+     "plan": "arrange an ultrasound to check amniotic fluid volume this week"
     },
     {
      "kind": "dose",
@@ -1551,13 +1737,25 @@
       "dose": "30 mg elemental iron",
       "timing": "once daily"
      },
-     "reason": "ferritin is 18 ng/mL at 16 weeks of gestation with hemoglobin 11.8 g/dL",
+     "reason": "hemoglobin is 10.2 g/dL with ferritin 18 ng/mL at 16 weeks of gestation",
      "new": {
       "drug": "ferrous sulfate",
       "dose": "60 mg elemental iron",
       "timing": "once daily"
      },
-     "decision": "pregnancy-iron-dose"
+     "decision": "pregnancy-iron-dose",
+     "weeks": 16,
+     "results": [
+      [
+       "hemoglobin",
+       10.2
+      ],
+      [
+       "ferritin",
+       18
+      ]
+     ],
+     "plan": "repeat hemoglobin and ferritin in 4 weeks"
     },
     {
      "kind": "switch",
@@ -1571,7 +1769,8 @@
       "drug": "labetalol",
       "dose": "200 mg",
       "timing": "twice daily"
-     }
+     },
+     "weeks": 6
     },
     {
      "kind": "stop",
@@ -1580,7 +1779,8 @@
       "dose": "20 mg",
       "timing": "once daily"
      },
-     "reason": "statins are stopped during pregnancy"
+     "reason": "she is pregnant and has no very high-risk indication to continue a statin",
+     "weeks": 8
     },
     {
      "kind": "dose",
@@ -1600,7 +1800,9 @@
        "E03.9",
        "Hypothyroidism, unspecified"
       ]
-     ]
+     ],
+     "weeks": 10,
+     "plan": "recheck TSH in 4 weeks"
     }
    ]
   },
@@ -1616,7 +1818,13 @@
      "Major depressive disorder, recurrent, moderate"
     ]
    ],
-   "admission": "an intentional overdose of acetaminophen",
+   "admission": {
+    "reason": "an intentional overdose of acetaminophen",
+    "code": "T39.1X2A",
+    "display": "Poisoning by 4-Aminophenol derivatives, intentional self-harm, initial encounter",
+    "course": "Treated with intravenous acetylcysteine; liver tests normalized; psychiatry assessed the patient as safe for discharge with a written safety plan.",
+    "plan": "see outpatient psychiatry in 7 days, keep the safety plan and crisis line number, and limit medicine supplies at home (acetaminophen removed, medicines dispensed weekly by a family member)"
+   },
    "critical": {
     "code": "2951-2",
     "name": "sodium",
@@ -1681,8 +1889,7 @@
       "drug": "mirtazapine",
       "dose": "15 mg",
       "timing": "at bedtime"
-     },
-     "decision": "depression-ssri-hyponatremia"
+     }
     },
     {
      "kind": "switch",
@@ -1697,7 +1904,6 @@
       "dose": "10 mg",
       "timing": "once daily"
      },
-     "decision": "depression-tca-to-escitalopram",
      "conditions": [
       [
        "I25.10",
@@ -1722,7 +1928,7 @@
     {
      "kind": "stop",
      "old": {
-      "drug": "bupropion",
+      "drug": "bupropion SR",
       "dose": "150 mg",
       "timing": "twice daily"
      },
@@ -1743,7 +1949,8 @@
        "timing": "once daily"
       }
      ],
-     "hold_days": 7
+     "hold_days": 7,
+     "restart": "resume trazodone only if orthostatic blood pressure is normal at the recheck visit"
     }
    ]
   },
@@ -1759,10 +1966,16 @@
      "Cerebral infarction, unspecified"
     ]
    ],
-   "admission": "a new left-sided weakness that resolved within an hour",
+   "admission": {
+    "reason": "a new left-sided weakness that resolved within an hour",
+    "code": "G45.9",
+    "display": "Transient cerebral ischemic attack, unspecified",
+    "course": "MRI brain showed no new infarct; carotid ultrasound showed no significant stenosis; telemetry showed sinus rhythm.",
+    "plan": "see the neurology clinic in 2 weeks, keep the blood pressure target below 130/80 mm Hg, and call emergency services for any new weakness, numbness or speech change"
+   },
    "critical": {
-    "code": "2345-7",
-    "name": "glucose",
+    "code": "1558-6",
+    "name": "fasting glucose",
     "unit": "mg/dL",
     "low": 32,
     "high": 45,
@@ -1819,7 +2032,7 @@
       "dose": "75 mg",
       "timing": "once daily"
      },
-     "reason": "21 days of dual antiplatelet therapy after the minor ischemic stroke are complete and aspirin continues",
+     "reason": "the planned 21 days of dual antiplatelet therapy after the minor noncardioembolic ischemic stroke on {stroke_date} (NIHSS {nihss}) are complete and aspirin continues",
      "decision": "stroke-stop-dapt",
      "with": [
       {
@@ -1827,7 +2040,14 @@
        "dose": "81 mg",
        "timing": "once daily"
       }
-     ]
+     ],
+     "stroke": {
+      "days_before": 21,
+      "nihss": [
+       1,
+       3
+      ]
+     }
     },
     {
      "kind": "switch",
@@ -1836,7 +2056,7 @@
       "dose": "81 mg",
       "timing": "once daily"
      },
-     "reason": "ambulatory monitoring after the ischemic stroke found paroxysmal atrial fibrillation",
+     "reason": "ambulatory monitoring after the cardioembolic ischemic stroke on {stroke_date} (NIHSS {nihss}) found paroxysmal atrial fibrillation, and a CT head on {imaging_date} shows no hemorrhagic transformation",
      "new": {
       "drug": "apixaban",
       "dose": "5 mg",
@@ -1846,9 +2066,19 @@
      "conditions": [
       [
        "I48.91",
-       "Unspecified atrial fibrillation"
+       "Unspecified atrial fibrillation",
+       "Nonvalvular atrial fibrillation; no mechanical valve; no moderate-severe mitral stenosis."
       ]
-     ]
+     ],
+     "stroke": {
+      "days_before": 10,
+      "nihss": [
+       4,
+       6
+      ],
+      "imaging_days_before": 2
+     },
+     "anticoagulation": true
     },
     {
      "kind": "switch",
@@ -1857,13 +2087,17 @@
       "dose": "81 mg",
       "timing": "once daily"
      },
-     "reason": "hives and wheezing followed each aspirin dose",
+     "reason": "hives and wheezing followed each aspirin dose after the noncardioembolic ischemic stroke",
      "new": {
       "drug": "clopidogrel",
       "dose": "75 mg",
       "timing": "once daily"
      },
-     "decision": "stroke-aspirin-allergy"
+     "decision": "stroke-aspirin-allergy",
+     "allergy": {
+      "drug": "aspirin",
+      "manifestation": "hives and wheezing"
+     }
     },
     {
      "kind": "dose",
@@ -1884,7 +2118,8 @@
        "dose": "81 mg",
        "timing": "once daily"
       }
-     ]
+     ],
+     "plan": "recheck LDL cholesterol in 6 weeks"
     },
     {
      "kind": "hold",
@@ -1901,9 +2136,27 @@
        "timing": "once daily"
       }
      ],
-     "hold_days": 14
+     "hold_days": 14,
+     "restart": "resume atorvastatin at 20 mg only when the muscle aches have resolved and a repeat creatine kinase is normal"
     }
    ]
+  }
+ },
+ "analytes": {
+  "hemoglobin": {
+   "code": "718-7",
+   "name": "hemoglobin",
+   "unit": "g/dL"
+  },
+  "ferritin": {
+   "code": "2276-4",
+   "name": "ferritin",
+   "unit": "ng/mL",
+   "reference": [
+    30,
+    150
+   ],
+   "text": "Iron deficiency below 30 ng/mL in pregnancy"
   }
  }
 }

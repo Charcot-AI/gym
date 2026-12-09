@@ -21,6 +21,8 @@ from charcot_gym.task import Task
 from charcot_gym.tools import CORE_TOOLS, ToolRegistry, tool_schemas
 from charcot_gym.trajectory import Trajectory
 
+INVALID_ACTION_LIMIT = 5
+
 
 class Observation(BaseModel):
     """Detached view of the prompt, allowed tool schemas, and last result."""
@@ -238,7 +240,12 @@ class ClinicalEnv:
                 self._done = True
                 info["termination"] = "death"
                 info["death"] = dict(self._case.death)
-        if self._invalid_actions >= 5 and not self._done:
+        if panel is not None:
+            # Each wake has its own budget so one bad session cannot hide later decisions.
+            panel.invalid_actions += self._invalid_actions - info["invalid_actions"]
+            if panel.invalid_actions >= INVALID_ACTION_LIMIT and panel.session_end is None:
+                panel.session_end = "invalid_action_limit"
+        elif self._invalid_actions >= INVALID_ACTION_LIMIT and not self._done:
             self._done = True
             info["termination"] = "invalid_action_limit"
         if self._step_count >= self._task.max_steps and not self._done:

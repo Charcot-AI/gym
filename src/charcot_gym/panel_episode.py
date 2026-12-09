@@ -43,6 +43,7 @@ class PanelEpisode:
         self.minute = 0
         self.session_index = -1
         self.session_steps = 0
+        self.invalid_actions = 0
         self.session_end: str | None = None
         self.event: PanelEvent | None = None
         self.delivery_minute: int | None = None
@@ -80,6 +81,7 @@ class PanelEpisode:
             self.delivery_minute = None
         self.session_index += 1
         self.session_steps = 0
+        self.invalid_actions = 0
         self.session_end = None
         self._replied = False
         self.patient_port = None

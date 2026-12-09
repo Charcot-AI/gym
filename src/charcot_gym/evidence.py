@@ -195,9 +195,10 @@ def _searchable(record_id: str) -> frozenset[str]:
     record = load_snapshot()[record_id]
     parts = [
         record.finding,
+        record.title,
         *record.focus,
         *(description for _, description in record.variables),
-        *(display for _, display in record.mesh),
+        *(part for pair in record.mesh for part in pair),
     ]
     return frozenset(_tokens(" ".join(parts)))
 

@@ -91,3 +91,8 @@ def test_evidence_is_panel_wide_and_only_references_count() -> None:
     assert cited.value == 1.0
     failed = {check.name for check in text.checks if not check.passed}
     assert failed >= {f"evidence:{event}" for event in objectives}
+
+
+def test_search_indexes_titles_and_mesh() -> None:
+    (top, *_) = search(load_snapshot(), "inhaled corticosteroid withdrawal", 5)
+    assert top["id"] == "ev-83eb5dedbc8e8066"
