@@ -93,6 +93,25 @@ def test_retrospective_escapes_math_in_labels(tmp_path):
     assert rf"\RetrospectiveCoveragePanel{{{heading}}}" in rendered
 
 
+@pytest.mark.parametrize(
+    ("count", "accepted"), [(100, True), (100.0, True), (100.5, False), (True, False)]
+)
+def test_metric_count_matches_json_schema(count, accepted, tmp_path):
+    data = _released_example()
+    data["schema_version"] = 1.0
+    data["rows"][0]["metrics"]["Brier"]["n"] = count
+    assert SCHEMA.is_valid(data) is accepted
+    source, output = tmp_path / "example.json", tmp_path / "out"
+    source.write_text(json.dumps(data))
+    if accepted:
+        _run("aggregate_results.py", source, output)
+        assert "0.100 [0.050, 0.150] & 100 " in output.read_text()
+    else:
+        with pytest.raises(subprocess.CalledProcessError) as error:
+            _run("aggregate_results.py", source, output)
+        assert "Invalid metric count" in error.value.stderr
+
+
 @pytest.mark.parametrize("error", ["pending_rows", "patient_fields", "empty_available", "interval"])
 def test_rejects_invalid_aggregates(error, tmp_path):
     data = _released_example()

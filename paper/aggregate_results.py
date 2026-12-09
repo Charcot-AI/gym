@@ -51,12 +51,17 @@ def _number(value):
         return False
 
 
+def _whole_number(value):
+    return type(value) is int or (type(value) is float and value.is_integer())
+
+
 def validate(data) -> AggregateResults:
-    """Check document shape and constraints before rendering."""
+    """Check document shape and constraints and normalize integer fields."""
     _fields(data, "schema_version split status rows")
     split, status, rows = data["split"], data["status"], data["rows"]
-    if type(data["schema_version"]) is not int or data["schema_version"] != 1:
+    if not _whole_number(data["schema_version"]) or data["schema_version"] != 1:
         raise ValueError("Unsupported aggregate schema version")
+    data["schema_version"] = 1
     if split not in ("synthetic", "retrospective") or status not in ("available", "pending"):
         raise ValueError("Invalid aggregate split or status")
     if not isinstance(rows, list) or bool(rows) != (status == "available"):
@@ -77,8 +82,10 @@ def validate(data) -> AggregateResults:
             value, n, interval = metric["value"], metric["n"], metric["interval"]
             if not _label(name) or (value is not None and not _number(value)):
                 raise ValueError("Invalid metric name or estimate")
-            if n is not None and (type(n) is not int or n < 0 or (value is not None and n == 0)):
-                raise ValueError("Invalid metric count")
+            if n is not None:
+                if not _whole_number(n) or n < (0 if value is None else 1):
+                    raise ValueError("Invalid metric count")
+                metric["n"] = int(n)
             if interval is not None and (
                 value is None
                 or not isinstance(interval, list)
