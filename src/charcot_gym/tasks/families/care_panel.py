@@ -1240,6 +1240,11 @@ def _admission(chart: _Chart, start: datetime) -> tuple[dict[str, Any], dict[str
 
     def discharge(moment: datetime, events: list[dict[str, Any]]) -> None:
         course = admission["course"]
+        for order in _orders(chart, events, discharged):
+            if order["status"] == "active" and _drug_name(order) in admission.get("stops", ()):
+                stopped = deepcopy(order) | {"status": "stopped"}
+                stopped["statusReason"] = {"text": f"Removed at discharge after {stated[0]}."}
+                discharged["resources"].append(stopped)
         active = _orders(chart, events, discharged)
         held = set().union(
             *(_order_classes(order) for order in active if order["status"] == "active")
@@ -1266,10 +1271,13 @@ def _admission(chart: _Chart, start: datetime) -> tuple[dict[str, Any], dict[str
     return admitted, discharged
 
 
-def _order_classes(order: Mapping[str, Any]) -> set[str]:
+def _drug_name(order: Mapping[str, Any]) -> str:
     text = order["medication"]["concept"]["text"]
-    name = max((drug for drug in _catalog()["drugs"] if text.startswith(drug)), key=len)
-    return set(_drug(name)["classes"])
+    return max((drug for drug in _catalog()["drugs"] if text.startswith(drug)), key=len)
+
+
+def _order_classes(order: Mapping[str, Any]) -> set[str]:
+    return set(_drug(_drug_name(order))["classes"])
 
 
 def _orders(

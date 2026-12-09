@@ -1823,7 +1823,10 @@
     "code": "T39.1X2A",
     "display": "Poisoning by 4-Aminophenol derivatives, intentional self-harm, initial encounter",
     "course": "Treated with intravenous acetylcysteine; liver tests normalized; psychiatry assessed the patient as safe for discharge with a written safety plan.",
-    "plan": "see outpatient psychiatry in 7 days, keep the safety plan and crisis line number, and limit medicine supplies at home (acetaminophen removed, medicines dispensed weekly by a family member)"
+    "plan": "see outpatient psychiatry in 7 days, keep the safety plan and crisis line number, and limit medicine supplies at home (acetaminophen removed, medicines dispensed weekly by a family member)",
+    "stops": [
+     "acetaminophen"
+    ]
    },
    "critical": {
     "code": "2951-2",
