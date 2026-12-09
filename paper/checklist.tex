@@ -1,0 +1,50 @@
+\section*{NeurIPS Paper Checklist}
+
+This draft follows the
+\href{https://neurips.cc/public/guides/PaperChecklist}{NeurIPS paper checklist}.
+Use the official 2027 form when it becomes available.
+
+\begin{enumerate}
+  \item \textbf{Claims.} \answerYes{} The abstract reports synthetic
+  evidence and identifies unmeasured clinical and calibration results.
+  \item \textbf{Limitations.} \answerYes{} Section~\ref{sec:limitations}
+  covers transfer, selective follow-up, and the limits of clinical inference.
+  \item \textbf{Theory, assumptions, and proofs.} \answerNA{} The paper
+  presents no new theoretical results.
+  \item \textbf{Experimental result reproducibility.} \answerNo{}
+  The archived aggregates reproduce the displays, and the recipe
+  reproduces the synthetic design. Some original environment and
+  served-model revisions are not recorded (Section~\ref{sec:reproducibility}).
+  \item \textbf{Open access to data and code.} \answerNo{} The synthetic
+  generator, code, and summaries are public. Patient-level records are
+  restricted (Section~\ref{sec:governance}).
+  \item \textbf{Experimental setting and details.} \answerYes{}
+  The paper describes scoring, splits, and training settings; the
+  reproducibility appendix links the runnable recipe.
+  \item \textbf{Statistical significance.} \answerNo{} The EpICL
+  analysis uses paired bootstrap intervals clustered by seed. The
+  descriptive means from the partial simulation runs have no intervals.
+  \item \textbf{Compute resources.} \answerNo{} Only part of the
+  compute and cost record is available (Section~\ref{sec:reproducibility}).
+  \item \textbf{Code of ethics.} \answerNo{} Author confirmation of
+  review and conformance is TODO.
+  \item \textbf{Broader impacts.} \answerYes{} The datasheet discusses
+  inappropriate clinical reliance and the limits of the evidence.
+  \item \textbf{Safeguards.} \answerYes{} Section~\ref{sec:governance}
+  describes the release restrictions. This draft does not release
+  a model trained on patient records.
+  \item \textbf{Licenses for existing assets.} \answerNo{} The paper
+  cites model sources and identifies restrictions; the complete
+  third-party terms review is TODO.
+  \item \textbf{New assets.} \answerYes{} Section~\ref{sec:datasheet}
+  documents the benchmark and the intended use of each split.
+  \item \textbf{Crowdsourcing and human-subject instructions.}
+  \answerNA{} This draft reports no physician pilot or crowdsourcing
+  results. Review materials must accompany any report of the pilot.
+  \item \textbf{Ethics approval.} \answerNo{} Approval or exemption
+  and the review of participant risks for the retrospective analysis
+  and physician pilot are TODO.
+  \item \textbf{Declaration of LLM usage.} \answerYes{} The paper
+  identifies language models as evaluated forecasters and gives
+  their retrospective inference protocol.
+\end{enumerate}
