@@ -35,21 +35,23 @@
 \maketitle
 
 \begin{abstract}
-Before an agent acts in clinical care, its confidence should be tested
-against known outcomes. We test forecasts on public synthetic data
-and design a retrospective evaluation using clinical records. In the
-retrospective study, models use only records available at a fixed date.
-We compare forecasts with lab results and events recorded after that
-date in a secure research environment. We plan to calibrate the
-simulator using approved differentially private (DP) summaries.
-In simulation, fine-tuned EpICL met the prespecified success criteria:
-weighted interval score relative to the Bayesian baseline changed
-by \EpICLSixWIS{} at six rows and \EpICLTwelveWIS{} at twelve. The
-training prior covered the test shifts by design, and coverage remained
-uncertain at the shortest context. Clinical estimates are pending.
-Prospective silent evaluation, physician-supervised use, and regulatory clearance remain
-future work.
-\todo{Report the final DP calibration results.}
+Before a system can act autonomously in clinical care, it must be able
+to forecast what happens to patients, from changes in lab results to
+hospital admission and death, with confidence that matches observed
+outcomes. Public benchmarks can test whether a model gives the
+expected answer, but they rarely show whether its forecasts hold up
+against what happens to real patients. We built a public synthetic-data
+benchmark that anyone can reproduce and designed a retrospective
+evaluation against later outcomes in patient records. The clinical
+evaluation starts with lab results and selected events. Patient records
+stay private. We plan to publish only approved differentially private
+aggregates and use them to calibrate the simulator. Calibration and
+clinical results are pending. In simulation, fine-tuned EpICL achieved
+a weighted interval score about 13--23\% lower than the Bayesian baseline in test
+settings covered by the training prior. Researchers can use the public
+benchmark to train and compare forecasts without access to patient
+records, while retrospective evaluation provides a way to check
+calibration before testing models in supervised clinical use.
 \end{abstract}
 
 \begin{figure}[!h]
@@ -58,35 +60,35 @@ future work.
     card/.style={draw=gymInk,rounded corners=3pt,minimum height=0.84cm,
       minimum width=2.63cm,align=center,font=\sffamily\scriptsize,text=gymInk},
     edge/.style={-{Stealth[length=2mm]},draw=gymInk,semithick},
-    lane/.style={anchor=west,font=\sffamily\scriptsize\bfseries,text=gymInk}]
-    \node[card,fill=gymMint,minimum width=2.27cm] (r0) at (-0.15,1.91)
+    heading/.style={anchor=west,font=\sffamily\scriptsize\bfseries,text=gymInk}]
+    \node[card,fill=gymMint,minimum width=2.27cm] (simulation) at (-0.15,1.91)
       {\textbf{Simulation}\\Synthetic data};
-    \node[card,fill=gymBlue,minimum width=2.27cm] (r1) at (2.25,1.91)
+    \node[card,fill=gymBlue,minimum width=2.27cm] (retrospective) at (2.25,1.91)
       {\textbf{Retrospective}\\Clinical records};
-    \node[card,fill=black!4,minimum width=2.27cm] (r2) at (4.65,1.91)
+    \node[card,fill=black!4,minimum width=2.27cm] (prospective) at (4.65,1.91)
       {\textbf{Prospective}\\Silent evaluation};
-    \node[card,fill=black!4,minimum width=2.27cm] (r3) at (7.05,1.91)
+    \node[card,fill=black!4,minimum width=2.27cm] (supervised) at (7.05,1.91)
       {\textbf{Clinical use}\\Physician oversight};
-    \node[card,fill=black!4,minimum width=2.27cm] (r4) at (9.45,1.91)
+    \node[card,fill=black!4,minimum width=2.27cm] (clearance) at (9.45,1.91)
       {\textbf{Regulatory}\\Clearance};
-    \draw[edge] (r0) -- (r1);
-    \draw[edge] (r1) -- (r2);
-    \draw[edge] (r2) -- (r3);
-    \draw[edge] (r3) -- (r4);
-    \node[lane] at (-1.31,0.68) {RETROSPECTIVE EVALUATION};
-    \node[card,fill=gymBlue] (ehr) at (0,0) {\textbf{Secure research}\\\textbf{environment}\\Voa production EHRs};
+    \draw[edge] (simulation) -- (retrospective);
+    \draw[edge] (retrospective) -- (prospective);
+    \draw[edge] (prospective) -- (supervised);
+    \draw[edge] (supervised) -- (clearance);
+    \node[heading] at (-1.31,0.68) {RETROSPECTIVE EVALUATION};
+    \node[card,fill=gymBlue] (ehr) at (0,0) {\textbf{Secure research}\\\textbf{environment}\\Patient records};
     \node[card,fill=gymAmber] (cutoff) at (3.1,0) {\textbf{At the cutoff}\\Patient and cohort\\forecast targets};
     \node[card,fill=gymBlue] (predict) at (6.2,0) {\textbf{Comparators}\\LLMs, Chronos-3, Timestral,\\EpICL and baselines};
     \node[card,fill=gymMint] (score) at (9.3,0) {\textbf{Shared scoring}\\Against later outcomes};
     \draw[edge] (ehr) -- (cutoff);
     \draw[edge] (cutoff) -- (predict);
     \draw[edge] (predict) -- (score);
-    \node[lane] at (-1.31,-1.03) {SIMULATION};
-    \node[card,fill=gymBlue] (gym) at (0,-1.69) {\textbf{Public simulator}\\Reproducible tasks};
+    \node[heading] at (-1.31,-1.03) {SIMULATION};
+    \node[card,fill=gymBlue] (simulator) at (0,-1.69) {\textbf{Public simulator}\\Reproducible tasks};
     \node[card,fill=gymAmber] (dp) at (3.1,-1.69) {\textbf{DP calibration}\\Simulator parameters};
     \node[card,fill=gymBlue] (epicl) at (6.2,-1.69) {\textbf{EpICL adaptation}\\Synthetic training tables};
     \node[card,fill=gymMint] (heldout) at (9.3,-1.69) {\textbf{Held-out test}\\Compare with Bayesian};
-    \draw[edge] (gym) -- (dp);
+    \draw[edge] (simulator) -- (dp);
     \draw[edge] (dp) -- (epicl);
     \draw[edge] (epicl) -- (heldout);
     \draw[edge,dashed] (ehr.south east) -- ++(0,-0.24) -| (dp.north);
@@ -196,7 +198,7 @@ the released statistic and accounts for composition
 
 \section{Retrospective Evaluation Uses Later Measurements and Events}
 
-The Voa production EHRs snapshot dated December 7, 2026 recorded
+The source electronic health records as of December 7, 2026 included
 3.65 million encounters and 450.5 thousand unique patients, including
 130.9 thousand patients with at least two visits. These counts describe
 the source records. They do not give the number of patients eligible for
@@ -236,21 +238,19 @@ this target set.
 
 \paragraph{Language models receive only de-identified histories.}
 For individual forecasts, language models receive a standard prompt and
-the permitted fields from each history after de-identification
-(protocol version \texttt{deid-v2}). Dates are
+the permitted fields from each de-identified history. Dates are
 relative to the cutoff. Outcomes and stored individual responses stay
 in the secure research environment \citep{nhs2024sde}. After checking
 the records against the cohort specification, we send one request per
-model and task via OpenRouter.
+model and task through an external routing service.
 
-We send requests to external providers only with explicit approval
-(\texttt{--egress-approved}), zero data retention (ZDR), and a
-US\$\allowbreak350 spending cap. The operator verifies the account
-or route settings for Safety Retention. We
-restrict requests to ZDR routes without Safety Retention, deny provider
-data collection, and disable fallback and inference retries. The policy
-admits eight models; neither Gemini model on the roster has an eligible
-route or a substitute.
+We send requests to external providers only with explicit approval,
+zero data retention (ZDR), and a US\$\allowbreak350 spending cap. The
+operator checks account or route settings to rule out retention for
+safety monitoring. We permit only ZDR routes without such retention,
+deny provider data collection, and disable fallback and inference retries.
+Eight models meet these requirements. Neither of the two Gemini models
+under consideration has an eligible route or a substitute.
 \todo{Record verified routes, model versions, and coverage.}
 
 \paragraph{Follow-up selects which forecasts we can test.}
@@ -383,7 +383,7 @@ Timestral is the second time-series baseline. It offers 5M, 28M,
 123M, and 209M parameter checkpoints that
 output 21 quantiles per step and support CPU inference
 \citep{mistral2026timestral,mistral2026timestralcard}. Mistral offers
-fine-tuning through Forge; our comparison uses zero-shot weights.
+fine-tuning through its hosted service; our comparison uses zero-shot weights.
 
 Timestral's code is Apache 2.0; the weights use a
 \href{https://huggingface.co/mistralai/Timestral-209M/blob/9874d252ab0aae16f7f7c999f98f98d6ad7d8365/LICENSE}{Modified MIT license}
@@ -467,11 +467,11 @@ unresolved cases indeterminate. This expert reference standard is
 separate from the observed outcomes used to score forecasts. The
 pilot does not change care or evaluate supervised clinical use.
 
-We freeze private evidence snapshots by revision and exclude
+We preserve fixed copies of the materials for physician review and exclude
 materials whose availability at the cutoff is uncertain. We will
 report agreement, disagreements, and review time per case separately
 from forecast accuracy.
-\todo{Name the panel, lock the evidence snapshots, and report the pilot.}
+\todo{Name the panel, fix the review materials, and report the pilot.}
 
 \section{Simulation Uses No Patient Records}
 
@@ -567,9 +567,9 @@ twelve rows but trailed Bayesian at the shortest context; we dropped that
 
 \paragraph{Incomplete runs describe performance without ranking models.}
 The later simulation study covers partial runs of the main models and omits
-the baselines and the Grok pilot backup. Episodes contributing to each
-mean differ by model and metric (Figure~\ref{fig:r1-v2},
-Table~\ref{tab:r1-v2}). The means describe these runs; clinical
+the baselines and a separate preliminary Grok run. Episodes contributing to each
+mean differ by model and metric (Figure~\ref{fig:synthetic-forecasts},
+Table~\ref{tab:synthetic-scores}). The means describe these runs; clinical
 calibration remains unmeasured.
 \begin{figure}[ht]
   \centering
@@ -608,7 +608,7 @@ calibration remains unmeasured.
   mean over valid episodes for that metric; the line starts at zero.
   Clinical Brier loss and initial-interval coverage are expectations
   under the simulator. The results do not include confidence intervals.}
-  \label{fig:r1-v2}
+  \label{fig:synthetic-forecasts}
 \end{figure}
 
 \begin{table}[ht]
@@ -617,7 +617,7 @@ calibration remains unmeasured.
   number of episodes behind each mean. We score pharmaceutical
   coverage against simulated outcomes and average cohort endpoints
   within episodes. A dash means no episode contributed.}
-  \label{tab:r1-v2}
+  \label{tab:synthetic-scores}
   \begin{tabular}{@{}lcccl@{}}
     \toprule
     Model & Clinical Brier & Clinical coverage & Pharma coverage & Run \\
