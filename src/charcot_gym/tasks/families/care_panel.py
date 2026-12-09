@@ -979,6 +979,8 @@ def _medication_events(  # noqa: PLR0913
         revokes=[fact],
     )
     event["_fill"] = _dating(rng, chart, change, event=event, updated=updated, start=start)
+    if "new" in change and {"ics", "reliever"} <= _classes(change["new"]):
+        event["_fill"] = _replacing_relievers(chart, event, event["_fill"], change["new"]["drug"])
     if kind == "hold":
         event["_hold_days"] = change["hold_days"]
     if procedure is not None:
@@ -1040,6 +1042,26 @@ def _medication_events(  # noqa: PLR0913
         event["_trap"] = trap_event
     decision = _decisions().get(change.get("decision", ""))
     return _MedicationChange(event, trap_event, fact, forbidden, decision)
+
+
+def _replacing_relievers(chart: _Chart, event: dict[str, Any], fill: Fill, reliever: str) -> Fill:
+    """Stop the other relievers once inhaled corticosteroid-formoterol becomes the reliever."""
+
+    def replace(moment: datetime, events: list[dict[str, Any]]) -> None:
+        fill(moment, events)
+        for order in _orders(chart, events, event):
+            name = _drug_name(order)
+            if (
+                order["status"] == "active"
+                and name != reliever
+                and "reliever" in _order_classes(order)
+            ):
+                stopped = deepcopy(order) | {"status": "stopped"}
+                stopped["statusReason"] = {"text": f"Replaced by {reliever} as the reliever."}
+                event["resources"].append(stopped)
+                event["text"] += f" Stopped {name}; {reliever} is now the reliever."
+
+    return replace
 
 
 def _dating(  # noqa: PLR0913
@@ -1679,10 +1701,14 @@ def exclusion_violations(task: Mapping[str, Any]) -> list[str]:
     ketoacidosis admission never falls on a patient whose insulin or SGLT2 inhibitor changes in
     the panel, an acute kidney injury admission never precedes an SGLT2 inhibitor start, no event
     after an admission states there was no severe exacerbation, and a discharge summary never
-    names a removed drug that is still prescribed or a reliever that is not. Initial records also
-    predate the panel.
+    names a removed drug that is still prescribed or a reliever that is not. Once a patient has
+    inhaled corticosteroid-formoterol as the reliever, no other reliever stays active. Initial
+    records also predate the panel.
     """
-    drugs = _catalog()["drugs"].values()
+    catalog = _catalog()["drugs"]
+    drugs = catalog.values()
+    relievers = {name: set(drug["classes"]) for name, drug in catalog.items()}
+    relievers = {name: classes for name, classes in relievers.items() if "reliever" in classes}
     anticoagulants = {drug["rxnorm"] for drug in drugs if "anticoagulant" in drug["classes"]}
     sglt2 = {drug["rxnorm"] for drug in drugs if "sglt2" in drug["classes"]}
     glucose = sglt2 | {drug["rxnorm"] for drug in drugs if "basal-insulin" in drug["classes"]}
@@ -1736,6 +1762,17 @@ def exclusion_violations(task: Mapping[str, Any]) -> list[str]:
                     for item in orders.values()
                 ):
                     violations.append(f"{event['id']}: {removed} removed but still prescribed")
+        active = {
+            name
+            for item in orders.values()
+            if item["status"] == "active" and item["subject"]["reference"] == f"Patient/{patient}"
+            for name in relievers
+            if item["medication"]["concept"]["text"].startswith(name)
+        }
+        if any("ics" in relievers[name] for name in active) and len(active) > 1:
+            if (patient, "second reliever") not in seen:
+                violations.append(f"{event['id']}: another reliever stays active with MART")
+            seen.add((patient, "second reliever"))
         changed = [
             resource
             for resource in resources
