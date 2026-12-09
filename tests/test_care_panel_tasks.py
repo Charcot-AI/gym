@@ -135,6 +135,12 @@ def test_exclusion_rules_hold_on_public_panels_and_catch_violations() -> None:
         "panel": {"events": [{"id": "discharge", "patient": "d", "resources": [summary]}]},
     }
     assert exclusion_violations(task) == ["discharge: acetaminophen removed but still prescribed"]
+    stroke = {"resourceType": "Condition", "id": "d-stroke", "onsetDateTime": "2027-06-08"}
+    task = {
+        "initial_state": {"entry": [{"resource": stroke}]},
+        "panel": {"start": "2027-06-07T00:00:00Z", "events": []},
+    }
+    assert exclusion_violations(task) == ["d-stroke: initial record dated in the panel"]
     task["panel"]["events"][0]["resources"].insert(0, order | {"status": "stopped"})
     assert exclusion_violations(task) == []
 

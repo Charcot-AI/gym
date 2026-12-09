@@ -1080,11 +1080,7 @@ def _dating(  # noqa: PLR0913
             chart.weeks = change["weeks"] - (moment - start) / timedelta(weeks=1)
         if stroke is None:
             return
-        # The initial chart holds the stroke records, so they must predate the panel.
-        latest = min(
-            stroke["days_before"], stroke.get("imaging_days_before", stroke["days_before"])
-        )
-        day = min(moment.date(), start.date() + timedelta(days=latest - 1))
+        day = moment.date()
         onset = (day - timedelta(days=stroke["days_before"])).isoformat()
         records["condition"] |= {"onsetDateTime": onset, "recordedDate": onset}
         records["nihss"]["effectiveDateTime"] = onset
@@ -1615,7 +1611,7 @@ def exclusion_violations(task: Mapping[str, Any]) -> list[str]:
     ketoacidosis admission never falls on a patient whose insulin or SGLT2 inhibitor changes in
     the panel, an acute kidney injury admission never precedes an SGLT2 inhibitor start, no event
     after an admission states there was no severe exacerbation, and a discharge summary never
-    names a removed drug that is still prescribed.
+    names a removed drug that is still prescribed. Initial records also predate the panel.
     """
     drugs = _catalog()["drugs"].values()
     anticoagulants = {drug["rxnorm"] for drug in drugs if "anticoagulant" in drug["classes"]}
@@ -1629,6 +1625,16 @@ def exclusion_violations(task: Mapping[str, Any]) -> list[str]:
         for entry in task.get("initial_state", {}).get("entry", ())
         if entry["resource"]["resourceType"] == "MedicationRequest"
     }
+    start = task["panel"].get("start", "")[:10]
+    violations.extend(
+        f"{entry['resource']['id']}: initial record dated in the panel"
+        for entry in task.get("initial_state", {}).get("entry", ())
+        if start
+        and any(
+            str(entry["resource"].get(key, ""))[:10] >= start
+            for key in ("onsetDateTime", "effectiveDateTime")
+        )
+    )
     for event in task["panel"]["events"]:
         patient = event["patient"]
         resources = event.get("resources", ())
