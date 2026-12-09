@@ -608,9 +608,11 @@ def _all_codings(resource: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 
 def _has_icd10_coding(resource: Mapping[str, Any], item: Mapping[str, Any]) -> bool:
-    accepted = {str(code) for code in _mapping(item.get("identity")).get("icd10", [])}
+    identity = _mapping(item.get("identity"))
+    accepted = {str(code) for code in identity.get("icd10", [])}
+    system = identity.get("icd10_system", ICD10_SYSTEM_URI)
     return any(
-        coding.get("system") == ICD10_SYSTEM_URI and coding.get("code") in accepted
+        coding.get("system") == system and coding.get("code") in accepted
         for coding in _all_codings(resource)
     )
 

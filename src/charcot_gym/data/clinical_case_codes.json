@@ -615,6 +615,11 @@
     }
   },
   {
+    "system": "https://charcot.ai/fhir/CodeSystem/simulation-action",
+    "code": "emergency-referral",
+    "display": "Emergency transfer (simulation only; not billable)"
+  },
+  {
     "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets",
     "code": "G0380",
     "display": "Level 1 hospital emergency department visit"

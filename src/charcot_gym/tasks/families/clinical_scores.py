@@ -559,7 +559,8 @@ def _af_risk(chart: _Chart) -> Scenario:
         "Anticoagulation Clinic Note",
         [
             (
-                f"INR control: {'labile' if labile else 'stable'}, "
+                f"Before switching to apixaban, INR control on warfarin was "
+                f"{'labile' if labile else 'stable'}, "
                 f"time in therapeutic range {ttr}%.",
                 {"has_bled:labile_inr": labile},
             ),
