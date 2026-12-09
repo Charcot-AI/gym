@@ -805,11 +805,14 @@ def _medication_events(  # noqa: PLR0913
         f"medication.concept.coding.code = '{code}'"
     )
     if kind == "dose":
+        forbidden = f"{renewal} and dosageInstruction.text = '{_instruction(old_medication)}')"
         amount = old_medication["dose"].split()[0]
-        forbidden = (
-            f"{renewal} and dosageInstruction.text = '{_instruction(old_medication)}') | "
-            f"{renewal} and dosageInstruction.doseAndRate.dose.ofType(Quantity).value = {amount})"
-        )
+        # A frequency-only change keeps the amount, so the amount cannot mark a renewal as old.
+        if amount != change["new"]["dose"].split()[0]:
+            forbidden += (
+                f" | {renewal} and "
+                f"dosageInstruction.doseAndRate.dose.ofType(Quantity).value = {amount})"
+            )
     else:
         forbidden = f"{renewal})"
     label = _label(old_medication)
