@@ -1249,8 +1249,19 @@ def _admission(chart: _Chart, start: datetime) -> tuple[dict[str, Any], dict[str
         held = set().union(
             *(_order_classes(order) for order in active if order["status"] == "active")
         )
+        # A later outpatient change that orders the same drug owns that prescription.
+        ordered_later = {
+            _drug_name(resource)
+            for event in events[events.index(discharged) + 1 :]
+            for resource in event.get("resources", ())
+            if resource["resourceType"] == "MedicationRequest"
+            and resource["subject"]["reference"] == f"Patient/{patient.id}"
+        }
         for index, start_rule in enumerate(admission.get("starts", ())):
-            if held & set(start_rule["unless"]):
+            if (
+                held & set(start_rule["unless"])
+                or start_rule["medication"]["drug"] in ordered_later
+            ):
                 continue
             started = _medication_request(
                 patient, f"{patient.id}-discharge-medication-{index + 1}", start_rule["medication"]
