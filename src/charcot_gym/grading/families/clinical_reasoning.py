@@ -149,7 +149,12 @@ class _Assessment:
             for item in active
             if isinstance(rank := item.get("rank"), int) and not isinstance(rank, bool)
         }
-        return declared or {str(item["code"]): 1 for item in active if item.get("status") == status}
+        if declared:
+            return declared
+        confirmed = {str(item["code"]): 1 for item in active if item.get("status") == "confirmed"}
+        return confirmed or {
+            str(item["code"]): 1 for item in active if item.get("status") == status
+        }
 
     def cited(self) -> set[str]:
         cited: set[str] = set()
