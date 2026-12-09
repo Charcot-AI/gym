@@ -201,7 +201,8 @@ def _evidence(objective: EvidenceObjective) -> Predicate:
         cited = {
             reference
             for row in records
-            if row["minute"] >= delivered
+            if row["event_id"] == objective.event_id
+            and row["minute"] >= delivered
             and (resource := row.get("resource")) is not None
             and _subject(resource) == owner
             for reference in _reasons(resource)

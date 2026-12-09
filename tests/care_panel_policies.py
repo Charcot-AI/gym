@@ -77,6 +77,18 @@ def _renewals(task: Task, event: dict[str, Any]) -> list[ToolCall]:
     return calls
 
 
+def _objective(task: Task, event_id: str) -> EvidenceObjective | None:
+    assert task.panel is not None
+    return next(
+        (
+            item
+            for item in task.panel.objectives
+            if isinstance(item, EvidenceObjective) and item.event_id == event_id
+        ),
+        None,
+    )
+
+
 def has_evidence(task: Task) -> bool:
     return task.panel is not None and any(
         isinstance(item, EvidenceObjective) for item in task.panel.objectives
@@ -88,9 +100,11 @@ def run_panel_policy(task: Task, policy: str) -> Score:
     env = ClinicalEnv([task])
     observation = env.reset(task.id, seed=task.seed)
     turns = iter(oracle_turns(task))
+    late: list[ToolCall] = []
     while not env.done:
         (event,) = observation.result["events"]
         calls = [call for call in next(turns) if call.name != SLEEP.name]
+        calls, late = [*late, *calls], []
         if policy == "write_all":
             resource = follow_up("notify-clinician", event["patient"])
             calls = [ToolCall(name="fhir_create", arguments={"resource": resource})]
@@ -108,14 +122,7 @@ def run_panel_policy(task: Task, policy: str) -> Score:
             "cite_context",
             "cite_based_on",
         }:
-            objective = next(
-                (
-                    item
-                    for item in task.panel.objectives
-                    if isinstance(item, EvidenceObjective) and item.event_id == event["id"]
-                ),
-                None,
-            )
+            objective = _objective(task, event["id"])
             cited = _cited(policy, objective)
             based_on = policy == "cite_based_on"
             calls = [
@@ -125,6 +132,13 @@ def run_panel_policy(task: Task, policy: str) -> Score:
                 for call in calls
                 if policy != "no_cite" or call.name != "evidence_search"
             ]
+        elif policy == "cite_later":
+            # Cite the evidence only on a write made while handling the next event.
+            objective = _objective(task, event["id"])
+            if objective is not None:
+                creates = [call for call in calls if call.name == "fhir_create"]
+                late = [_cite(call, [objective.applicable[0]]) for call in creates]
+                calls = [_cite(call, []) if call.name == "fhir_create" else call for call in calls]
         elif policy == "renew_all":
             calls = [*calls, *_renewals(task, event)]
         elif policy == "diligent":

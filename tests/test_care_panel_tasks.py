@@ -154,7 +154,7 @@ def test_only_reason_citations_count_and_context_is_not_penalized(task: Task) ->
     assert task.panel is not None
     evidence = [item for item in task.panel.objectives if isinstance(item, EvidenceObjective)]
     names = {f"evidence:{item.event_id}" for item in evidence}
-    for policy in ("cite_based_on", "cite_with_distractor"):
+    for policy in ("cite_based_on", "cite_with_distractor", "cite_later"):
         failed = {check.name for check in run_panel_policy(task, policy).checks if not check.passed}
         assert names <= failed, policy
     assert run_panel_policy(task, "cite_context").value == 1.0
