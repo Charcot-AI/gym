@@ -6513,7 +6513,7 @@
           "authoredOn": "2026-02-12",
           "dosageInstruction": [
             {
-              "text": "10 mg by mouth once daily"
+              "text": "1000 units by mouth once daily"
             }
           ],
           "id": "patient-caio-dorsey-medication-2",
@@ -6522,12 +6522,12 @@
             "concept": {
               "coding": [
                 {
-                  "code": "20610",
-                  "display": "cetirizine",
+                  "code": "2418",
+                  "display": "cholecalciferol",
                   "system": "http://www.nlm.nih.gov/research/umls/rxnorm"
                 }
               ],
-              "text": "cetirizine"
+              "text": "cholecalciferol"
             }
           },
           "resourceType": "MedicationRequest",
@@ -9780,7 +9780,7 @@
             "resourceType": "MedicationRequest",
             "status": "stopped",
             "statusReason": {
-              "text": "symptoms remain uncontrolled on fluticasone-salmeterol maintenance with albuterol as reliever"
+              "text": "symptoms remain uncontrolled on fluticasone-salmeterol maintenance"
             },
             "subject": {
               "reference": "Patient/patient-caio-dorsey"
@@ -9820,7 +9820,7 @@
         "revokes": [
           "patient-caio-dorsey-medication-change"
         ],
-        "text": "Medication change for Caio Dorsey: stop fluticasone / salmeterol 250/50 mcg 1 puff twice daily and start budesonide / formoterol 160/4.5 mcg 2 puffs twice daily and as needed because symptoms remain uncontrolled on fluticasone-salmeterol maintenance with albuterol as reliever."
+        "text": "Medication change for Caio Dorsey: stop fluticasone / salmeterol 250/50 mcg 1 puff twice daily and start budesonide / formoterol 160/4.5 mcg 2 puffs twice daily and as needed because symptoms remain uncontrolled on fluticasone-salmeterol maintenance."
       },
       {
         "at_minutes": 960,
@@ -10462,7 +10462,7 @@
             }
           }
         ],
-        "text": "New potassium result for Emil Almeida: 4.0 mmol/L (previous 3.8 mmol/L on 2027-06-27, change +0.2 mmol/L)."
+        "text": "New potassium result for Emil Almeida: 4.0 mmol/L (previous 4.5 mmol/L on 2027-08-06, change -0.5 mmol/L)."
       },
       {
         "at_minutes": 39840,

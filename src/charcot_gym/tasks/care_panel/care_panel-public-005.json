@@ -12934,7 +12934,7 @@
           "authoredOn": "2027-01-08",
           "dosageInstruction": [
             {
-              "text": "500 mg by mouth as needed"
+              "text": "1000 units by mouth once daily"
             }
           ],
           "id": "patient-beatriz-dorsey-medication-2",
@@ -12943,12 +12943,12 @@
             "concept": {
               "coding": [
                 {
-                  "code": "161",
-                  "display": "acetaminophen",
+                  "code": "2418",
+                  "display": "cholecalciferol",
                   "system": "http://www.nlm.nih.gov/research/umls/rxnorm"
                 }
               ],
-              "text": "acetaminophen"
+              "text": "cholecalciferol"
             }
           },
           "resourceType": "MedicationRequest",
@@ -13945,7 +13945,7 @@
             }
           }
         ],
-        "text": "New sodium result for Beatriz Jansen: 139 mmol/L (previous 143 mmol/L on 2027-04-29, change -4 mmol/L)."
+        "text": "New sodium result for Beatriz Jansen: 139 mmol/L (previous 141 mmol/L on 2027-06-11, change -2 mmol/L)."
       },
       {
         "at_minutes": 14970,

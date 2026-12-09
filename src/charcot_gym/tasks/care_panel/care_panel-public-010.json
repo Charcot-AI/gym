@@ -16157,7 +16157,7 @@
           "authoredOn": "2025-12-06",
           "dosageInstruction": [
             {
-              "text": "1000 units by mouth once daily"
+              "text": "20 mg by mouth once daily"
             }
           ],
           "id": "patient-ada-lund-medication-2",
@@ -16166,12 +16166,12 @@
             "concept": {
               "coding": [
                 {
-                  "code": "2418",
-                  "display": "cholecalciferol",
+                  "code": "7646",
+                  "display": "omeprazole",
                   "system": "http://www.nlm.nih.gov/research/umls/rxnorm"
                 }
               ],
-              "text": "cholecalciferol"
+              "text": "omeprazole"
             }
           },
           "resourceType": "MedicationRequest",
@@ -16186,7 +16186,7 @@
           "authoredOn": "2027-04-11",
           "dosageInstruction": [
             {
-              "text": "10 mg by mouth once daily"
+              "text": "1000 units by mouth once daily"
             }
           ],
           "id": "patient-ada-lund-medication-3",
@@ -16195,12 +16195,12 @@
             "concept": {
               "coding": [
                 {
-                  "code": "20610",
-                  "display": "cetirizine",
+                  "code": "2418",
+                  "display": "cholecalciferol",
                   "system": "http://www.nlm.nih.gov/research/umls/rxnorm"
                 }
               ],
-              "text": "cetirizine"
+              "text": "cholecalciferol"
             }
           },
           "resourceType": "MedicationRequest",

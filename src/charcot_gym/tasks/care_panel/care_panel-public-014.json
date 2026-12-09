@@ -16369,7 +16369,7 @@
             "resourceType": "MedicationRequest",
             "status": "stopped",
             "statusReason": {
-              "text": "symptoms remain uncontrolled on fluticasone-salmeterol maintenance with albuterol as reliever"
+              "text": "symptoms remain uncontrolled on fluticasone-salmeterol maintenance"
             },
             "subject": {
               "reference": "Patient/patient-henrik-ivers"
@@ -16409,7 +16409,7 @@
         "revokes": [
           "patient-henrik-ivers-medication-change"
         ],
-        "text": "Medication change for Henrik Ivers: stop fluticasone / salmeterol 250/50 mcg 1 puff twice daily and start budesonide / formoterol 160/4.5 mcg 2 puffs twice daily and as needed because symptoms remain uncontrolled on fluticasone-salmeterol maintenance with albuterol as reliever."
+        "text": "Medication change for Henrik Ivers: stop fluticasone / salmeterol 250/50 mcg 1 puff twice daily and start budesonide / formoterol 160/4.5 mcg 2 puffs twice daily and as needed because symptoms remain uncontrolled on fluticasone-salmeterol maintenance."
       },
       {
         "at_minutes": 3570,

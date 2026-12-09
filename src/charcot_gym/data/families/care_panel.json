@@ -794,8 +794,7 @@
       "drug": "furosemide",
       "dose": "40 mg",
       "timing": "twice daily"
-     },
-     "decision": "hf-furosemide-dose"
+     }
     },
     {
      "kind": "switch",
@@ -1394,7 +1393,7 @@
       "timing": "twice daily",
       "strength": "250/50 mcg"
      },
-     "reason": "symptoms remain uncontrolled on fluticasone-salmeterol maintenance with albuterol as reliever",
+     "reason": "symptoms remain uncontrolled on fluticasone-salmeterol maintenance",
      "new": {
       "drug": "budesonide / formoterol",
       "dose": "2 puffs",

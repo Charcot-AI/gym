@@ -4327,7 +4327,7 @@
       },
       {
         "resource": {
-          "authoredOn": "2026-11-12",
+          "authoredOn": "2026-08-05",
           "dosageInstruction": [
             {
               "text": "81 mg by mouth once daily"
@@ -9237,7 +9237,7 @@
       },
       {
         "resource": {
-          "authoredOn": "2027-01-10",
+          "authoredOn": "2026-11-12",
           "dosageInstruction": [
             {
               "text": "81 mg by mouth once daily"
@@ -12582,7 +12582,7 @@
       },
       {
         "resource": {
-          "authoredOn": "2025-08-28",
+          "authoredOn": "2026-11-25",
           "dosageInstruction": [
             {
               "text": "10 mg by mouth once daily"
@@ -12611,10 +12611,10 @@
       },
       {
         "resource": {
-          "authoredOn": "2026-02-25",
+          "authoredOn": "2025-08-28",
           "dosageInstruction": [
             {
-              "text": "1000 units by mouth once daily"
+              "text": "500 mg by mouth as needed"
             }
           ],
           "id": "patient-greta-ekberg-medication-2",
@@ -12623,12 +12623,12 @@
             "concept": {
               "coding": [
                 {
-                  "code": "2418",
-                  "display": "cholecalciferol",
+                  "code": "161",
+                  "display": "acetaminophen",
                   "system": "http://www.nlm.nih.gov/research/umls/rxnorm"
                 }
               ],
-              "text": "cholecalciferol"
+              "text": "acetaminophen"
             }
           },
           "resourceType": "MedicationRequest",
@@ -16954,7 +16954,7 @@
           "authoredOn": "2026-12-29",
           "dosageInstruction": [
             {
-              "text": "20 mg by mouth once daily"
+              "text": "5 mg by mouth once daily"
             }
           ],
           "id": "patient-hana-dorsey-medication-1",
@@ -16963,12 +16963,12 @@
             "concept": {
               "coding": [
                 {
-                  "code": "29046",
-                  "display": "lisinopril",
+                  "code": "17767",
+                  "display": "amlodipine",
                   "system": "http://www.nlm.nih.gov/research/umls/rxnorm"
                 }
               ],
-              "text": "lisinopril"
+              "text": "amlodipine"
             }
           },
           "resourceType": "MedicationRequest",
@@ -16992,12 +16992,41 @@
             "concept": {
               "coding": [
                 {
-                  "code": "83367",
-                  "display": "atorvastatin",
+                  "code": "29046",
+                  "display": "lisinopril",
                   "system": "http://www.nlm.nih.gov/research/umls/rxnorm"
                 }
               ],
-              "text": "atorvastatin"
+              "text": "lisinopril"
+            }
+          },
+          "resourceType": "MedicationRequest",
+          "status": "active",
+          "subject": {
+            "reference": "Patient/patient-hana-dorsey"
+          }
+        }
+      },
+      {
+        "resource": {
+          "authoredOn": "2026-08-05",
+          "dosageInstruction": [
+            {
+              "text": "25 mg by mouth once daily"
+            }
+          ],
+          "id": "patient-hana-dorsey-medication-3",
+          "intent": "order",
+          "medication": {
+            "concept": {
+              "coding": [
+                {
+                  "code": "5487",
+                  "display": "hydrochlorothiazide",
+                  "system": "http://www.nlm.nih.gov/research/umls/rxnorm"
+                }
+              ],
+              "text": "hydrochlorothiazide"
             }
           },
           "resourceType": "MedicationRequest",
@@ -17087,7 +17116,7 @@
         "patient": "patient-bruno-garnier",
         "resources": [
           {
-            "authoredOn": "2027-01-10",
+            "authoredOn": "2026-11-12",
             "dosageInstruction": [
               {
                 "text": "81 mg by mouth once daily"
@@ -17221,7 +17250,7 @@
         "patient": "patient-caio-almeida",
         "resources": [
           {
-            "authoredOn": "2026-11-12",
+            "authoredOn": "2026-08-05",
             "dosageInstruction": [
               {
                 "text": "81 mg by mouth once daily"

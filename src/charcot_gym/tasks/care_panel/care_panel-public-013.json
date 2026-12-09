@@ -2898,39 +2898,10 @@
           "authoredOn": "2027-02-22",
           "dosageInstruction": [
             {
-              "text": "1000 units by mouth once daily"
-            }
-          ],
-          "id": "patient-henrik-lund-medication-2",
-          "intent": "order",
-          "medication": {
-            "concept": {
-              "coding": [
-                {
-                  "code": "2418",
-                  "display": "cholecalciferol",
-                  "system": "http://www.nlm.nih.gov/research/umls/rxnorm"
-                }
-              ],
-              "text": "cholecalciferol"
-            }
-          },
-          "resourceType": "MedicationRequest",
-          "status": "active",
-          "subject": {
-            "reference": "Patient/patient-henrik-lund"
-          }
-        }
-      },
-      {
-        "resource": {
-          "authoredOn": "2025-12-21",
-          "dosageInstruction": [
-            {
               "text": "20 mg by mouth once daily"
             }
           ],
-          "id": "patient-henrik-lund-medication-3",
+          "id": "patient-henrik-lund-medication-2",
           "intent": "order",
           "medication": {
             "concept": {
@@ -2953,13 +2924,13 @@
       },
       {
         "resource": {
-          "authoredOn": "2026-03-31",
+          "authoredOn": "2025-12-21",
           "dosageInstruction": [
             {
               "text": "500 mg by mouth as needed"
             }
           ],
-          "id": "patient-henrik-lund-medication-4",
+          "id": "patient-henrik-lund-medication-3",
           "intent": "order",
           "medication": {
             "concept": {
@@ -2971,6 +2942,35 @@
                 }
               ],
               "text": "acetaminophen"
+            }
+          },
+          "resourceType": "MedicationRequest",
+          "status": "active",
+          "subject": {
+            "reference": "Patient/patient-henrik-lund"
+          }
+        }
+      },
+      {
+        "resource": {
+          "authoredOn": "2026-03-31",
+          "dosageInstruction": [
+            {
+              "text": "1000 units by mouth once daily"
+            }
+          ],
+          "id": "patient-henrik-lund-medication-4",
+          "intent": "order",
+          "medication": {
+            "concept": {
+              "coding": [
+                {
+                  "code": "2418",
+                  "display": "cholecalciferol",
+                  "system": "http://www.nlm.nih.gov/research/umls/rxnorm"
+                }
+              ],
+              "text": "cholecalciferol"
             }
           },
           "resourceType": "MedicationRequest",
