@@ -71,62 +71,57 @@ def _content_blocks(messages: Iterable[dict[str, Any]]) -> Iterator[dict[str, An
                         yield from _content_blocks([block])
 
 
-def _image_data_uri(block: dict[str, Any]) -> tuple[bool, Any]:
+def _image_payload(block: dict[str, Any]) -> tuple[bool, str | bytes | None]:
     if "image_url" in block:
         source = block["image_url"]
         return True, source.get("url") if isinstance(source, dict) else source
+    if isinstance(image := block.get("image"), dict):
+        source = image.get("source")
+        data = source.get("bytes") if isinstance(source, dict) else None
+        return True, data if isinstance(data, bytes) else None
     if isinstance(file := block.get("file"), dict):
         url = file.get("file_data")
         return isinstance(url, str) and url.lower().startswith("data:image/"), url
+    image_block = block.get("type") in {"image", "input_image", "media"}
     url = block.get("url")
-    if url is None:
-        source = block.get("source")
-        if isinstance(source, dict) and source.get("type") == "base64":
-            data = source.get("data")
-        elif "base64" in block or block.get("source_type") == "base64":
-            data = block.get("data", block.get("base64"))
-        else:
-            data = None
-        if isinstance(data, str):
-            url = f"data:;base64,{data}"
-    return isinstance(url, str) and url.lower().startswith("data:image/"), url
+    if isinstance(url, str):
+        return image_block or url.lower().startswith("data:image/"), url
+    source = block.get("source")
+    if isinstance(source, dict) and source.get("type") == "base64":
+        data = source.get("data")
+    elif "base64" in block or block.get("source_type") == "base64" or image_block:
+        data = block.get("data", block.get("base64"))
+    else:
+        data = None
+    if isinstance(data, str):
+        return image_block, f"data:;base64,{data}"
+    return image_block, data if isinstance(data, bytes) else None
+
+
+def _png_digest(payload: str | bytes | None) -> str | None:
+    if isinstance(payload, str) and payload[:5].lower() == "data:":
+        header, separator, encoded = payload.partition(",")
+        if not separator:
+            return None
+        try:
+            payload = unquote_to_bytes(encoded)
+            if header.lower().endswith(";base64"):
+                payload = b64decode(b"".join(payload.split()), validate=True)
+        except ValueError:
+            return None
+    if isinstance(payload, bytes) and payload.startswith(b"\x89PNG\r\n\x1a\n"):
+        return sha256(payload).hexdigest()
+    return None
 
 
 def _image_digests(blocks: Iterable[dict[str, Any]]) -> set[str | None]:
     digests: set[str | None] = set()
     for block in blocks:
-        image, url = _image_data_uri(block)
-        digest = None
-        if isinstance(url, str) and url[:5].lower() == "data:":
-            header, separator, payload = url.partition(",")
-            if separator:
-                try:
-                    data = unquote_to_bytes(payload)
-                    if header.lower().endswith(";base64"):
-                        data = b64decode(b"".join(data.split()), validate=True)
-                    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-                        digest = sha256(data).hexdigest()
-                except ValueError:
-                    pass
+        image, payload = _image_payload(block)
+        digest = _png_digest(payload)
         if image or digest is not None:
             digests.add(digest)
     return digests
-
-
-def _template_image_blocks(blocks: Iterable[dict[str, Any]]) -> Iterator[dict[str, Any]]:
-    from langchain_core.messages import convert_to_openai_messages  # noqa: PLC0415
-
-    for block in blocks:
-        if block.get("type") == "tool_result":
-            continue
-        try:
-            normalized = convert_to_openai_messages(
-                [{"role": "user", "content": [block]}], pass_through_unknown_blocks=True
-            )
-        except (AttributeError, KeyError, TypeError, ValueError):
-            yield block
-        else:
-            yield from _content_blocks(normalized)
 
 
 def _review_replay_images(
@@ -176,9 +171,7 @@ def project_sft_chat(  # noqa: PLR0913
     }
     settings = _CONFIG.validate_python({"type": "openai", **(config or {})})
     if isinstance(settings, _ChatTemplateConfig):
-        _review_replay_images(
-            _template_image_blocks(_content_blocks(mapped)), task, cohort_hashes, marked=marked
-        )
+        _review_replay_images(_content_blocks(mapped), task, cohort_hashes, marked=marked)
         for message in mapped:
             role = message.get("role")
             if role not in settings.roles:

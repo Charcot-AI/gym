@@ -1,4 +1,5 @@
 import json
+import sys
 from collections import Counter
 from hashlib import sha256
 from io import BytesIO
@@ -373,7 +374,7 @@ def test_sft_recognizes_legacy_base64_images_in_the_asset_cohort(
 
 
 def test_gold_review_export_guards_and_png_round_trip(
-    bundles: tuple[Path, Path], tmp_path: Path
+    bundles: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     datasets = pytest.importorskip("datasets")
     hf_datasets = pytest.importorskip("test_hf_datasets").hf_datasets
@@ -448,6 +449,17 @@ def test_gold_review_export_guards_and_png_round_trip(
     assert project_sft_chat(
         training_messages, [], split="public", authorized_for_training=True, task=public[0]
     )
+    with monkeypatch.context() as base_install:
+        base_install.setitem(sys.modules, "langchain_core.messages", None)
+        row = project_sft_chat(
+            training_messages,
+            [],
+            split="public",
+            authorized_for_training=True,
+            config={"type": "chat_template"},
+            task=public[0],
+        )
+        assert row["messages"] == training_messages
     changed = public[0].model_copy(update={"gold": {"changed": True}})
     with pytest.raises(ValueError, match="matching digest"):
         hf_datasets.task_row(changed, root / "public")
