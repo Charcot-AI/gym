@@ -173,6 +173,24 @@ def test_runner_requires_a_later_turn_to_use_document_pages(
     assert replay(task, task.seed, trajectory, tasks_dir=root) == result.score
 
 
+@pytest.mark.parametrize(("laterality", "score"), [("right", 1.0), ("left", 0.0)])
+def test_exam_name_casing_does_not_change_the_transcribed_fact(
+    bundles: tuple[Path, Path], tmp_path: Path, laterality: str, score: float
+) -> None:
+    stage = tmp_path / "stage"
+    tasks = stage_asset_tasks(*bundles, stage, synthetic_fixtures=True)
+    task = next(t for t in tasks if t.metadata["asset_category"] == "imaging_report_or_order")
+    env = ClinicalEnv([task], tasks_dir=stage / "public")
+    env.reset(task.id, seed=task.seed)
+    env.step(ToolCall(name="inbox_get", arguments={"document_id": "clinical-document"}))
+    env.step(
+        Submit(
+            answer={"document_type": "order", "exam": "knee radiograph", "laterality": laterality}
+        )
+    )
+    assert env.score().value == score
+
+
 def test_stages_target_category_counts_and_changes_only_identity_slot(
     bundles: tuple[Path, Path], tmp_path: Path
 ) -> None:
