@@ -75,6 +75,27 @@ def cheapest_order(case: ClinicalCase, codes: Sequence[str]) -> str:
     return min(candidates, key=lambda code: (order_cost(case, code), list(codes).index(code)))
 
 
+def visual_evidence_orders(case: ClinicalCase) -> tuple[list[CaseFact], list[CaseAction]]:
+    """Find the distinct orders that reveal the decisive images."""
+    facts = [
+        fact
+        for fact in necessary_facts(case)
+        if fact.image_ref is not None and fact.source == "order_test"
+    ]
+    codes = dict.fromkeys(cheapest_order(case, fact.topics) for fact in facts)
+    by_code = {action.code: action for action in case.actions if action.tool == "order_test"}
+    return facts, [by_code[code] for code in codes]
+
+
+def order_result_window(orders: Sequence[CaseAction]) -> tuple[int, int]:
+    """Return the minutes spent ordering and the time the last result arrives."""
+    elapsed = due = 0
+    for order in orders:
+        elapsed += order.minutes if order.minutes is not None else ACTION_MINUTES["order_test"]
+        due = max(due, elapsed + order.result_minutes)
+    return elapsed, due
+
+
 class CaseError(ValueError):
     """An action the case rules reject."""
 
