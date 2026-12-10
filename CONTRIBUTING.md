@@ -147,7 +147,7 @@ assets requires separate training authorization and matches the replay PNG hashe
 the reviewed public source task. Runner replays retain bundle provenance. When
 projecting detached replays without that provenance, pass the trusted public and
 held-out staged tasks as `asset_cohort` so matching PNG hashes still require a reviewed
-public source task. Legacy image replays without bundle evidence do not require a task.
+public source task. Image replays without bundle evidence do not require a task.
 
 Build the public Parquet dataset locally, then push a private Hub dataset with
 `HF_TOKEN` set. Add `--public` to create a public dataset. Verify a published
