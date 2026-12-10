@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from base64 import b64decode
 from copy import deepcopy
+from hashlib import sha256
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+
+from charcot_gym.task import Task
 
 Role = Literal["system", "user", "assistant", "tool"]
 
@@ -54,17 +58,50 @@ class _ChatTemplateConfig(_SftConfig):
 _CONFIG = TypeAdapter(Annotated[_OpenAIConfig | _ChatTemplateConfig, Field(discriminator="type")])
 
 
-def project_sft_chat(
+def _review_replay_images(messages: list[dict[str, Any]], task: Task | None) -> None:
+    blocks = [
+        block
+        for message in messages
+        if isinstance(content := message.get("content"), list)
+        for block in content
+        if isinstance(block, dict) and block.get("type") in {"image", "image_url"}
+    ]
+    if task is None:
+        if blocks:
+            raise ValueError("multimodal training requires the source task")
+        return
+    evidence = task.asset_evidence
+    if evidence is None:
+        return
+    digests = set()
+    for block in blocks:
+        source = block.get("image_url")
+        url = source.get("url") if isinstance(source, dict) else source
+        prefix = "data:image/png;base64,"
+        if not isinstance(url, str) or not url.startswith(prefix):
+            raise ValueError("asset training replays require embedded PNGs")
+        digests.add(sha256(b64decode(url.removeprefix(prefix), validate=True)).hexdigest())
+    if digests != set(evidence.pages.values()):
+        raise ValueError("training replay PNGs do not match the reviewed source task")
+
+
+def project_sft_chat(  # noqa: PLR0913
     messages: list[dict[str, Any]],
     tools: list[dict[str, Any]],
     *,
     split: str,
     authorized_for_training: bool,
     config: dict[str, Any] | None = None,
+    task: Task | None = None,
 ) -> dict[str, Any]:
     """Export a public, authorized replay without tokenizing or applying a template."""
     if split != "public" or not authorized_for_training:
         raise ValueError("sft.chat requires a replay authorized for public training")
+    if task is not None:
+        if task.split != split:
+            raise ValueError("training split does not match the replay task")
+        task.require_publishable_gold()
+    _review_replay_images(messages, task)
     settings = _CONFIG.validate_python({"type": "openai", **(config or {})})
     if isinstance(settings, _ChatTemplateConfig):
         mapped = deepcopy(messages)
