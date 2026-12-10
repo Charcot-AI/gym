@@ -168,6 +168,7 @@
     },
     "critical_checks": [
       "insurance",
+      "jw_line",
       "related_claim",
       "chained_denial_explicit_error",
       "chained_denial_hidden_error",
@@ -272,6 +273,55 @@
               "productOrService": {
                 "coding": [
                   {
+                    "code": "00955102208",
+                    "system": "http://hl7.org/fhir/sid/ndc"
+                  }
+                ]
+              },
+              "sequence": 1
+            }
+          ],
+          "diagnosisSequence": [
+            2
+          ],
+          "modifier": [
+            {
+              "coding": [
+                {
+                  "code": "JW",
+                  "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                }
+              ]
+            }
+          ],
+          "net": {
+            "currency": "USD",
+            "value": 8.75
+          },
+          "productOrService": {
+            "coding": [
+              {
+                "code": "J9171",
+                "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+              }
+            ]
+          },
+          "quantity": {
+            "value": 7
+          },
+          "sequence": 2,
+          "servicedDate": "2026-01-03",
+          "unitPrice": {
+            "currency": "USD",
+            "value": 1.25
+          }
+        },
+        {
+          "detail": [
+            {
+              "productOrService": {
+                "coding": [
+                  {
                     "code": "63459030547",
                     "system": "http://hl7.org/fhir/sid/ndc"
                   }
@@ -298,7 +348,7 @@
           "quantity": {
             "value": 56
           },
-          "sequence": 2,
+          "sequence": 3,
           "servicedDate": "2026-01-03",
           "unitPrice": {
             "currency": "USD",
@@ -337,7 +387,7 @@
           "quantity": {
             "value": 8
           },
-          "sequence": 3,
+          "sequence": 4,
           "servicedDate": "2026-01-03",
           "unitPrice": {
             "currency": "USD",
@@ -370,7 +420,7 @@
       "status": "active",
       "total": {
         "currency": "USD",
-        "value": 484.21
+        "value": 492.96
       },
       "type": {
         "coding": [
@@ -5561,6 +5611,55 @@
                   "productOrService": {
                     "coding": [
                       {
+                        "code": "00955102208",
+                        "system": "http://hl7.org/fhir/sid/ndc"
+                      }
+                    ]
+                  },
+                  "sequence": 1
+                }
+              ],
+              "diagnosisSequence": [
+                2
+              ],
+              "modifier": [
+                {
+                  "coding": [
+                    {
+                      "code": "JW",
+                      "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                    }
+                  ]
+                }
+              ],
+              "net": {
+                "currency": "USD",
+                "value": 8.75
+              },
+              "productOrService": {
+                "coding": [
+                  {
+                    "code": "J9171",
+                    "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                  }
+                ]
+              },
+              "quantity": {
+                "value": 7
+              },
+              "sequence": 2,
+              "servicedDate": "2025-12-13",
+              "unitPrice": {
+                "currency": "USD",
+                "value": 1.25
+              }
+            },
+            {
+              "detail": [
+                {
+                  "productOrService": {
+                    "coding": [
+                      {
                         "code": "63459030547",
                         "system": "http://hl7.org/fhir/sid/ndc"
                       }
@@ -5587,7 +5686,7 @@
               "quantity": {
                 "value": 56
               },
-              "sequence": 2,
+              "sequence": 3,
               "servicedDate": "2025-12-13",
               "unitPrice": {
                 "currency": "USD",
@@ -5626,7 +5725,7 @@
               "quantity": {
                 "value": 8
               },
-              "sequence": 3,
+              "sequence": 4,
               "servicedDate": "2025-12-13",
               "unitPrice": {
                 "currency": "USD",
@@ -5644,7 +5743,7 @@
           "status": "active",
           "total": {
             "currency": "USD",
-            "value": 484.21
+            "value": 492.96
           },
           "type": {
             "coding": [
@@ -5759,6 +5858,55 @@
                   "productOrService": {
                     "coding": [
                       {
+                        "code": "00955102208",
+                        "system": "http://hl7.org/fhir/sid/ndc"
+                      }
+                    ]
+                  },
+                  "sequence": 1
+                }
+              ],
+              "diagnosisSequence": [
+                2
+              ],
+              "modifier": [
+                {
+                  "coding": [
+                    {
+                      "code": "JW",
+                      "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                    }
+                  ]
+                }
+              ],
+              "net": {
+                "currency": "USD",
+                "value": 8.75
+              },
+              "productOrService": {
+                "coding": [
+                  {
+                    "code": "J9171",
+                    "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                  }
+                ]
+              },
+              "quantity": {
+                "value": 7
+              },
+              "sequence": 2,
+              "servicedDate": "2026-01-03",
+              "unitPrice": {
+                "currency": "USD",
+                "value": 1.25
+              }
+            },
+            {
+              "detail": [
+                {
+                  "productOrService": {
+                    "coding": [
+                      {
                         "code": "63459030547",
                         "system": "http://hl7.org/fhir/sid/ndc"
                       }
@@ -5785,7 +5933,7 @@
               "quantity": {
                 "value": 56
               },
-              "sequence": 2,
+              "sequence": 3,
               "servicedDate": "2026-01-03",
               "unitPrice": {
                 "currency": "USD",
@@ -5824,7 +5972,7 @@
               "quantity": {
                 "value": 8
               },
-              "sequence": 3,
+              "sequence": 4,
               "servicedDate": "2026-01-03",
               "unitPrice": {
                 "currency": "USD",
@@ -5842,7 +5990,7 @@
           "status": "draft",
           "total": {
             "currency": "USD",
-            "value": 485.46
+            "value": 494.21
           },
           "type": {
             "coding": [

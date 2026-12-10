@@ -647,17 +647,14 @@ def test_remittance_links_to_denied_claim_with_aligned_currency() -> None:
         )
 
 
-def test_docetaxel_container_type_is_drawn_per_task() -> None:
-    counts: Counter[str] = Counter()
-    tasks = hard_claims()
-    for task in tasks:
+def test_docetaxel_uses_single_dose_vials() -> None:
+    large_vial_seen = False
+    for task in hard_claims():
         _, mar = document(task, "Pharmacy/MAR record")
         lines = [line for line in mar.splitlines() if line.startswith("    Docetaxel vial:")]
-        types = {"multi_dose" if "multi-dose vial" in line else "single_dose" for line in lines}
-        assert len(types) == 1
-        counts[types.pop()] += 1
-    assert counts["single_dose"] > counts["multi_dose"] > 0
-    assert abs(counts["single_dose"] / len(tasks) - 2 / 3) < 0.2
+        assert lines and all("single-dose vial" in line for line in lines)
+        large_vial_seen |= any("160 mg/8 mL single-dose vial" in line for line in lines)
+    assert large_vial_seen
 
 
 def test_hard_claim_hcpcs_codes_and_modifiers_are_active() -> None:

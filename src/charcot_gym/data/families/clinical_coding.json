@@ -304,8 +304,8 @@
         "plan_abbrev": "Review intake and medications; recheck renal function promptly."
       },
       {
-        "assessment_public": "A change in creatinine from {baseline_creatinine} to {current_creatinine} mg/dL suggests acute kidney injury from a prerenal process.",
-        "assessment_abbrev": "Cr changed from {baseline_creatinine} to {current_creatinine} mg/dL, suggesting prerenal AKI.",
+        "assessment_public": "Acute kidney injury is confirmed clinically: creatinine rose from baseline {baseline_creatinine} to {current_creatinine} mg/dL. The likely cause is prerenal.",
+        "assessment_abbrev": "Confirmed AKI: Cr rose from baseline {baseline_creatinine} to {current_creatinine} mg/dL; likely prerenal.",
         "plan_public": "Support hydration and arrange close follow-up of renal labs.",
         "plan_abbrev": "Support hydration; follow renal labs closely."
       }
