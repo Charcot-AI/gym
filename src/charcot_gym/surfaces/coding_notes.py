@@ -243,6 +243,11 @@ def _render_note(  # noqa: PLR0913, PLR0917
             if dm_phrase:
                 line += f" — {_medication_plan(labs.get('medication_class'))}."
                 lines.append(line)
+            if details.get("metformin_discontinued"):
+                lines.append(
+                    f"Metformin was discontinued for eGFR {_value(labs, '98979-8'):g} "
+                    "mL/min/1.73 m²."
+                )
         elif "ckd_stage_not_documented" in packs:
             lines.append(ckd_phrase)
         if "htn_heart_ckd" in packs:
@@ -310,7 +315,7 @@ def _render_note(  # noqa: PLR0913, PLR0917
         lines.append(_phrase("S52.501D", rng))
     if "injury_7th_character_active" in packs:
         lines.append(_phrase("S52.501A", rng))
-    if "diabetes_excludes1" in packs:
+    if "diabetes_excludes1" in packs and not details.get("metformin_discontinued"):
         lines.append("Type 2 DM; taking metformin by mouth.")
     addendum = None
     if "uncertain_dx" in packs:

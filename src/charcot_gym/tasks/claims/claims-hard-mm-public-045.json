@@ -202,6 +202,7 @@
     },
     "critical_checks": [
       "use",
+      "jw_line",
       "jz_line",
       "diagnosis_link_J9171",
       "diagnosis_link_J0897",
@@ -292,6 +293,42 @@
         },
         {
           "diagnosisSequence": [
+            2
+          ],
+          "modifier": [
+            {
+              "coding": [
+                {
+                  "code": "JW",
+                  "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                }
+              ]
+            }
+          ],
+          "net": {
+            "currency": "USD",
+            "value": 8.75
+          },
+          "productOrService": {
+            "coding": [
+              {
+                "code": "J9171",
+                "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+              }
+            ]
+          },
+          "quantity": {
+            "value": 7
+          },
+          "sequence": 2,
+          "servicedDate": "2025-11-28",
+          "unitPrice": {
+            "currency": "USD",
+            "value": 1.25
+          }
+        },
+        {
+          "diagnosisSequence": [
             3
           ],
           "modifier": [
@@ -319,7 +356,7 @@
           "quantity": {
             "value": 120
           },
-          "sequence": 2,
+          "sequence": 3,
           "servicedDate": "2025-11-28",
           "unitPrice": {
             "currency": "USD",
@@ -345,7 +382,7 @@
           "quantity": {
             "value": 8
           },
-          "sequence": 3,
+          "sequence": 4,
           "servicedDate": "2025-11-28",
           "unitPrice": {
             "currency": "USD",
@@ -378,7 +415,7 @@
       "status": "active",
       "total": {
         "currency": "USD",
-        "value": 1753.01
+        "value": 1761.76
       },
       "type": {
         "coding": [
@@ -4211,6 +4248,42 @@
             },
             {
               "diagnosisSequence": [
+                2
+              ],
+              "modifier": [
+                {
+                  "coding": [
+                    {
+                      "code": "JW",
+                      "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                    }
+                  ]
+                }
+              ],
+              "net": {
+                "currency": "USD",
+                "value": 8.75
+              },
+              "productOrService": {
+                "coding": [
+                  {
+                    "code": "J9171",
+                    "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                  }
+                ]
+              },
+              "quantity": {
+                "value": 7
+              },
+              "sequence": 2,
+              "servicedDate": "2025-11-07",
+              "unitPrice": {
+                "currency": "USD",
+                "value": 1.25
+              }
+            },
+            {
+              "diagnosisSequence": [
                 3
               ],
               "modifier": [
@@ -4238,7 +4311,7 @@
               "quantity": {
                 "value": 120
               },
-              "sequence": 2,
+              "sequence": 3,
               "servicedDate": "2025-11-07",
               "unitPrice": {
                 "currency": "USD",
@@ -4264,7 +4337,7 @@
               "quantity": {
                 "value": 8
               },
-              "sequence": 3,
+              "sequence": 4,
               "servicedDate": "2025-11-07",
               "unitPrice": {
                 "currency": "USD",
@@ -4282,7 +4355,7 @@
           "status": "active",
           "total": {
             "currency": "USD",
-            "value": 1753.01
+            "value": 1761.76
           },
           "type": {
             "coding": [
@@ -4381,6 +4454,42 @@
             },
             {
               "diagnosisSequence": [
+                2
+              ],
+              "modifier": [
+                {
+                  "coding": [
+                    {
+                      "code": "JW",
+                      "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                    }
+                  ]
+                }
+              ],
+              "net": {
+                "currency": "USD",
+                "value": 8.75
+              },
+              "productOrService": {
+                "coding": [
+                  {
+                    "code": "J9171",
+                    "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                  }
+                ]
+              },
+              "quantity": {
+                "value": 7
+              },
+              "sequence": 2,
+              "servicedDate": "2025-11-28",
+              "unitPrice": {
+                "currency": "USD",
+                "value": 1.25
+              }
+            },
+            {
+              "diagnosisSequence": [
                 3
               ],
               "modifier": [
@@ -4408,7 +4517,7 @@
               "quantity": {
                 "value": 120
               },
-              "sequence": 2,
+              "sequence": 3,
               "servicedDate": "2025-11-28",
               "unitPrice": {
                 "currency": "USD",
@@ -4434,7 +4543,7 @@
               "quantity": {
                 "value": 8
               },
-              "sequence": 3,
+              "sequence": 4,
               "servicedDate": "2025-11-28",
               "unitPrice": {
                 "currency": "USD",
@@ -4452,7 +4561,7 @@
           "status": "draft",
           "total": {
             "currency": "USD",
-            "value": 1754.26
+            "value": 1763.01
           },
           "type": {
             "coding": [

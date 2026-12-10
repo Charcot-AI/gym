@@ -207,12 +207,18 @@ TOOLS = (
     ),
     ToolSpec(
         name="intervene",
-        description="Treat, stabilize, or refer to emergency care by HCPCS code.",
+        description="Treat, stabilize, or refer to emergency care using the case's action code.",
         parameters={
             "type": "object",
             "properties": {
                 "kind": {"type": "string", "enum": ["treat", "stabilize", "refer_emergency"]},
-                "code": {"type": "string"},
+                "code": {
+                    "type": "string",
+                    "description": (
+                        "Use emergency-referral for emergency transfer in an unstable clinical "
+                        "reasoning case. It is a non-billable simulation key."
+                    ),
+                },
                 "reason": {"type": "string"},
             },
             "required": ["kind", "code", "reason"],
