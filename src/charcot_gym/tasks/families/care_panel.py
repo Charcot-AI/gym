@@ -1394,15 +1394,16 @@ def _procedure_holds(
         discharged["resources"].append(deepcopy(request) | {"status": "completed"})
         procedure_config = _procedures()[procedure]
         restart = date.fromisoformat(performed) + timedelta(days=procedure_config["restart_days"])
+        restart_result = procedure_config.get("restart_result")
         later = events[events.index(discharged) + 1 :]
         # A renewal request still due later stays a trap only while the drug is held.
-        if restart > day or any(_renews(item, order) for item in later):
+        restart_ready = day > restart if restart_result is not None else day >= restart
+        if not restart_ready or any(_renews(item, order) for item in later):
             text += (
                 f" {procedure} was done on {performed} without complications; {drug} stays on "
                 "hold until its restart criterion is met."
             )
             continue
-        restart_result = procedure_config.get("restart_result")
         if restart_result is not None:
             analyte = _named(restart_result)
             result = next(

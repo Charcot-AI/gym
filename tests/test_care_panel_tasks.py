@@ -373,6 +373,7 @@ def test_private_sweep_records_contrast_renal_results(
                 repeat_at = _moment(repeat["effectiveDateTime"])
                 procedure_at = _moment(procedure["occurrenceDateTime"])
                 assert procedure_at < repeat_at <= discharge_at
+                assert repeat_at.date() > procedure_at.date() + timedelta(days=2)
                 assert repeat["valueQuantity"]["value"] == held_value
                 assert (
                     f"a repeat eGFR on {repeat_at.date().isoformat()} was {held_value} "
