@@ -341,6 +341,37 @@ def test_acute_oracle_acquires_images_from_distinct_orders(
     ]
 
 
+@pytest.mark.parametrize(
+    ("format_type", "block_type"),
+    [("openai", "image"), ("chat_template", "image"), ("chat_template", "custom_image")],
+)
+def test_sft_recognizes_legacy_base64_images_in_the_asset_cohort(
+    bundles: tuple[Path, Path], tmp_path: Path, format_type: str, block_type: str
+) -> None:
+    stage = tmp_path / "staged"
+    cohort = stage_asset_tasks(*bundles, stage)
+    held_out = next(task for task in cohort if task.split == "private")
+    evidence = held_out.asset_evidence
+    assert evidence is not None
+    uri = image_data_uri(next(iter(evidence.pages)), stage / "private")
+    legacy_image = {
+        "type": block_type,
+        "source_type": "base64",
+        "mime_type": "image/png",
+        "data": uri.split(",", 1)[1],
+    }
+    messages = [{"role": "user", "content": [legacy_image]}]
+    with pytest.raises(ValueError, match="source task"):
+        project_sft_chat(
+            messages,
+            [],
+            split="public",
+            authorized_for_training=True,
+            config={"type": format_type},
+            asset_cohort=cohort,
+        )
+
+
 def test_gold_review_export_guards_and_png_round_trip(
     bundles: tuple[Path, Path], tmp_path: Path
 ) -> None:

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from base64 import b64decode
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from copy import deepcopy
 from hashlib import sha256
 from typing import Annotated, Any, Literal, Self
+from urllib.parse import unquote_to_bytes
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
@@ -60,58 +61,81 @@ class _ChatTemplateConfig(_SftConfig):
 _CONFIG = TypeAdapter(Annotated[_OpenAIConfig | _ChatTemplateConfig, Field(discriminator="type")])
 
 
-def _png_digest(block: dict[str, Any]) -> str | None:
-    source = block.get("image_url", block.get("url"))
-    url = source.get("url") if isinstance(source, dict) else source
-    prefix = "data:image/png;base64,"
-    encoded: str | None
-    if isinstance(url, str) and url[: len(prefix)].lower() == prefix:
-        encoded = url[len(prefix) :]
-    elif block.get("type") == "media" and block.get("mime_type") == "image/png":
-        data = block.get("data")
-        return sha256(data).hexdigest() if isinstance(data, bytes) else None
-    elif isinstance(image := block.get("image"), dict) and image.get("format") == "png":
-        nested_source = image.get("source")
-        data = nested_source.get("bytes") if isinstance(nested_source, dict) else None
-        return sha256(data).hexdigest() if isinstance(data, bytes) else None
-    elif block.get("mime_type") == "image/png":
-        encoded = block.get("base64")
-    elif (
-        isinstance(source := block.get("source"), dict) and source.get("media_type") == "image/png"
-    ):
-        encoded = source.get("data")
-    else:
-        return None
-    if not isinstance(encoded, str):
-        return None
-    try:
-        return sha256(b64decode(encoded, validate=True)).hexdigest()
-    except ValueError:
-        return None
+def _content_blocks(messages: Iterable[dict[str, Any]]) -> Iterator[dict[str, Any]]:
+    for message in messages:
+        if isinstance(content := message.get("content"), list):
+            for block in content:
+                if isinstance(block, dict):
+                    yield block
+                    if block.get("type") == "tool_result":
+                        yield from _content_blocks([block])
+
+
+def _image_data_uri(block: dict[str, Any]) -> tuple[bool, Any]:
+    if "image_url" in block:
+        source = block["image_url"]
+        return True, source.get("url") if isinstance(source, dict) else source
+    if isinstance(file := block.get("file"), dict):
+        url = file.get("file_data")
+        return isinstance(url, str) and url.lower().startswith("data:image/"), url
+    url = block.get("url")
+    if url is None:
+        source = block.get("source")
+        if isinstance(source, dict) and source.get("type") == "base64":
+            data = source.get("data")
+        elif "base64" in block or block.get("source_type") == "base64":
+            data = block.get("data", block.get("base64"))
+        else:
+            data = None
+        if isinstance(data, str):
+            url = f"data:;base64,{data}"
+    return isinstance(url, str) and url.lower().startswith("data:image/"), url
+
+
+def _image_digests(blocks: Iterable[dict[str, Any]]) -> set[str | None]:
+    digests: set[str | None] = set()
+    for block in blocks:
+        image, url = _image_data_uri(block)
+        digest = None
+        if isinstance(url, str) and url[:5].lower() == "data:":
+            header, separator, payload = url.partition(",")
+            if separator:
+                try:
+                    data = unquote_to_bytes(payload)
+                    if header.lower().endswith(";base64"):
+                        data = b64decode(b"".join(data.split()), validate=True)
+                    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+                        digest = sha256(data).hexdigest()
+                except ValueError:
+                    pass
+        if image or digest is not None:
+            digests.add(digest)
+    return digests
+
+
+def _template_image_blocks(blocks: Iterable[dict[str, Any]]) -> Iterator[dict[str, Any]]:
+    from langchain_core.messages import convert_to_openai_messages  # noqa: PLC0415
+
+    for block in blocks:
+        if block.get("type") == "tool_result":
+            continue
+        try:
+            normalized = convert_to_openai_messages(
+                [{"role": "user", "content": [block]}], pass_through_unknown_blocks=True
+            )
+        except (AttributeError, KeyError, TypeError, ValueError):
+            yield block
+        else:
+            yield from _content_blocks(normalized)
 
 
 def _review_replay_images(
-    messages: list[dict[str, Any]], task: Task | None, asset_cohort: Iterable[Task]
+    blocks: Iterable[dict[str, Any]], task: Task | None, cohort_hashes: set[str], *, marked: bool
 ) -> None:
-    blocks = [
-        block
-        for message in messages
-        if isinstance(content := message.get("content"), list)
-        for block in content
-        if isinstance(block, dict)
-        and (block.get("type") in {"image", "image_url", "media"} or "image" in block)
-    ]
     evidence = task.asset_evidence if task is not None else None
-    cohort_hashes = {
-        digest
-        for cohort_task in asset_cohort
-        if (cohort_evidence := cohort_task.asset_evidence) is not None
-        for digest in cohort_evidence.pages.values()
-    }
-    marked = any(ASSET_PNG_SHA256 in block for block in blocks)
     if not (evidence or marked or cohort_hashes):
         return
-    digests = {_png_digest(block) for block in blocks}
+    digests = _image_digests(blocks)
     if not (evidence or marked or cohort_hashes.intersection(digests)):
         return
     if task is None or evidence is None:
@@ -121,8 +145,6 @@ def _review_replay_images(
         raise ValueError("asset training replays require embedded PNGs")
     if digests != set(evidence.pages.values()):
         raise ValueError("training replay PNGs do not match the reviewed source task")
-    for block in blocks:
-        block.pop(ASSET_PNG_SHA256, None)
 
 
 def project_sft_chat(  # noqa: PLR0913
@@ -141,9 +163,22 @@ def project_sft_chat(  # noqa: PLR0913
     if task is not None and task.split != split:
         raise ValueError("training split does not match the replay task")
     mapped = deepcopy(messages)
-    _review_replay_images(mapped, task, asset_cohort)
+    marked = False
+    for block in _content_blocks(mapped):
+        if ASSET_PNG_SHA256 in block:
+            marked = True
+            del block[ASSET_PNG_SHA256]
+    cohort_hashes = {
+        digest
+        for cohort_task in asset_cohort
+        if (evidence := cohort_task.asset_evidence) is not None
+        for digest in evidence.pages.values()
+    }
     settings = _CONFIG.validate_python({"type": "openai", **(config or {})})
     if isinstance(settings, _ChatTemplateConfig):
+        _review_replay_images(
+            _template_image_blocks(_content_blocks(mapped)), task, cohort_hashes, marked=marked
+        )
         for message in mapped:
             role = message.get("role")
             if role not in settings.roles:
@@ -159,7 +194,9 @@ def project_sft_chat(  # noqa: PLR0913
     from langchain_core.messages import convert_to_openai_messages  # noqa: PLC0415
     from langchain_core.utils.function_calling import convert_to_openai_tool  # noqa: PLC0415
 
+    projected = convert_to_openai_messages(mapped)
+    _review_replay_images(_content_blocks(projected), task, cohort_hashes, marked=marked)
     return {
-        "messages": convert_to_openai_messages(mapped),
+        "messages": projected,
         "tools": [convert_to_openai_tool(schema) for schema in tools],
     }
