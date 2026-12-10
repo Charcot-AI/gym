@@ -1137,6 +1137,7 @@
      "procedure": {
       "text": "CT abdomen with intravenous iodinated contrast",
       "days_after": 1,
+      "restart_days": 2,
       "recheck_days": 2
      }
     }
@@ -1337,6 +1338,7 @@
      "procedure": {
       "text": "Colonoscopy with polypectomy",
       "days_after": 5,
+      "restart_days": 1,
       "recheck_days": 7
      }
     }
