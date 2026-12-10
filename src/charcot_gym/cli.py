@@ -10,8 +10,6 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
-from pydantic import TypeAdapter
-
 from charcot_gym.manifest import read_manifest
 from charcot_gym.runner.defaults import EPISODE_TIMEOUT, REQUEST_TIMEOUT, resolve_max_tokens
 from charcot_gym.runner.evaluation import evaluate, write_submission
@@ -19,7 +17,6 @@ from charcot_gym.runner.leaderboard import build_leaderboard
 from charcot_gym.runner.model import ModelConfig
 from charcot_gym.runner.submission import TRAINING_DECLARATIONS
 from charcot_gym.task import load_tasks
-from charcot_gym.tasks.asset_tasks import GoldReview, stage_asset_tasks
 from charcot_gym.trajectory import replay
 
 DEFAULT_BENCHMARK_FAMILIES = (
@@ -114,6 +111,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stdout.write(read_manifest(args.tasks_dir))
         return 0
     if args.command == "stage-assets":
+        from pydantic import TypeAdapter  # noqa: PLC0415
+
+        from charcot_gym.tasks.asset_tasks import GoldReview, stage_asset_tasks  # noqa: PLC0415
+
         reviews = (
             TypeAdapter(dict[str, GoldReview]).validate_json(args.reviews.read_bytes())
             if args.reviews
