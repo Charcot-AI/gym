@@ -7,7 +7,7 @@
 - Describe what code does; avoid history, process, and internal names.
 - Reuse shared concepts instead of declaring them more than once.
 - Prefer a small number of parametrized tests through the public API.
-- Use synthetic data in tests and generators. See [AGENTS.md](AGENTS.md) for the gated exception for approved, de-identified clinical PNG derivatives.
+- Use synthetic data only. See [AGENTS.md](AGENTS.md) for the gated exception for approved, de-identified clinical PNG derivatives.
 
 ## Security
 
@@ -143,7 +143,8 @@ After release and gold approval, build Parquet locally with
 `uv run --group hf python scripts/hf_datasets.py build --tasks-dir STAGE/public --out EXPORT`.
 The Parquet rows embed the same PNG bytes the runner opens. Keep held-out assets
 separate. Benchmark approval does not grant training rights; SFT projection of staged
-assets also requires the source task and separate training authorization.
+assets requires separate training authorization and matches the replay PNG hashes to
+the reviewed public source task.
 
 Build the public Parquet dataset locally, then push a private Hub dataset with
 `HF_TOKEN` set. Add `--public` to create a public dataset. Verify a published
