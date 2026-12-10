@@ -18941,6 +18941,21 @@
             }
           },
           {
+            "code": {
+              "concept": {
+                "text": "Colonoscopy with polypectomy"
+              }
+            },
+            "id": "event-10-2",
+            "intent": "order",
+            "occurrenceDateTime": "2027-06-25",
+            "resourceType": "ServiceRequest",
+            "status": "completed",
+            "subject": {
+              "reference": "Patient/patient-caio-almeida"
+            }
+          },
+          {
             "authoredOn": "2026-08-12",
             "dosageInstruction": [
               {

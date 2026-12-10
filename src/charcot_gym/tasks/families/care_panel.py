@@ -1390,6 +1390,7 @@ def _procedure_holds(
                 "its restart criterion is met."
             )
             continue
+        discharged["resources"].append(deepcopy(request) | {"status": "completed"})
         restart = date.fromisoformat(performed) + timedelta(
             days=_procedures()[procedure]["restart_days"]
         )
