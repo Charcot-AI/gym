@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from PIL import Image, ImageDraw
+from test_runner import MultiTurnModel, model_config
 
 from charcot_gym import ClinicalEnv, Submit, Task, oracle_answer, oracle_turns
 from charcot_gym.asset_bundle import load_asset_bundle
@@ -14,10 +15,11 @@ from charcot_gym.env import ToolCall
 from charcot_gym.formats import project_sft_chat
 from charcot_gym.images import image_data_uri, read_task_image
 from charcot_gym.manifest import build_manifest
+from charcot_gym.runner.episode import run_episode
 from charcot_gym.surfaces.scanned_pages import overlay_identity
 from charcot_gym.task import load_tasks
 from charcot_gym.tasks.asset_tasks import PUBLIC_ASSET_TARGETS, GoldReview, stage_asset_tasks
-from charcot_gym.trajectory import Trajectory, replay
+from charcot_gym.trajectory import Trajectory, TrajectoryEntry, replay
 
 _REVIEW = {"status": "approved", "reviewer": "fixture-reviewer", "at": "2027-01-01T00:00:00Z"}
 _FACTS: dict[str, dict[str, Any]] = {
@@ -149,6 +151,26 @@ def test_asset_oracle_requires_each_exact_png(
     assert replay(task, task.seed, trajectory, tasks_dir=root).value == 0.0
     decisive_path.unlink()
     assert replay(task, task.seed, trajectory, tasks_dir=root).value == 0.0
+
+
+@pytest.mark.parametrize("batch_submit", [True, False])
+def test_runner_requires_a_later_turn_to_use_document_pages(
+    bundles: tuple[Path, Path], tmp_path: Path, batch_submit: bool
+) -> None:
+    stage = tmp_path / "stage"
+    tasks = stage_asset_tasks(*bundles, stage, synthetic_fixtures=True)
+    task = next(t for t in tasks if t.metadata["asset_category"] == "imaging_report_or_order")
+    open_document = ("inbox_get", {"document_id": "clinical-document"})
+    submit = ("submit", {"answer": oracle_answer(task)})
+    turns = [[open_document, submit]] if batch_submit else [[open_document], [submit]]
+    model = MultiTurnModel([(calls, "fixture") for calls in turns])
+    root = stage / "public"
+    result = run_episode(task, model_config(tasks_dir=root, supports_images=True), model=model)
+    assert result.status == "scored"
+    assert result.score is not None
+    assert result.score.value == (0.0 if batch_submit else 1.0)
+    trajectory = Trajectory(TrajectoryEntry.model_validate(entry) for entry in result.trajectory)
+    assert replay(task, task.seed, trajectory, tasks_dir=root) == result.score
 
 
 def test_stages_target_category_counts_and_changes_only_identity_slot(

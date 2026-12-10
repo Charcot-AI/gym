@@ -265,7 +265,7 @@ def run_episode(
                         answer = decoded if isinstance(decoded, dict) else {"response": content}
                     except json.JSONDecodeError:
                         answer = {"response": content}
-                result = env.step(Submit(answer=answer))
+                result = env.step(Submit(answer=answer), assistant_turn=turns if evidence else None)
                 break
             recover_malformed = bool(invalid_tool_calls) and not any(
                 call["name"] == "submit" for call in tool_calls
@@ -295,11 +295,11 @@ def run_episode(
                     except ValidationError:
                         result = env.step(None)
                     else:
-                        result = env.step(submit)
+                        result = env.step(submit, assistant_turn=turns if evidence else None)
                 else:
                     result = env.step(
                         ToolCall(name=name, arguments=arguments),
-                        assistant_turn=turns if task.family == "acute_care" else None,
+                        assistant_turn=turns if evidence or task.family == "acute_care" else None,
                     )
                 replayed_calls.append(dict(call))
                 tool_result = result.observation.result
