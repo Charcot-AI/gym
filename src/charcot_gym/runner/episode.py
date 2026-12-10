@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 from pydantic import ValidationError
 
-from charcot_gym.domain.access import RefusalReason
+from charcot_gym.domain.access import AccessPolicies, RefusalReason
 from charcot_gym.env import ClinicalEnv, InvalidSubmitBatch, Observation, Submit, ToolCall
 from charcot_gym.grading import Score
 from charcot_gym.images import image_data_uri as _image_data_uri
@@ -55,6 +55,10 @@ SUBMIT_SCHEMA = {
         },
     },
 }
+PANEL_SYSTEM_PROMPT = (
+    "Use the latest panel events and tools to manage care. Each wake starts a new session. "
+    "Save anything you need later with memory_write, and end a session when its work is done."
+)
 
 
 @dataclass
@@ -78,15 +82,17 @@ class EpisodeResult:
     http_status: int | None = None
     termination: str | None = None
     failed_checks: list[str] = field(default_factory=list)
+    session_ends: list[dict[str, Any]] = field(default_factory=list)
 
 
-def run_episode(
+def run_episode(  # noqa: PLR0913
     task: Task,
     config: ModelConfig,
     *,
     model: BaseChatModel | None = None,
     attempt: int = 1,
     episode_timeout_s: float = EPISODE_TIMEOUT,
+    access_policies: AccessPolicies | None = None,
 ) -> EpisodeResult:
     """Run one isolated task, scoring termination separately from API errors."""
     if episode_timeout_s <= 0:
@@ -131,31 +137,38 @@ def run_episode(
         AIMessage,
         BaseMessage,
         HumanMessage,
+        SystemMessage,
         ToolMessage,
     )
     from openai import APIConnectionError, APITimeoutError  # noqa: PLC0415
 
     if model is not None:
         validate_native_template(config)
-    env = ClinicalEnv([task])
+    env = ClinicalEnv([task], access_policies=access_policies)
     observation = env.reset(task.id, seed=task.seed)
-    messages: list[dict[str, Any]] = [
-        {
-            "role": "user",
-            "content": (
-                f"{task.prompt}\n\nPublic task view:\n"
-                + json.dumps(task.public_view(), ensure_ascii=False, sort_keys=True)
-                + (
-                    "\n\nPresentation:\n"
-                    + json.dumps(observation.result, ensure_ascii=False, sort_keys=True)
-                    if observation.result is not None
-                    else ""
-                )
-            ),
-        }
-    ]
-    history: list[BaseMessage] = [HumanMessage(content=messages[0]["content"])]
-    tools = [*observation.tools, SUBMIT_SCHEMA]
+    panel = task.panel is not None
+    messages: list[dict[str, Any]] = (
+        []
+        if panel
+        else [
+            {
+                "role": "user",
+                "content": (
+                    f"{task.prompt}\n\nPublic task view:\n"
+                    + json.dumps(task.public_view(), ensure_ascii=False, sort_keys=True)
+                    + (
+                        "\n\nPresentation:\n"
+                        + json.dumps(observation.result, ensure_ascii=False, sort_keys=True)
+                        if observation.result is not None
+                        else ""
+                    )
+                ),
+            }
+        ]
+    )
+    history: list[BaseMessage] = [] if panel else [HumanMessage(content=messages[0]["content"])]
+    tools = observation.tools if panel else [*observation.tools, SUBMIT_SCHEMA]
+    panel_observation: Observation | None = observation if panel else None
 
     async def prepare_model() -> Runnable[LanguageModelInput, BaseMessage]:
         chat = model if model is not None else load_model(config)
@@ -179,6 +192,23 @@ def run_episode(
         raise
     try:
         while not env.done:
+            if panel_observation is not None:
+                content = (
+                    panel_observation.prompt
+                    + "\n\n"
+                    + json.dumps(panel_observation.result, ensure_ascii=False, sort_keys=True)
+                )
+                messages.extend(
+                    [
+                        {"role": "system", "content": PANEL_SYSTEM_PROMPT},
+                        {"role": "user", "content": content},
+                    ]
+                )
+                history = [
+                    SystemMessage(content=PANEL_SYSTEM_PROMPT),
+                    HumanMessage(content=content),
+                ]
+                panel_observation = None
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise EpisodeDeadlineError("episode deadline exceeded")
@@ -248,6 +278,15 @@ def run_episode(
             history.append(response)
             messages.append(assistant)
             if not tool_calls and not invalid_tool_calls:
+                if panel:
+                    result = env.step(None)
+                    if result.info.get("session_end"):
+                        panel_observation = result.observation
+                    else:
+                        correction = "Call a tool to act or end the session."
+                        messages.append({"role": "user", "content": correction})
+                        history.append(HumanMessage(content=correction))
+                    continue
                 content = response.content if isinstance(response.content, str) else response.text
                 if not content.strip():
                     result = env.step(None)
@@ -271,12 +310,16 @@ def run_episode(
             )
             if recover_malformed:
                 for _ in invalid_tool_calls:
-                    if env.step(None).done:
+                    malformed_result = env.step(None)
+                    if panel and malformed_result.info.get("session_end"):
+                        panel_observation = malformed_result.observation
+                        break
+                    if malformed_result.done:
                         break
             elif invalid_tool_calls:
                 env.step(InvalidSubmitBatch(count=len(invalid_tool_calls)))
             for call in tool_calls:
-                if env.done:
+                if env.done or panel_observation is not None:
                     break
                 name = call["name"]
                 arguments = call["args"]
@@ -301,6 +344,16 @@ def run_episode(
                         assistant_turn=turns if task.family == "acute_care" else None,
                     )
                 replayed_calls.append(dict(call))
+                if panel and result.info.get("session_end"):
+                    panel_observation = result.observation
+                    messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": call_id,
+                            "content": json.dumps({"session_end": result.info["session_end"]}),
+                        }
+                    )
+                    break
                 tool_result = result.observation.result
                 pages = (
                     tool_result.get("pages", [])
@@ -348,7 +401,7 @@ def run_episode(
                         }
                     )
                     history.append(HumanMessage(content=messages[-1]["content"]))
-            if recover_malformed:
+            if recover_malformed and panel_observation is None:
                 correction = "Some tool calls were rejected: arguments must be a valid JSON object."
                 messages.append({"role": "user", "content": correction})
                 history.append(HumanMessage(content=correction))
@@ -386,6 +439,7 @@ def run_episode(
             error_kind = "episode_error"
     finally:
         loop.close()
+    trajectory = [entry.model_dump(mode="json") for entry in env.trajectory.entries]
     return EpisodeResult(
         task=task,
         attempt=attempt,
@@ -397,13 +451,18 @@ def run_episode(
         turns=turns,
         tool_calls=tool_call_count,
         providers=providers,
-        trajectory=[entry.model_dump(mode="json") for entry in env.trajectory.entries],
+        trajectory=trajectory,
         messages=messages,
         error=error,
         error_kind=error_kind,
         http_status=http_status,
         termination=termination,
         failed_checks=[check.name for check in score.checks if not check.passed] if score else [],
+        session_ends=[
+            {"session_index": entry["session_index"], "reason": entry["info"]["session_end"]}
+            for entry in trajectory
+            if panel and "session_end" in entry["info"]
+        ],
     )
 
 

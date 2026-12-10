@@ -1403,7 +1403,7 @@ class RecordingModel(ScriptedModel):
 
 
 def test_tool_messages_do_not_repeat_the_prompt_or_tool_schemas() -> None:
-    task = next(task for task in load_tasks() if task.modality == "text")
+    task = next(task for task in load_tasks() if task.modality == "text" and task.panel is None)
     initial = ClinicalEnv([task]).reset(task.id, seed=task.seed)
     client = RecordingModel([("fhir_search", {"resource_type": "Patient"})] * 2)
     result = run_episode(task, model_config("test/text-model"), model=client)

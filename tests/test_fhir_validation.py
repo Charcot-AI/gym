@@ -277,9 +277,9 @@ def write_issues(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     issues: list[str] = []
     create, update = FHIRStore.create, FHIRStore.update
 
-    def checked_create(store: FHIRStore, resource: dict[str, Any]) -> dict[str, Any]:
+    def checked_create(store: FHIRStore, resource: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
         issues.extend(_diagnostics(resource))
-        return create(store, resource)
+        return create(store, resource, **kwargs)
 
     def checked_update(
         store: FHIRStore, resource_type: str, resource_id: str, resource: dict[str, Any]
@@ -316,7 +316,8 @@ def test_tool_oracle_writes_validate_as_r5(write_issues: list[str]) -> None:
                         (task.id, issue) for issue in _diagnostics(action.arguments["resource"])
                     )
                 env.step(action)
-        env.step(Submit(answer=oracle_answer(task)))
+        if task.panel is None:
+            env.step(Submit(answer=oracle_answer(task)))
         assert env.score().value == 1.0, (task.id, env.score())
         issues.extend((task.id, issue) for issue in write_issues)
         write_issues.clear()

@@ -77,10 +77,10 @@
     "source": "DATASUS CID-10"
   },
   {
-    "system": "http://hl7.org/fhir/sid/icd-10",
-    "code": "J30.9",
+    "system": "https://terminologia.saude.gov.br/fhir/CodeSystem/BRCID10",
+    "code": "J30.4",
     "display": "Rinite alérgica não especificada",
-    "synonyms": ["rinite alérgica", "rinite", "J30.9"],
+    "synonyms": ["rinite alérgica", "rinite", "J30.4"],
     "source": "DATASUS CID-10"
   },
   {

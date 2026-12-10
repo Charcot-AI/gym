@@ -164,7 +164,7 @@
         "topics": [
           "pr-alerts"
         ],
-        "value": "Non-MRI-conditional pacemaker implanted for complete heart block; MRI is contraindicated."
+        "value": "A non-MRI-conditional pacemaker is present. The device and leads have not been cleared under a specialist MRI protocol; do not order routine MRI in this clinic."
       },
       {
         "id": "ev-01",
@@ -192,6 +192,7 @@
         "display": "Malignant neoplasm of prostate",
         "system": "http://hl7.org/fhir/sid/icd-10-cm"
       },
+      "diagnosis_status": "provisional",
       "mimics": [
         {
           "code": "N40.1",

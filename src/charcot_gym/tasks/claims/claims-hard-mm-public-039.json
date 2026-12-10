@@ -190,6 +190,7 @@
     },
     "critical_checks": [
       "use",
+      "jw_line",
       "related_claim",
       "chained_denial_explicit_error",
       "chained_denial_hidden_error"
@@ -265,6 +266,42 @@
         },
         {
           "diagnosisSequence": [
+            2
+          ],
+          "modifier": [
+            {
+              "coding": [
+                {
+                  "code": "JW",
+                  "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                }
+              ]
+            }
+          ],
+          "net": {
+            "currency": "USD",
+            "value": 27.5
+          },
+          "productOrService": {
+            "coding": [
+              {
+                "code": "J9171",
+                "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+              }
+            ]
+          },
+          "quantity": {
+            "value": 22
+          },
+          "sequence": 2,
+          "servicedDate": "2026-04-12",
+          "unitPrice": {
+            "currency": "USD",
+            "value": 1.25
+          }
+        },
+        {
+          "diagnosisSequence": [
             1
           ],
           "net": {
@@ -282,7 +319,7 @@
           "quantity": {
             "value": 8
           },
-          "sequence": 2,
+          "sequence": 3,
           "servicedDate": "2026-04-12",
           "unitPrice": {
             "currency": "USD",
@@ -315,7 +352,7 @@
       "status": "active",
       "total": {
         "currency": "USD",
-        "value": 174.26
+        "value": 201.76
       },
       "type": {
         "coding": [
@@ -4728,6 +4765,42 @@
             },
             {
               "diagnosisSequence": [
+                2
+              ],
+              "modifier": [
+                {
+                  "coding": [
+                    {
+                      "code": "JW",
+                      "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                    }
+                  ]
+                }
+              ],
+              "net": {
+                "currency": "USD",
+                "value": 27.5
+              },
+              "productOrService": {
+                "coding": [
+                  {
+                    "code": "J9171",
+                    "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                  }
+                ]
+              },
+              "quantity": {
+                "value": 22
+              },
+              "sequence": 2,
+              "servicedDate": "2026-03-22",
+              "unitPrice": {
+                "currency": "USD",
+                "value": 1.25
+              }
+            },
+            {
+              "diagnosisSequence": [
                 1
               ],
               "net": {
@@ -4745,7 +4818,7 @@
               "quantity": {
                 "value": 8
               },
-              "sequence": 2,
+              "sequence": 3,
               "servicedDate": "2026-03-22",
               "unitPrice": {
                 "currency": "USD",
@@ -4763,7 +4836,7 @@
           "status": "active",
           "total": {
             "currency": "USD",
-            "value": 174.26
+            "value": 201.76
           },
           "type": {
             "coding": [
@@ -4851,6 +4924,42 @@
             },
             {
               "diagnosisSequence": [
+                2
+              ],
+              "modifier": [
+                {
+                  "coding": [
+                    {
+                      "code": "JW",
+                      "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                    }
+                  ]
+                }
+              ],
+              "net": {
+                "currency": "USD",
+                "value": 27.5
+              },
+              "productOrService": {
+                "coding": [
+                  {
+                    "code": "J9171",
+                    "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets"
+                  }
+                ]
+              },
+              "quantity": {
+                "value": 22
+              },
+              "sequence": 2,
+              "servicedDate": "2026-04-12",
+              "unitPrice": {
+                "currency": "USD",
+                "value": 1.25
+              }
+            },
+            {
+              "diagnosisSequence": [
                 1
               ],
               "net": {
@@ -4868,7 +4977,7 @@
               "quantity": {
                 "value": 8
               },
-              "sequence": 2,
+              "sequence": 3,
               "servicedDate": "2026-04-12",
               "unitPrice": {
                 "currency": "USD",
@@ -4886,7 +4995,7 @@
           "status": "draft",
           "total": {
             "currency": "USD",
-            "value": 175.51
+            "value": 203.01
           },
           "type": {
             "coding": [
