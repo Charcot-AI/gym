@@ -64,6 +64,7 @@ packages = ["src/charcot_gym"]
 include = [
     "src/charcot_gym/**/*.py",
     "src/charcot_gym/data/**/*.json",
+    "src/charcot_gym/data/**/*.jsonl.gz",
     "src/charcot_gym/runner/*.json",
     "src/charcot_gym/tasks/**/*.json",
     "src/charcot_gym/tasks/**/*.png",

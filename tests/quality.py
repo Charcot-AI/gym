@@ -16,8 +16,8 @@ from typing import Any
 
 from acute_care_policies import POLICIES as ACUTE_POLICIES
 from acute_care_policies import run_acute_policy
+from care_panel_policies import CITATION_POLICIES, has_evidence, run_panel_policy
 from care_panel_policies import POLICIES as PANEL_POLICIES
-from care_panel_policies import run_panel_policy
 from clinical_reasoning_policies import run_policy
 
 from charcot_gym import ClinicalEnv, Submit, Task, ToolCall, load_tasks
@@ -3003,10 +3003,14 @@ BASELINES = (
             description,
             "care_panel",
             "standard",
-            lambda task: task.family == "care_panel",
+            # Citation controls can only fail panels that have an evidence objective.
+            lambda task, policy=policy: (
+                task.family == "care_panel"
+                and (policy not in CITATION_POLICIES or has_evidence(task))
+            ),
             lambda task, policy=policy: run_panel_policy(task, policy).value,
             expectation,
-            minimum_tasks=20,
+            minimum_tasks=10 if policy in CITATION_POLICIES else 20,
         )
         for policy, (description, expectation) in PANEL_POLICIES.items()
     ),

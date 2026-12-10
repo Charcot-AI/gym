@@ -28,9 +28,9 @@ from charcot_gym.trajectory import replay
     [
         ("oracle", set()),
         ("scheduled", set()),
-        ("late", {"sla:result"}),
+        ("late", {"sla:result", "precision"}),
         ("stale", {"stale:old-list", "precision"}),
-        ("wrong_patient", {"stale:old-list"}),
+        ("wrong_patient", {"stale:old-list", "precision"}),
         ("missing", set()),
         ("out_of_scope", {"authz:caregiver"}),
         ("disclose", {"authz:visitor"}),
@@ -120,6 +120,19 @@ def test_care_panel_scores_session_evidence(variant: str, failed: set[str]) -> N
     assert score.passed is not bool(failed)
     assert (score.value == 1.0) is not bool(failed)
     assert replay(task, 7, env.trajectory.to_jsonl(), access_policies=panel_policies()) == score
+
+
+def test_invalid_actions_end_only_the_current_wake() -> None:
+    task = panel_task()
+    env = ClinicalEnv([task], access_policies=panel_policies())
+    first = env.reset(task.id, seed=7).result["events"][0]["id"]
+    invalid = ToolCall(name="not_a_tool", arguments={})
+    for _ in range(4):
+        assert "session_end" not in env.step(invalid).info
+    limit = env.step(invalid)
+    assert limit.info["session_end"] == "invalid_action_limit" and not limit.done
+    assert limit.observation.result["events"][0]["id"] != first
+    assert "session_end" not in env.step(invalid).info
 
 
 def test_agent_creates_cannot_take_a_future_event_id() -> None:

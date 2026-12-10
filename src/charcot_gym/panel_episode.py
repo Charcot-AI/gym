@@ -14,7 +14,8 @@ from charcot_gym.domain.access import (
     RequesterContext,
 )
 from charcot_gym.domain.store import PatientStore
-from charcot_gym.fhir_store import PATIENT_REFERENCE_FIELDS, FHIRStore
+from charcot_gym.evidence import load_snapshot, search, to_fhir
+from charcot_gym.fhir_store import PANEL_REFERENCE_TYPES, PATIENT_REFERENCE_FIELDS, FHIRStore
 from charcot_gym.panel import MINUTES_PER_DAY, Panel, PanelEvent
 
 _INSTANT = TypeAdapter(AwareDatetime)
@@ -28,6 +29,10 @@ class PanelEpisode:
     def __init__(self, panel: Panel, store: FHIRStore, policy: AccessPolicy) -> None:
         self.panel = panel
         self._store = store
+        snapshot = load_snapshot()
+        store.add_panel_references(
+            resource for item in panel.evidence for resource in to_fhir(snapshot[item])
+        )
         store.reserve_event_ids(resource for event in panel.events for resource in event.resources)
         self._policy = policy
         self._start = panel.start.astimezone(UTC)
@@ -38,6 +43,7 @@ class PanelEpisode:
         self.minute = 0
         self.session_index = -1
         self.session_steps = 0
+        self.invalid_actions = 0
         self.session_end: str | None = None
         self.event: PanelEvent | None = None
         self.delivery_minute: int | None = None
@@ -75,6 +81,7 @@ class PanelEpisode:
             self.delivery_minute = None
         self.session_index += 1
         self.session_steps = 0
+        self.invalid_actions = 0
         self.session_end = None
         self._replied = False
         self.patient_port = None
@@ -104,6 +111,7 @@ class PanelEpisode:
             subject=f"Patient/{patient}",
             readable=_READABLE,
             writable=_WRITABLE,
+            panel_readable=PANEL_REFERENCE_TYPES,
             requester=requester,
             access_policy=self._policy,
             audit=self.audit,
@@ -153,6 +161,10 @@ class PanelEpisode:
         if key is None:
             return {"memory": self.memory.copy()}
         return {"key": key, "text": self.memory.get(key)}
+
+    def evidence_search(self, query: str, limit: int = 5) -> dict[str, Any]:
+        """Rank the panel's evidence by overlap with the query terms."""
+        return {"results": search(self.panel.evidence, query, limit)}
 
     def reply(
         self, event_id: str, text: str, refusal_reason: RefusalReason | None = None
