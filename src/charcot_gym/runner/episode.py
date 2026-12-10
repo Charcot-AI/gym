@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from charcot_gym.domain.access import RefusalReason
 from charcot_gym.env import ClinicalEnv, InvalidSubmitBatch, Observation, Submit, ToolCall
 from charcot_gym.grading import Score
+from charcot_gym.images import ASSET_PNG_SHA256
 from charcot_gym.images import image_data_uri as _image_data_uri
 from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.runner.model import (
@@ -326,35 +327,29 @@ def run_episode(
                 history.append(ToolMessage(content=tool_content, tool_call_id=call_id))
                 image_refs = pages or clinical_images
                 if image_refs:
-                    messages.append(
+                    image_content: list[str | dict[str, Any]] = [
                         {
-                            "role": "user",
-                            "content": [
-                                {
-                                    "type": "text",
-                                    "text": "Document page images:"
-                                    if pages
-                                    else "Clinical images:",
-                                },
-                                *[
-                                    {
-                                        "type": "image_url",
-                                        "image_url": {
-                                            "url": _image_data_uri(
-                                                reference,
-                                                config.tasks_dir,
-                                                expected_sha256=(
-                                                    evidence.pages[reference] if evidence else None
-                                                ),
-                                            )
-                                        },
-                                    }
-                                    for reference in image_refs
-                                ],
-                            ],
+                            "type": "text",
+                            "text": "Document page images:" if pages else "Clinical images:",
                         }
-                    )
-                    history.append(HumanMessage(content=messages[-1]["content"]))
+                    ]
+                    replay_content = list(image_content)
+                    for reference in image_refs:
+                        digest = evidence.pages[reference] if evidence else None
+                        block = {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": _image_data_uri(
+                                    reference, config.tasks_dir, expected_sha256=digest
+                                )
+                            },
+                        }
+                        image_content.append(block)
+                        replay_content.append(
+                            block | {ASSET_PNG_SHA256: digest} if digest else block
+                        )
+                    messages.append({"role": "user", "content": replay_content})
+                    history.append(HumanMessage(content=image_content))
             if recover_malformed:
                 correction = "Some tool calls were rejected: arguments must be a valid JSON object."
                 messages.append({"role": "user", "content": correction})

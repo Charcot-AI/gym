@@ -171,6 +171,9 @@ def test_runner_requires_a_later_turn_to_use_document_pages(
     assert result.score.value == (0.0 if batch_submit else 1.0)
     trajectory = Trajectory(TrajectoryEntry.model_validate(entry) for entry in result.trajectory)
     assert replay(task, task.seed, trajectory, tasks_dir=root) == result.score
+    if not batch_submit:
+        with pytest.raises(ValueError, match="source task"):
+            project_sft_chat(result.messages, [], split="public", authorized_for_training=True)
 
 
 @pytest.mark.parametrize(("laterality", "score"), [("right", 1.0), ("left", 0.0)])
@@ -374,7 +377,24 @@ def test_gold_review_export_guards_and_png_round_trip(
     ]
     training_messages = [{"role": "user", "content": images}]
     with pytest.raises(ValueError, match="source task"):
-        project_sft_chat(training_messages, [], split="public", authorized_for_training=True)
+        project_sft_chat(
+            training_messages, [], split="public", authorized_for_training=True, asset_cohort=tasks
+        )
+    png = read_task_image(next(iter(evidence.pages)), root / "public")
+    media = {"type": "media", "mime_type": "image/png", "data": png}
+    with pytest.raises(ValueError, match="source task"):
+        project_sft_chat(
+            [{"role": "user", "content": [media]}],
+            [],
+            split="public",
+            authorized_for_training=True,
+            asset_cohort=tasks,
+        )
+    unreviewed = next(task for task in draft if task.id == public[0].id)
+    with pytest.raises(ValueError, match="reviewed gold"):
+        project_sft_chat(
+            training_messages, [], split="public", authorized_for_training=True, task=unreviewed
+        )
     held_evidence = held_out.asset_evidence
     assert held_evidence is not None
     extra = image_data_uri(next(iter(held_evidence.pages)), root / "private")

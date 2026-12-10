@@ -9,6 +9,7 @@ from importlib.resources import files
 from pathlib import Path, PurePosixPath
 
 IMAGE_REFERENCE = re.compile(r"^(?:tasks|private/tasks)/[^/]+/images/[^/]+\.png$")
+ASSET_PNG_SHA256 = "asset_png_sha256"
 
 
 def read_task_image(reference: str, tasks_dir: Path | None = None) -> bytes:

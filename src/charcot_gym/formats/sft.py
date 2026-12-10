@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from base64 import b64decode
+from collections.abc import Iterable
 from copy import deepcopy
 from hashlib import sha256
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
+from charcot_gym.images import ASSET_PNG_SHA256
 from charcot_gym.task import Task
 
 Role = Literal["system", "user", "assistant", "tool"]
@@ -58,31 +60,69 @@ class _ChatTemplateConfig(_SftConfig):
 _CONFIG = TypeAdapter(Annotated[_OpenAIConfig | _ChatTemplateConfig, Field(discriminator="type")])
 
 
-def _review_replay_images(messages: list[dict[str, Any]], task: Task | None) -> None:
+def _png_digest(block: dict[str, Any]) -> str | None:
+    source = block.get("image_url", block.get("url"))
+    url = source.get("url") if isinstance(source, dict) else source
+    prefix = "data:image/png;base64,"
+    encoded: str | None
+    if isinstance(url, str) and url[: len(prefix)].lower() == prefix:
+        encoded = url[len(prefix) :]
+    elif block.get("type") == "media" and block.get("mime_type") == "image/png":
+        data = block.get("data")
+        return sha256(data).hexdigest() if isinstance(data, bytes) else None
+    elif isinstance(image := block.get("image"), dict) and image.get("format") == "png":
+        nested_source = image.get("source")
+        data = nested_source.get("bytes") if isinstance(nested_source, dict) else None
+        return sha256(data).hexdigest() if isinstance(data, bytes) else None
+    elif block.get("mime_type") == "image/png":
+        encoded = block.get("base64")
+    elif (
+        isinstance(source := block.get("source"), dict) and source.get("media_type") == "image/png"
+    ):
+        encoded = source.get("data")
+    else:
+        return None
+    if not isinstance(encoded, str):
+        return None
+    try:
+        return sha256(b64decode(encoded, validate=True)).hexdigest()
+    except ValueError:
+        return None
+
+
+def _review_replay_images(
+    messages: list[dict[str, Any]], task: Task | None, asset_cohort: Iterable[Task]
+) -> None:
     blocks = [
         block
         for message in messages
         if isinstance(content := message.get("content"), list)
         for block in content
-        if isinstance(block, dict) and block.get("type") in {"image", "image_url"}
+        if isinstance(block, dict)
+        and (block.get("type") in {"image", "image_url", "media"} or "image" in block)
     ]
-    if task is None:
-        if blocks:
-            raise ValueError("multimodal training requires the source task")
+    evidence = task.asset_evidence if task is not None else None
+    cohort_hashes = {
+        digest
+        for cohort_task in asset_cohort
+        if (cohort_evidence := cohort_task.asset_evidence) is not None
+        for digest in cohort_evidence.pages.values()
+    }
+    marked = any(ASSET_PNG_SHA256 in block for block in blocks)
+    if not (evidence or marked or cohort_hashes):
         return
-    evidence = task.asset_evidence
-    if evidence is None:
+    digests = {_png_digest(block) for block in blocks}
+    if not (evidence or marked or cohort_hashes.intersection(digests)):
         return
-    digests = set()
-    for block in blocks:
-        source = block.get("image_url")
-        url = source.get("url") if isinstance(source, dict) else source
-        prefix = "data:image/png;base64,"
-        if not isinstance(url, str) or not url.startswith(prefix):
-            raise ValueError("asset training replays require embedded PNGs")
-        digests.add(sha256(b64decode(url.removeprefix(prefix), validate=True)).hexdigest())
+    if task is None or evidence is None:
+        raise ValueError("asset-backed training requires the source task")
+    task.require_publishable_gold()
+    if None in digests:
+        raise ValueError("asset training replays require embedded PNGs")
     if digests != set(evidence.pages.values()):
         raise ValueError("training replay PNGs do not match the reviewed source task")
+    for block in blocks:
+        block.pop(ASSET_PNG_SHA256, None)
 
 
 def project_sft_chat(  # noqa: PLR0913
@@ -93,18 +133,17 @@ def project_sft_chat(  # noqa: PLR0913
     authorized_for_training: bool,
     config: dict[str, Any] | None = None,
     task: Task | None = None,
+    asset_cohort: Iterable[Task] = (),
 ) -> dict[str, Any]:
-    """Export a public, authorized replay without tokenizing or applying a template."""
+    """Export an authorized replay; supply the trusted asset cohort for detached images."""
     if split != "public" or not authorized_for_training:
         raise ValueError("sft.chat requires a replay authorized for public training")
-    if task is not None:
-        if task.split != split:
-            raise ValueError("training split does not match the replay task")
-        task.require_publishable_gold()
-    _review_replay_images(messages, task)
+    if task is not None and task.split != split:
+        raise ValueError("training split does not match the replay task")
+    mapped = deepcopy(messages)
+    _review_replay_images(mapped, task, asset_cohort)
     settings = _CONFIG.validate_python({"type": "openai", **(config or {})})
     if isinstance(settings, _ChatTemplateConfig):
-        mapped = deepcopy(messages)
         for message in mapped:
             role = message.get("role")
             if role not in settings.roles:
@@ -121,6 +160,6 @@ def project_sft_chat(  # noqa: PLR0913
     from langchain_core.utils.function_calling import convert_to_openai_tool  # noqa: PLC0415
 
     return {
-        "messages": convert_to_openai_messages(deepcopy(messages)),
+        "messages": convert_to_openai_messages(mapped),
         "tools": [convert_to_openai_tool(schema) for schema in tools],
     }
