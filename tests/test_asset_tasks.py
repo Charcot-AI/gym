@@ -207,7 +207,7 @@ def test_bundle_review_controls(bundles: tuple[Path, Path], field: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "change", ["hash", "dimensions", "path", "metadata", "slot", "date_offset"]
+    "change", ["hash", "dimensions", "path", "metadata", "png_ending", "slot", "date_offset"]
 )
 def test_bundle_integrity_controls(bundles: tuple[Path, Path], change: str) -> None:
     public, _ = bundles
@@ -222,6 +222,11 @@ def test_bundle_integrity_controls(bundles: tuple[Path, Path], change: str) -> N
         page["file"] = "../outside.png"
     elif change == "metadata":
         png = (public / page["file"]).read_bytes() + b"disallowed trailing bytes"
+        (public / page["file"]).write_bytes(png)
+        page["sha256"] = sha256(png).hexdigest()
+    elif change == "png_ending":
+        png = (public / page["file"]).read_bytes()
+        png += png[-12:]
         (public / page["file"]).write_bytes(png)
         page["sha256"] = sha256(png).hexdigest()
     elif change == "slot":

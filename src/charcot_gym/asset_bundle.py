@@ -113,8 +113,10 @@ def _validate_png_chunks(png: bytes) -> None:
         if kind not in _PNG_CHUNKS:
             raise ValueError("asset PNG contains unsupported metadata or animation")
         offset += length + 12
-        if kind == b"IEND" and length == 0 and offset == len(png):
-            return
+        if kind == b"IEND":
+            if length == 0 and offset == len(png):
+                return
+            break
     raise ValueError("asset PNG has an invalid ending")
 
 
