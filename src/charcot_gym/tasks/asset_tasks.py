@@ -283,6 +283,7 @@ def _document_task(asset: LoadedAsset, pages: tuple[str, ...], root: Path) -> di
                             "patient_id": "patient",
                             "title": "Incoming clinical document",
                             "received_at": received.isoformat(),
+                            "source": "Clinical document inbox",
                             "source_format": "scanned",
                         }
                     ]
