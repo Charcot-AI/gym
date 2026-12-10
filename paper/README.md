@@ -16,14 +16,16 @@ provide the build dependencies.
 From the repository root:
 
 ```sh
-make -C paper bundle
+make -C paper arxiv
 ```
 
 The build produces `paper/build/main.pdf` and an arXiv source
 bundle at `paper/build/arxiv-source.tar.gz`. The bundle includes the
-manuscript, references, style, compiled bibliography, and generated plot
-coordinates and table rows. The synthetic results use the committed
-[later simulation summary](results/r1-v2/summary.json) and
+manuscript, style, compiled bibliography, and generated plot coordinates
+and table rows. The figures are drawn by TikZ from the included LaTeX
+sources. To compile the extracted bundle, run pdfLaTeX on main.tex twice;
+no BibTeX run, Python scripts, or data files are needed. The synthetic results
+use the committed [later simulation summary](results/r1-v2/summary.json) and
 [EpICL replicate table](../docs/epicl-finetune.md#replicates). The
 [earlier simulation summary](results/r1/summary.json) remains separate. The CI paper job
 builds both and uploads them as the `gym-paper` artifact.

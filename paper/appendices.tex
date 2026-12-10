@@ -2,7 +2,7 @@
 \label{sec:reproducibility}
 
 \paragraph{Artifact build.}
-From the source repository, run \texttt{make -C paper bundle} to build
+From the source repository, run \texttt{make -C paper arxiv} to build
 the PDF and arXiv source archive. Two adapters convert the archived
 episode means and the fine-tuning replicate record into the same
 versioned aggregate format as the retrospective results. The build
@@ -37,6 +37,123 @@ The repository dependency lock specifies EpICL 0.1.0 and PyTorch
 Installed package and checkpoint revisions, Large wall times and
 memory, and Small monetary costs are TODO.
 
+\subsection{Synthetic joint event model: GPU pilot}
+\label{sec:gpu-pilot}
+
+We trained one 55.1-million-parameter model on a single NVIDIA H200
+SXM using PyTorch 2.8.0 with CUDA 12.8. The synthetic workload used
+4,096 simulated patients, 256 events per sequence, and an 8,192-entry
+vocabulary. Both modes used a nominal batch size of 16 patients.
+DP-SGD used microbatches of at most two patients.
+Each mode ran 48 logical steps, with eight warm-up steps excluded.
+Throughput divides the 163,840 positions in the 40 measured steps
+by their synchronized wall time: 5.38 s without DP and 11.85 s with
+DP-SGD. Each position processed one event.
+
+\begin{table}[!ht]
+  \centering\small
+  \caption{Measured training throughput and peak GPU memory on synthetic data.}
+  \label{tab:gpu-pilot}
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Mode & Events/s & Median step (ms) & Nominal MFU & Alloc./res. (GiB) \\
+    \midrule
+    Non-private (BF16 autocast) & 30,478 & 134.5 & 1.02\% & 1.46 / 1.56 \\
+    DP-SGD (FP32) & 13,826 & 284.0 & 6.83\% & 1.13 / 1.29 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The pilot's DP accountant reported \(\varepsilon=3.99\) at
+\(\delta=10^{-6}\), without a cryptographically secure random
+number generator. This is not privacy accounting for any clinical
+run or release. Nominal model FLOP utilization (MFU) divides
+six times the parameter count times throughput by the dense peak
+for the corresponding precision (989 TFLOP/s for BF16 and
+67 TFLOP/s for FP32). It omits the additional work of DP-SGD and
+is not measured hardware utilization. The billed pilot cost was
+US\$1.55 including provisioning attempts, of which US\$0.15 was
+for the instance that completed both modes. The pilot measured
+compute, not forecast quality; no weights were released.
+
+\paragraph{Recalibrated sweep projection.}
+Table~\ref{tab:gpu-sweep} projects one training run per mode and size
+on one H200 SXM at the observed rate of US\$5.29 per GPU-hour.
+Each run uses a context of 256 and approximately 20 processed
+positions per parameter. The position budget \(D\) includes padding
+and repeats; it does not count distinct source events.
+For parameter count \(N\), the projected run time is
+\(DN/(3600\,r_0N_0)\) GPU-hours, where \(r_0\) is the measured
+throughput for its mode at pilot size \(N_0\).
+The two larger models' rates are extrapolated, and their
+performance and memory requirements are unmeasured.
+
+\begin{table}[!ht]
+  \centering\small
+  \caption{Projected sweep time and GPU cost, excluding margin.
+    Totals use unrounded estimates.}
+  \label{tab:gpu-sweep}
+  \begin{tabular}{@{}rrrrrr@{}}
+    \toprule
+    Parameters & \(D\) (billions) & Non-private (h) & DP (h) & Total (h) & Cost (US\$) \\
+    \midrule
+    55,139,587 & 1.0 & 9.11 & 20.09 & 29.21 & 154.49 \\
+    89,777,155 & 1.8 & 26.71 & 58.88 & 85.59 & 452.78 \\
+    137,790,723 & 2.8 & 63.77 & 140.58 & 204.35 & 1,081.00 \\
+    \textbf{Total} & & 99.60 & 219.55 & 319.15 & 1,688.28 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+With a 30\% margin, the estimate is 414.89 H200-hours and
+US\$2,194.76. It excludes setup, storage, transfer, downtime,
+tuning reruns, and secure random number generation.
+The planned retrospective sweep has not been run.
+
+\subsection{Synthetic uncertainty pipeline: CPU resource benchmark}
+\label{sec:cpu-benchmark}
+
+We ran the census and quarterly cohort pipelines in local Docker,
+one container at a time, capped at four vCPUs and 16 GiB of memory
+with no swap or network access. Numerical libraries used four
+threads. The pipelines evaluated seven established endpoints and
+three additional lab analytes (hemoglobin, platelets, and white blood
+cell count), with 1,000 bootstrap replicates and local checkpoints.
+The census used the latest cutoff and the cohort pipeline used four
+cutoffs on the same 400,000 synthetic patients.
+
+\begin{table}[!ht]
+  \centering\small
+  \caption{Synthetic CPU resource benchmark.
+    RSS is the peak resident set size of the Python process.}
+  \label{tab:cpu-benchmark}
+  \begin{tabular}{@{}llrrl@{}}
+    \toprule
+    Checkpoint & Pipeline & Wall time (s) & RSS (GiB) & Fit within limits \\
+    \midrule
+    Timestral 28M & Census & 28,329.50 & 2.06 & Yes \\
+    Timestral 28M & Quarterly cohorts & 1,851.51 & 3.27 & Yes \\
+    Chronos-3 Small & Census & TODO & TODO & TODO \\
+    Chronos-3 Small & Quarterly cohorts & TODO & TODO & TODO \\
+    Timestral 209M & Census & TODO & TODO & TODO \\
+    Timestral 209M & Quarterly cohorts & TODO & TODO & TODO \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Both completed runs exited successfully without exhausting the
+container memory limit. Wall time includes checkpoint initialization,
+data loading, forecasting, and evaluation. For Timestral 28M,
+checkpoint calls accounted for 120.34 s over 80,000 series in the
+census and 1,173.37 s over 520,000 series in the cohort pipeline.
+The census wall time therefore does not represent model inference
+time. The host had eight logical CPUs and a one-minute load average
+of 25.01 at the start; a separate database process also overlapped
+part of the census run. The times reflect that shared host, not an
+isolated CPU comparison or a service-level guarantee. This benchmark
+did not measure clinical forecast quality.
+
+\FloatBarrier
 \paragraph{Retrospective evaluation.}
 The analysis record includes the cohort snapshot and cutoffs,
 sampling and bootstrap seeds, software versions, exact checkpoints
