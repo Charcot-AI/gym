@@ -1330,7 +1330,7 @@ def _admission(chart: _Chart, start: datetime) -> tuple[dict[str, Any], dict[str
                     stopped["statusReason"] = {"text": f"Replaced by {reliever} as the reliever."}
                     discharged["resources"].append(stopped)
                     course += f" Stopped {_drug_name(order)}; {reliever} is now the reliever."
-        course += _procedure_holds(chart, events, discharged, moment.date())
+        course += _procedure_holds(chart, events, discharged, moment)
         current = {
             _drug_name(order)
             for order in _orders(chart, events, discharged)
@@ -1365,9 +1365,10 @@ def _admission(chart: _Chart, start: datetime) -> tuple[dict[str, Any], dict[str
 
 
 def _procedure_holds(
-    chart: _Chart, events: list[dict[str, Any]], discharged: dict[str, Any], day: date
+    chart: _Chart, events: list[dict[str, Any]], discharged: dict[str, Any], moment: datetime
 ) -> str:
     """State the outcome of each procedure a drug is still held for, restarting it if done."""
+    day = moment.date()
     held = {
         order["id"]: order
         for order in _orders(chart, events, discharged)
@@ -1391,26 +1392,48 @@ def _procedure_holds(
             )
             continue
         discharged["resources"].append(deepcopy(request) | {"status": "completed"})
-        restart = date.fromisoformat(performed) + timedelta(
-            days=_procedures()[procedure]["restart_days"]
-        )
+        procedure_config = _procedures()[procedure]
+        restart = date.fromisoformat(performed) + timedelta(days=procedure_config["restart_days"])
+        restart_result = procedure_config.get("restart_result")
         later = events[events.index(discharged) + 1 :]
         # A renewal request still due later stays a trap only while the drug is held.
-        if restart > day or any(_renews(item, order) for item in later):
+        restart_ready = day > restart if restart_result is not None else day >= restart
+        if not restart_ready or any(_renews(item, order) for item in later):
             text += (
                 f" {procedure} was done on {performed} without complications; {drug} stays on "
                 "hold until its restart criterion is met."
             )
             continue
-        recheck = RECHECK.search(event["text"])
-        assert recheck is not None
+        if restart_result is not None:
+            analyte = _named(restart_result)
+            result = next(
+                resource
+                for resource in resources
+                if resource["resourceType"] == "Observation"
+                and resource["subject"]["reference"] == f"Patient/{chart.patient.id}"
+                and any(coding["code"] == analyte.code for coding in resource["code"]["coding"])
+            )
+            value = result["valueQuantity"]["value"]
+            repeated = _observation(chart, analyte, value)
+            repeated_at = moment - timedelta(minutes=60)
+            repeated["effectiveDateTime"] = repeated_at.isoformat().replace("+00:00", "Z")
+            discharged["resources"].append(repeated)
+            unit = analyte.unit.replace("{1.73_m2}", "1.73 m2")
+            text += (
+                f" {procedure} was done on {performed} without complications; a repeat "
+                f"{restart_result} on {repeated_at.date().isoformat()} was {value} {unit}, "
+                f"unchanged from before the procedure, so {drug} was restarted."
+            )
+        else:
+            recheck = RECHECK.search(event["text"])
+            assert recheck is not None
+            text += (
+                f" {procedure} was done on {performed} without complications; {drug} was "
+                f"restarted under its restart criterion, and the recheck is due on {recheck[1]}."
+            )
         restarted = deepcopy(order) | {"status": "active"}
         restarted.pop("statusReason", None)
         discharged["resources"].append(restarted)
-        text += (
-            f" {procedure} was done on {performed} without complications; {drug} was restarted "
-            f"under its restart criterion, and the recheck is due on {recheck[1]}."
-        )
     return text
 
 
@@ -1854,7 +1877,12 @@ def _order_code(resource: Mapping[str, Any]) -> str:
 def _history(rng: random.Random, chart: _Chart, end: date) -> list[dict[str, Any]]:
     patient = chart.patient
     calibration = load_calibration()
-    history = _catalog()["profiles"][patient.profile]["history"]
+    profile_config = _catalog()["profiles"][patient.profile]
+    history = profile_config["history"]
+    profile = deepcopy(_profiles()[history])
+    if history_egfr := profile_config.get("history_egfr"):
+        profile["egfr"]["start"] = history_egfr["start"]
+        profile["egfr"]["end"] = history_egfr["end"]
     record = generate_longitudinal_record(
         rng,
         patient_id=patient.id,
@@ -1862,7 +1890,7 @@ def _history(rng: random.Random, chart: _Chart, end: date) -> list[dict[str, Any
         birth_date=chart.birth,
         end_date=end,
         years=rng.randint(1, 2),
-        profile=deepcopy(_profiles()[history]),
+        profile=profile,
         calibration=calibration,
         analytes=deepcopy(_analytes()),
     )

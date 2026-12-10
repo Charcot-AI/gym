@@ -964,6 +964,10 @@
   },
   "chronic_kidney_disease": {
    "history": "ckd_progression",
+   "history_egfr": {
+    "start": 64,
+    "end": 48
+   },
    "ages": [
     50,
     85
@@ -1132,13 +1136,20 @@
       "timing": "twice daily"
      },
      "reason": "a CT of the abdomen with intravenous iodinated contrast is scheduled on {procedure_date} and eGFR is 40 mL/min/1.73 m2; the metformin label says to hold it at the time of iodinated contrast imaging when eGFR is 30 to 60",
-     "restart": "resume metformin 48 hours after the CT on {procedure_date} if a repeat creatinine then is stable",
+     "results": [
+      [
+       "eGFR",
+       40
+      ]
+     ],
+     "restart": "resume metformin 48 hours after the CT on {procedure_date} if a repeat eGFR then is stable",
      "hold_days": 3,
      "procedure": {
       "text": "CT abdomen with intravenous iodinated contrast",
       "days_after": 1,
       "restart_days": 2,
-      "recheck_days": 2
+      "recheck_days": 2,
+      "restart_result": "eGFR"
      }
     }
    ]
@@ -2247,6 +2258,17 @@
     1.7,
     2.2
    ]
+  },
+  "eGFR": {
+   "code": "98979-8",
+   "name": "eGFR",
+   "unit": "mL/min/{1.73_m2}",
+   "reference": [
+    60,
+    200
+   ],
+   "digits": 0,
+   "text": "Adult eGFR reference interval"
   }
  }
 }
