@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal
 
@@ -25,6 +26,16 @@ class TaskReview(BaseModel):
     status: Literal["unreviewed", "approved", "rejected"] = "unreviewed"
     reviewer: str | None = None
     notes: str | None = None
+
+
+class AssetEvidence(BaseModel):
+    """Expected runner PNG hashes and the digest approved by a gold reviewer."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    pages: dict[str, str] = Field(min_length=1)
+    synthetic_fixture: bool
+    reviewed_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 CasePhase = Literal[
@@ -308,6 +319,41 @@ class Task(BaseModel):
         ):
             raise ValueError("case image facts require image modality")
         return self
+
+    @model_validator(mode="after")
+    def _validate_asset_evidence(self) -> Task:
+        if self.asset_evidence is not None and self.modality != "image":
+            raise ValueError("asset-backed tasks require image modality")
+        return self
+
+    @property
+    def asset_evidence(self) -> AssetEvidence | None:
+        """Return the evidence commitment for a bundle-backed task."""
+        if "asset_evidence" not in self.metadata:
+            return None
+        return AssetEvidence.model_validate(self.metadata["asset_evidence"])
+
+    def gold_review_digest(self) -> str:
+        """Bind a review to the task, gold, and PNG hashes, not to itself."""
+        data = self.model_dump(mode="json", exclude={"review"})
+        data["metadata"].get("asset_evidence", {}).pop("reviewed_sha256", None)
+        payload = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return sha256(payload.encode("utf-8")).hexdigest()
+
+    def require_publishable_gold(self) -> None:
+        """Reject asset-backed tasks without approval for their current content."""
+        evidence = self.asset_evidence
+        if evidence is None:
+            return
+        if evidence.synthetic_fixture:
+            raise ValueError("fixture-mode asset tasks cannot be published")
+        if (
+            self.review.status != "approved"
+            or not self.review.reviewer
+            or not self.review.reviewer.strip()
+            or evidence.reviewed_sha256 != self.gold_review_digest()
+        ):
+            raise ValueError("asset-backed task requires a reviewed gold and matching digest")
 
     def public_view(self) -> dict[str, Any]:
         """Return task input and review data without gold, hidden case data, or metadata."""

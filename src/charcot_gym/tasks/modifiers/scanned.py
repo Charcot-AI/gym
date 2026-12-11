@@ -16,15 +16,25 @@ from charcot_gym.surfaces.scanned_pages import (
 )
 
 
-def prepare_multimodal_task(
+def prepare_multimodal_task(  # noqa: PLR0913
     task: dict[str, Any],
     root: Path,
     *,
     check: bool,
     distribution: Distribution | None = None,
     private_tasks_dir: Path | None = None,
+    asset_pages: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Create an image-modality sibling and render its inbox pages."""
+    if asset_pages:
+        (document,) = task["environment"]["inbox"]["documents"]
+        if task["family"] != "document_fhir" or "content" in document:
+            raise ValueError("asset-backed pages require a document task without source text")
+        return {
+            **task,
+            "modality": "image",
+            "environment": {"inbox": {"documents": [document | {"pages": list(asset_pages)}]}},
+        }
     if task.get("difficulty") != "hard" or task.get("family") not in {"claims", "document_fhir"}:
         raise ValueError("multimodal variants require a Hard claims or document_fhir task")
     variant = dict(task)
