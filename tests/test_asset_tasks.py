@@ -195,10 +195,32 @@ def test_exam_name_casing_does_not_change_the_transcribed_fact(
     assert env.score().value == score
 
 
-@pytest.mark.parametrize("change", ["none", "bound", "corrected", "reference_range"])
+@pytest.mark.parametrize(
+    "change",
+    [
+        "none",
+        "bound",
+        "corrected",
+        "reference_range",
+        "matching_bound",
+        "missing_bound",
+        "wrong_bound",
+    ],
+)
 def test_asset_lab_requires_final_exact_value_without_reference_range(
     bundles: tuple[Path, Path], tmp_path: Path, change: str
 ) -> None:
+    public, _ = bundles
+    bounded = change in {"matching_bound", "missing_bound", "wrong_bound"}
+    if bounded:
+        assets = json.loads((public / "manifest.json").read_bytes())["assets"]
+        asset = next(item for item in assets if item["category"] == "lab_report")
+        asset["facts"]["observations"][0].update(value=0.01, comparator="<")
+        page = asset["pages"][1]
+        png = _png("Glucose <0,01 mg/dL\nCollected 2027-01-01")
+        (public / page["file"]).write_bytes(png)
+        page["sha256"] = sha256(png).hexdigest()
+        _manifest(public, assets)
     stage = tmp_path / "stage"
     tasks = stage_asset_tasks(*bundles, stage, synthetic_fixtures=True)
     task = next(
@@ -211,17 +233,24 @@ def test_asset_lab_requires_final_exact_value_without_reference_range(
             action = call
             if call.name == "fhir_create":
                 resource = dict(call.arguments["resource"])
+                quantity = dict(resource["valueQuantity"])
+                assert quantity.get("comparator") == ("<" if bounded else None)
                 if change == "bound":
-                    resource["valueQuantity"] = resource["valueQuantity"] | {"comparator": "<"}
+                    quantity["comparator"] = "<"
+                elif change == "missing_bound":
+                    del quantity["comparator"]
+                elif change == "wrong_bound":
+                    quantity["comparator"] = "<="
                 elif change == "corrected":
                     resource["status"] = "corrected"
                 elif change == "reference_range":
                     resource["referenceRange"] = [{"low": {"value": 75}, "high": {"value": 110}}]
+                resource["valueQuantity"] = quantity
                 action = ToolCall(name="fhir_create", arguments={"resource": resource})
             result = env.step(action, assistant_turn=index)
             assert "error" not in result.info
     env.step(Submit(answer=oracle_answer(task)))
-    assert env.score().value == (1.0 if change == "none" else 0.0)
+    assert env.score().value == (1.0 if change in {"none", "matching_bound"} else 0.0)
 
 
 def test_stages_target_category_counts_and_changes_only_identity_slot(

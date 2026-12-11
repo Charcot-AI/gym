@@ -123,7 +123,8 @@ identity and evidence, and pages with slots must use at most 8 bits per channel.
 the following structured `facts` (dates must already be shifted):
 
 - Lab: `reported`, and `observations` with LOINC `code`, numeric `value`, UCUM
-  `unit`, collection date `effective`, and optional `reference_low` and `reference_high`.
+  `unit`, collection date `effective`, and optional `comparator` (`<`, `<=`, `>`, `>=`),
+  `reference_low` and `reference_high`.
 - ECG: `recorded_at` with timezone and an ICD-10-CM `diagnosis` (system, code, display).
   An optional author-reviewed `urgency` supplies `complaint`, `vital_signs`, an acute care
   `intervention` key, and `deadline_minutes`.
