@@ -195,6 +195,35 @@ def test_exam_name_casing_does_not_change_the_transcribed_fact(
     assert env.score().value == score
 
 
+@pytest.mark.parametrize("change", ["none", "bound", "corrected", "reference_range"])
+def test_asset_lab_requires_final_exact_value_without_reference_range(
+    bundles: tuple[Path, Path], tmp_path: Path, change: str
+) -> None:
+    stage = tmp_path / "stage"
+    tasks = stage_asset_tasks(*bundles, stage, synthetic_fixtures=True)
+    task = next(
+        t for t in tasks if t.metadata["asset_category"] == "lab_report" and t.split == "public"
+    )
+    env = ClinicalEnv([task], tasks_dir=stage / "public")
+    env.reset(task.id, seed=task.seed)
+    for index, turn in enumerate(oracle_turns(task)):
+        for call in turn:
+            action = call
+            if call.name == "fhir_create":
+                resource = dict(call.arguments["resource"])
+                if change == "bound":
+                    resource["valueQuantity"] = resource["valueQuantity"] | {"comparator": "<"}
+                elif change == "corrected":
+                    resource["status"] = "corrected"
+                elif change == "reference_range":
+                    resource["referenceRange"] = [{"low": {"value": 75}, "high": {"value": 110}}]
+                action = ToolCall(name="fhir_create", arguments={"resource": resource})
+            result = env.step(action, assistant_turn=index)
+            assert "error" not in result.info
+    env.step(Submit(answer=oracle_answer(task)))
+    assert env.score().value == (1.0 if change == "none" else 0.0)
+
+
 def test_stages_target_category_counts_and_changes_only_identity_slot(
     bundles: tuple[Path, Path], tmp_path: Path
 ) -> None:
