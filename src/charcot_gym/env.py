@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from copy import deepcopy
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -15,6 +16,7 @@ from charcot_gym.domain.store import PatientStore
 from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.fhir_validation import FHIRValidationError
 from charcot_gym.grading import GRADERS, Check, GraderRegistry, Score
+from charcot_gym.images import read_task_image, verify_task_image
 from charcot_gym.surfaces.tool_spec import ToolExecutionError
 from charcot_gym.task import Task
 from charcot_gym.tools import CORE_TOOLS, ToolRegistry, tool_schemas
@@ -84,6 +86,7 @@ class ClinicalEnv:
         graders: GraderRegistry | None = None,
         tools: ToolRegistry | None = None,
         patient_port: Callable[[Task, FHIRStore], PatientStore] | None = None,
+        tasks_dir: Path | None = None,
     ) -> None:
         task_list = list(tasks)
         self._tasks = {task.id: task for task in task_list}
@@ -94,6 +97,7 @@ class ClinicalEnv:
         self._graders = (graders or GRADERS).copy()
         self._tools = (tools or CORE_TOOLS).copy()
         self._make_patient_port = patient_port
+        self._tasks_dir = tasks_dir
         self._patient_port: PatientStore | None = None
         self._task: Task | None = None
         self._store: FHIRStore | None = None
@@ -183,6 +187,8 @@ class ClinicalEnv:
                 if isinstance(error.__cause__, FHIRValidationError):
                     result["operationOutcome"] = error.__cause__.outcome
                 info["error"] = str(error)
+            if self._task.asset_evidence is not None and isinstance(result, dict):
+                self._verify_evidence(result, info)
         elif isinstance(action, Submit):
             self._answer = deepcopy(action.answer)
             self._finish = action.finish
@@ -262,6 +268,27 @@ class ClinicalEnv:
         return self._graders.grade(
             self._task, final_state, deepcopy(self._answer), trajectory, audit=audit
         )
+
+    def _verify_evidence(self, result: dict[str, Any], info: dict[str, Any]) -> None:
+        assert self._task is not None
+        evidence = self._task.asset_evidence
+        assert evidence is not None
+        for field in ("pages", "images"):
+            if field not in result:
+                continue
+            verified = []
+            for reference in result[field]:
+                if reference not in evidence.pages:
+                    continue
+                try:
+                    verify_task_image(
+                        read_task_image(reference, self._tasks_dir), evidence.pages[reference]
+                    )
+                except (OSError, ValueError):
+                    continue
+                verified.append(reference)
+            result[field] = verified
+            info.setdefault("verified_asset_pages", []).extend(verified)
 
     def _observation(
         self, result: Any | None, *, tools: list[dict[str, Any]] | None = None
