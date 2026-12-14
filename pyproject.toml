@@ -40,13 +40,14 @@ langchain = [
     "langchain-openai==1.2.2",
     "langchain-openrouter==0.2.9",
 ]
+viz = ["matplotlib>=3.9"]
 
 [project.scripts]
 charcot-gym = "charcot_gym.cli:main"
 
 [dependency-groups]
 dev = [
-    "charcot-gym[langchain,server]",
+    "charcot-gym[langchain,server,viz]",
     "fastapi>=0.115",
     "mypy>=1.13",
     "Pillow==11.3.0",
