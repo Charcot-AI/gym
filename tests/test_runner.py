@@ -1339,6 +1339,8 @@ def test_runner_sends_image_pages_as_following_user_message() -> None:
     assert all(
         part["image_url"]["url"].startswith("data:image/png;base64,") for part in image_parts
     )
+    row = project_sft_chat(result.messages, [], split="public", authorized_for_training=True)
+    assert image_message in row["messages"]
 
 
 def test_text_only_runner_marks_image_tasks_not_supported() -> None:

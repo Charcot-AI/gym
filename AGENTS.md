@@ -1,7 +1,7 @@
 # Contribution rules
 
 - Follow [CONTRIBUTING.md](CONTRIBUTING.md) and run its checks.
-- Use synthetic data only.
+- Use synthetic data only, except for approved, de-identified clinical PNG derivatives admitted through the bundle, split, and gold-review gates. Test fixtures must always be synthetic.
 - Keep public exports and task behavior stable.
 
 ## Comments

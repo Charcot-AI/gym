@@ -6,6 +6,7 @@ import hashlib
 import json
 from collections.abc import Callable, Iterable
 from copy import deepcopy
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -104,6 +105,7 @@ def replay(  # noqa: PLR0913
     require_all_actions: bool = False,
     patient_port: Callable[[Task, FHIRStore], PatientStore] | None = None,
     access_policies: AccessPolicies | None = None,
+    tasks_dir: Path | None = None,
 ) -> Score:
     """Replay actions from a fresh reset and return the resulting score."""
     from charcot_gym.env import ClinicalEnv  # noqa: PLC0415
@@ -115,6 +117,7 @@ def replay(  # noqa: PLR0913
         tools=tools or CORE_TOOLS,
         patient_port=patient_port,
         access_policies=access_policies,
+        tasks_dir=tasks_dir,
     )
     environment.reset(task.id, seed=seed)
     for entry, action in zip(recorded.entries, recorded.actions(), strict=True):
