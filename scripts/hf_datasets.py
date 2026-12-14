@@ -39,6 +39,7 @@ LOGO_LINES = (
     '<img alt="Charcot" src="assets/charcot-logo-violet.png" class="dark:hidden" width="360">',
     '<img alt="Charcot" src="assets/charcot-logo-white.png" class="hidden dark:block" width="360">',
 )
+CARE_PANEL_TRACE = "care-panel-trace.png"
 
 
 @dataclass(frozen=True)
@@ -139,7 +140,7 @@ def write_dataset(
         out_dir / "data" / f"{split_name}-00000-of-00001.parquet",
         image_root=tasks_dir,
     )
-    copy_logos(out_dir)
+    copy_card_assets(out_dir)
     if write_card:
         (out_dir / "README.md").write_text(
             render_card(
@@ -165,11 +166,11 @@ def write_task_parquet(
     dataset.to_parquet(str(path), batch_size=32)
 
 
-def copy_logos(out_dir: Path) -> None:
+def copy_card_assets(out_dir: Path) -> None:
     assets_dir = out_dir / "assets"
     assets_dir.mkdir(parents=True, exist_ok=True)
-    for logo in ("charcot-logo-violet.png", "charcot-logo-white.png"):
-        shutil.copyfile(ROOT / "docs" / "assets" / logo, assets_dir / logo)
+    for asset in ("charcot-logo-violet.png", "charcot-logo-white.png", CARE_PANEL_TRACE):
+        shutil.copyfile(ROOT / "docs" / "assets" / asset, assets_dir / asset)
 
 
 def front_matter_lines(
@@ -465,6 +466,14 @@ def render_card(tasks: list[Task], *, repo_id: str, version: str) -> str:
         "| Family | What the agent does |",
         "| --- | --- |",
         *(f"| {family} | {summary} |" for family, summary in FAMILY_SUMMARIES),
+        "",
+        "### Care panel decisions on a simulated clock",
+        "",
+        f"![Reference solution traces for three public care panels](assets/{CARE_PANEL_TRACE})",
+        "",
+        "Each row is one attempt. Follow the event (triangle), the agent's actions, and the "
+        "session end (gray tick) from left to right in simulated minutes. A red tick marks "
+        "the response deadline, measured from actual event delivery.",
         "",
         "## Task counts by family, difficulty and modality",
         "",
