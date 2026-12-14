@@ -25,7 +25,12 @@ _ACTION_STYLE = {
     "invalid": ("X", "#e45756"),
     "other": (".", "#888888"),
 }
-_OUTCOME_COLOR = {"pass": "#2e7d32", "fail": "#c62828", "errored": "#757575"}
+_OUTCOME_COLOR = {
+    "pass": "#2e7d32",
+    "fail": "#c62828",
+    "errored": "#757575",
+    "not_supported": "#757575",
+}
 _AXIS_LABEL = {"minute": "Simulated minute", "step": "Step (no simulated clock)"}
 _RESOURCE_STYLE = {
     "encounter": ("|", "#4c78a8"),
@@ -37,6 +42,10 @@ _RESOURCE_STYLE = {
 # Same-position actions fan out within the lane up to this many rows.
 _MAX_SLOTS = 4
 _SLOT_OFFSET = 0.12
+# Large runs lower the PNG resolution so common image readers still open the file.
+_DPI = 150
+_MAX_SIDE_PIXELS = 30_000
+_MAX_PIXELS = 80_000_000
 
 
 def _figure(rows: int, panels: int) -> Figure:
@@ -51,7 +60,9 @@ def _save(figure: Figure, out: Path) -> None:
     if out.suffix not in FORMATS:
         raise ValueError(f"output must end with {' or '.join(FORMATS)}")
     out.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(out, dpi=150)
+    width, height = figure.get_size_inches()
+    dpi = min(_DPI, _MAX_SIDE_PIXELS / max(width, height), (_MAX_PIXELS / (width * height)) ** 0.5)
+    figure.savefig(out, dpi=dpi)
 
 
 def render_trace(lanes: Sequence[Lane], out: Path) -> None:
