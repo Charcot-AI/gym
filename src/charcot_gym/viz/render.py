@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -42,7 +42,8 @@ _RESOURCE_STYLE = {
 # Same-position actions fan out within the lane up to this many rows.
 _MAX_SLOTS = 4
 _SLOT_OFFSET = 0.12
-# Large runs lower the PNG resolution so common image readers still open the file.
+# A full trace page fits under 4,000 pixels tall at the target DPI.
+_TRACE_LANES_PER_PAGE = 50
 _DPI = 150
 _MAX_SIDE_PIXELS = 30_000
 _MAX_PIXELS = 80_000_000
@@ -65,10 +66,27 @@ def _save(figure: Figure, out: Path) -> None:
     figure.savefig(out, dpi=dpi)
 
 
-def render_trace(lanes: Sequence[Lane], out: Path) -> None:
-    """Draw one row per attempt, grouped by axis unit."""
+def _trace_pages(lanes: Sequence[Lane], out: Path) -> Iterator[tuple[Path, Sequence[Lane]]]:
     if not lanes:
         raise ValueError("the run has no episodes to plot")
+    if len(lanes) <= _TRACE_LANES_PER_PAGE:
+        yield out, lanes
+        return
+    for page, start in enumerate(range(0, len(lanes), _TRACE_LANES_PER_PAGE), start=1):
+        path = out.with_name(f"{out.stem}-{page}{out.suffix}")
+        yield path, lanes[start : start + _TRACE_LANES_PER_PAGE]
+
+
+def render_trace(lanes: Sequence[Lane], out: Path) -> list[Path]:
+    """Draw one row per attempt and return the paths of the pages written."""
+    written = []
+    for path, page_lanes in _trace_pages(lanes, out):
+        _render_trace_page(page_lanes, path)
+        written.append(path)
+    return written
+
+
+def _render_trace_page(lanes: Sequence[Lane], out: Path) -> None:
     groups = {axis: [lane for lane in lanes if lane.axis == axis] for axis in _AXIS_LABEL}
     groups = {axis: group for axis, group in groups.items() if group}
     figure = _figure(len(lanes), len(groups))

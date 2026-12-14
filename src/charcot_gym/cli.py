@@ -117,7 +117,9 @@ def main(
     trace_parser = plots.add_parser("trace", help="swimmer plot of the episodes of a public run")
     trace_parser.add_argument("run_dir", type=Path)
     trace_parser.add_argument(
-        "--out", type=Path, help="PNG or SVG path (default: run_dir/trace.png)"
+        "--out",
+        type=Path,
+        help="PNG or SVG path (default: run_dir/trace.png); large plots use numbered files",
     )
     timeline_parser = plots.add_parser("timeline", help="FHIR timeline of public tasks")
     timeline_parser.add_argument("--task", action="append", required=True, dest="task_ids")
@@ -287,11 +289,13 @@ def main(
 def _plot(args: argparse.Namespace, tasks: list[Task]) -> None:
     if args.plot == "trace":
         out = args.out or args.run_dir / "trace.png"
-        render_trace(project_run(args.run_dir, tasks), out)
+        paths = render_trace(project_run(args.run_dir, tasks), out)
     else:
         out = args.out
         render_timeline(project_tasks(args.task_ids, tasks), out)
-    sys.stdout.write(f"{out}\n")
+        paths = [out]
+    for path in paths:
+        sys.stdout.write(f"{path}\n")
 
 
 if __name__ == "__main__":

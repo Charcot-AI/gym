@@ -13,7 +13,7 @@ from charcot_gym import cli
 from charcot_gym.task import Task, load_tasks
 from charcot_gym.viz import render
 from charcot_gym.viz.timeline import Interval, Point, project_tasks
-from charcot_gym.viz.trace import project_run
+from charcot_gym.viz.trace import Lane, project_run
 
 SECRET = "synthetic-secret-payload"
 
@@ -264,6 +264,25 @@ def test_timeline_refuses_unknown_tasks() -> None:
         project_tasks(["fixture-care-panel", "missing"], [timeline_task()])
 
 
+@pytest.mark.parametrize(
+    ("count", "names", "sizes"),
+    [
+        (50, ["trace.svg"], [50]),
+        (101, ["trace-1.svg", "trace-2.svg", "trace-3.svg"], [50, 50, 1]),
+    ],
+)
+def test_trace_pagination_keeps_each_lane_once(
+    tmp_path: Path, count: int, names: list[str], sizes: list[int]
+) -> None:
+    lanes = [
+        Lane("fixture", attempt, "step", "pass", (), (), ()) for attempt in range(1, count + 1)
+    ]
+    pages = list(render._trace_pages(lanes, tmp_path / "trace.svg"))
+    assert [path for path, _ in pages] == [tmp_path / name for name in names]
+    assert [len(page) for _, page in pages] == sizes
+    assert [lane for _, page in pages for lane in page] == lanes
+
+
 def test_plot_commands_write_images(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli, "load_tasks", lambda: [timeline_task()])
     run = panel_run(tmp_path / "run")
@@ -271,6 +290,24 @@ def test_plot_commands_write_images(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     out = tmp_path / "timeline.png"
     assert cli.main(["plot", "timeline", "--task", "fixture-care-panel", "--out", str(out)]) == 0
     assert (tmp_path / "trace.svg").stat().st_size > 0 and out.stat().st_size > 0
+
+
+def test_plot_trace_prints_numbered_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    task = panel_task()
+    monkeypatch.setattr(cli, "load_tasks", lambda: [task])
+    monkeypatch.setattr(render, "_TRACE_LANES_PER_PAGE", 2)
+    run = write_run(
+        tmp_path / "run",
+        [episode(task.id, attempt, trajectory_path=None) for attempt in range(1, 4)],
+        {},
+    )
+    assert cli.main(["plot", "trace", str(run)]) == 0
+    paths = [run / "trace-1.png", run / "trace-2.png"]
+    assert capsys.readouterr().out.splitlines() == [str(path) for path in paths]
+    assert sorted(run.glob("*.png")) == paths
+    assert all(path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n") for path in paths)
 
 
 def test_plot_without_matplotlib_explains_the_extra(
