@@ -172,6 +172,11 @@ def test_public_dataset_round_trip_and_oracle(tmp_path: Path) -> None:
     image_rows = [row for row in exported if row["modality"] == "image"]
     assert image_rows
     assert (tmp_path / "assets" / "charcot-logo-violet.png").is_file()
+    card = (tmp_path / "README.md").read_text(encoding="utf-8")
+    trace = Path("assets/care-panel-trace.png")
+    source_trace = Path(__file__).parents[1] / "docs" / trace
+    assert f"]({trace.as_posix()})" in card
+    assert (tmp_path / trace).read_bytes() == source_trace.read_bytes()
     for row in image_rows:
         task = originals[row["id"]]
         expected = [
