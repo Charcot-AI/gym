@@ -343,8 +343,8 @@ RELEASE_CHANGES = (
 RELEASE_CHANGES_2_1_0 = (
     (
         "Acute care",
-        "Adds five public tasks in the new `acute_care` family; private tasks are in "
-        "`gym-private` ([#75](https://github.com/Charcot-AI/gym/pull/75)).",
+        "Adds five public tasks in the new `acute_care` family "
+        "([#75](https://github.com/Charcot-AI/gym/pull/75)).",
     ),
     (
         "Security hooks",
