@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from charcot_gym.domain.access import AccessPolicies, RefusalReason
 from charcot_gym.env import ClinicalEnv, InvalidSubmitBatch, Observation, Submit, ToolCall
 from charcot_gym.grading import Score
+from charcot_gym.images import ASSET_PNG_SHA256
 from charcot_gym.images import image_data_uri as _image_data_uri
 from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.runner.model import (
@@ -144,9 +145,10 @@ def run_episode(  # noqa: PLR0913
 
     if model is not None:
         validate_native_template(config)
-    env = ClinicalEnv([task], access_policies=access_policies)
+    env = ClinicalEnv([task], access_policies=access_policies, tasks_dir=config.tasks_dir)
     observation = env.reset(task.id, seed=task.seed)
     panel = task.panel is not None
+    evidence = task.asset_evidence
     messages: list[dict[str, Any]] = (
         []
         if panel
@@ -303,7 +305,7 @@ def run_episode(  # noqa: PLR0913
                         answer = decoded if isinstance(decoded, dict) else {"response": content}
                     except json.JSONDecodeError:
                         answer = {"response": content}
-                result = env.step(Submit(answer=answer))
+                result = env.step(Submit(answer=answer), assistant_turn=turns if evidence else None)
                 break
             recover_malformed = bool(invalid_tool_calls) and not any(
                 call["name"] == "submit" for call in tool_calls
@@ -337,11 +339,11 @@ def run_episode(  # noqa: PLR0913
                     except ValidationError:
                         result = env.step(None)
                     else:
-                        result = env.step(submit)
+                        result = env.step(submit, assistant_turn=turns if evidence else None)
                 else:
                     result = env.step(
                         ToolCall(name=name, arguments=arguments),
-                        assistant_turn=turns if task.family == "acute_care" else None,
+                        assistant_turn=turns if evidence or task.family == "acute_care" else None,
                     )
                 replayed_calls.append(dict(call))
                 if panel and result.info.get("session_end"):
@@ -378,29 +380,29 @@ def run_episode(  # noqa: PLR0913
                 history.append(ToolMessage(content=tool_content, tool_call_id=call_id))
                 image_refs = pages or clinical_images
                 if image_refs:
-                    messages.append(
+                    image_content: list[str | dict[str, Any]] = [
                         {
-                            "role": "user",
-                            "content": [
-                                {
-                                    "type": "text",
-                                    "text": "Document page images:"
-                                    if pages
-                                    else "Clinical images:",
-                                },
-                                *[
-                                    {
-                                        "type": "image_url",
-                                        "image_url": {
-                                            "url": _image_data_uri(reference, config.tasks_dir)
-                                        },
-                                    }
-                                    for reference in image_refs
-                                ],
-                            ],
+                            "type": "text",
+                            "text": "Document page images:" if pages else "Clinical images:",
                         }
-                    )
-                    history.append(HumanMessage(content=messages[-1]["content"]))
+                    ]
+                    replay_content = list(image_content)
+                    for reference in image_refs:
+                        digest = evidence.pages[reference] if evidence else None
+                        block = {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": _image_data_uri(
+                                    reference, config.tasks_dir, expected_sha256=digest
+                                )
+                            },
+                        }
+                        image_content.append(block)
+                        replay_content.append(
+                            block | {ASSET_PNG_SHA256: digest} if digest else block
+                        )
+                    messages.append({"role": "user", "content": replay_content})
+                    history.append(HumanMessage(content=image_content))
             if recover_malformed and panel_observation is None:
                 correction = "Some tool calls were rejected: arguments must be a valid JSON object."
                 messages.append({"role": "user", "content": correction})
