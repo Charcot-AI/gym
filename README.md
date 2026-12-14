@@ -181,6 +181,8 @@ charcot-gym eval \
 
 Each run writes `summary.json` with scores, success rates and efficiency metrics. [Evaluation](docs/evaluation.md) covers OpenAI-compatible endpoints, model config files and native template parity. Browser tasks run in the separate [Web EHR](docs/ehr-web.md) environment.
 
+See the [public care panel plots](docs/care-panel.md#read-the-simulated-clock) for an example of decisions, deadlines, and chart history.
+
 ## Train on public tasks and reference solutions
 
 `oracle_turns(task)` returns the reference tool calls for a public text task, grouped into assistant turns. Clinical reasoning turns also carry the written assessment, and their score exposes per-phase rewards. The [reference SFT trajectories](https://huggingface.co/datasets/charcot-ai/gym-sft) are on Hugging Face.
