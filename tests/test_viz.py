@@ -190,6 +190,7 @@ def timeline_task() -> Task:
             "id": "order",
             "subject": patient,
             "authoredOn": "2030-02-10",
+            "status": "active",
         },
         {
             "resourceType": "Procedure",
@@ -234,6 +235,28 @@ def test_timeline_applies_fhir_interval_rules() -> None:
         Point("encounter", datetime(2030, 3, 5, 8, tzinfo=UTC), "history"),
         Point("service_request", datetime(2030, 4, 2, 10, tzinfo=UTC), "panel"),
     )
+
+
+@pytest.mark.parametrize("authored_on", ["2030-02-10", "2030-02-12"])
+def test_timeline_keeps_history_for_orders_updated_during_panel(authored_on: str) -> None:
+    task = timeline_task()
+    assert task.panel is not None
+    (event,) = task.panel.events
+    original = next(
+        entry["resource"]
+        for entry in task.initial_state["entry"]
+        if entry["resource"]["resourceType"] == "MedicationRequest"
+    )
+    updated = original | {"status": "stopped", "authoredOn": authored_on}
+    event = event.model_copy(update={"resources": (*event.resources, updated)})
+    panel = task.panel.model_copy(update={"events": (event,)})
+
+    (timeline,) = project_tasks([task.id], [task.model_copy(update={"panel": panel})])
+    (lane,) = timeline.lanes
+    expected_at = datetime.fromisoformat(authored_on).replace(tzinfo=UTC)
+    assert [point for point in lane.points if point.kind == "medication_order"] == [
+        Point("medication_order", expected_at, "history")
+    ]
 
 
 def test_timeline_refuses_unknown_tasks() -> None:

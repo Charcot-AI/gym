@@ -68,10 +68,10 @@ def project_tasks(task_ids: Sequence[str], public_tasks: Iterable[Task]) -> list
 def _timeline(task: Task) -> TaskTimeline:
     latest: dict[tuple[str, str], tuple[Mapping[str, Any], Source]] = {}
     for index, (resource, source) in enumerate(_resources(task)):
-        # A later version of the same resource replaces the earlier one.
+        # Use the latest version without changing where the resource first appeared.
         key = (str(resource.get("resourceType")), str(resource.get("id", f"#{index}")))
-        latest.pop(key, None)
-        latest[key] = (resource, source)
+        _, origin = latest.pop(key, (resource, source))
+        latest[key] = (resource, origin)
     patients = [
         str(resource["id"])
         for resource, _ in latest.values()
