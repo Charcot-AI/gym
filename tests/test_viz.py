@@ -144,13 +144,15 @@ def test_trace_without_clock_uses_steps_and_keeps_errored_attempts(tmp_path: Pat
         [
             episode(task.id, passed=False),
             episode(task.id, attempt=2, status="errored", passed=None, trajectory_path=None),
+            episode(task.id, attempt=3, status="not_supported", passed=None, trajectory_path=None),
         ],
         {f"{task.id}-attempt-1.json": {"trajectory": trajectory}},
     )
-    first, second = project_run(run, [task])
+    first, second, third = project_run(run, [task])
     assert (first.axis, first.outcome) == ("step", "fail")
     assert [(mark.x, mark.category) for mark in first.actions] == [(1, "read"), (2, "submit")]
     assert (second.outcome, second.actions, second.events) == ("errored", (), ())
+    assert third.outcome == "not_supported"
 
 
 def timeline_task() -> Task:

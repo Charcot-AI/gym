@@ -14,6 +14,7 @@ from charcot_gym.panel import SLAObjective
 from charcot_gym.task import Task
 
 Axis = Literal["minute", "step"]
+Outcome = Literal["pass", "fail", "errored", "not_supported"]
 
 ACTION_CATEGORIES = {
     "read": {
@@ -77,7 +78,7 @@ class Lane:
     task_id: str
     attempt: int
     axis: Axis
-    outcome: Literal["pass", "fail", "errored"]
+    outcome: Outcome
     actions: tuple[ActionMark, ...]
     events: tuple[EventMark, ...]
     session_ends: tuple[SessionEnd, ...]
@@ -131,8 +132,9 @@ def _lane(root: Path, task: Task, episode: Mapping[str, Any]) -> Lane:
     session_ends = tuple(
         SessionEnd(last_x[index], reason) for index, reason in ends if index in last_x
     )
-    if episode["status"] == "errored":
-        outcome: Literal["pass", "fail", "errored"] = "errored"
+    outcome: Outcome
+    if episode["status"] in {"errored", "not_supported"}:
+        outcome = episode["status"]
     else:
         outcome = "pass" if episode["passed"] is True else "fail"
     return Lane(
