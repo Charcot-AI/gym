@@ -20,7 +20,7 @@ from charcot_gym.manifest import build_manifest
 from charcot_gym.runner.episode import run_episode
 from charcot_gym.surfaces.scanned_pages import overlay_identity
 from charcot_gym.task import load_tasks
-from charcot_gym.tasks.asset_tasks import PUBLIC_ASSET_TARGETS, GoldReview, stage_asset_tasks
+from charcot_gym.tasks.asset_tasks import AssetStageConfig, GoldReview, stage_asset_tasks
 from charcot_gym.trajectory import Trajectory, TrajectoryEntry, replay
 
 _REVIEW = {"status": "approved", "reviewer": "fixture-reviewer", "at": "2027-01-01T00:00:00Z"}
@@ -56,12 +56,56 @@ _FACTS: dict[str, dict[str, Any]] = {
         "document_type": "referral",
         "referral_specialty": "Physical therapy",
     },
+    "imaging_report": {
+        "reported": "2027-01-02",
+        "exam": "Knee radiograph",
+        "laterality": "right",
+        "impression": "No fracture",
+    },
+    "pathology_report": {
+        "reported": "2027-01-02",
+        "specimen": "Skin biopsy",
+        "diagnosis": "Benign nevus",
+    },
+    "prescription": {
+        "reported": "2027-01-02",
+        "medications": [
+            {"drug": "Amoxicillin", "dose": "500 mg", "route": "oral", "frequency": "daily"}
+        ],
+    },
+    "referral": {
+        "reported": "2027-01-02",
+        "referral_specialty": "Dermatology",
+        "reason": "Skin lesion",
+    },
+    "discharge_summary": {
+        "reported": "2027-01-02",
+        "discharge_diagnosis": "Dehydration",
+        "follow_up": "Primary care in one week",
+    },
+    "medical_certificate": {
+        "reported": "2027-01-02",
+        "certificate_type": "Work absence",
+        "certified_period": {"start": "2027-01-02", "end": "2027-01-04"},
+    },
+    "exam_request": {
+        "reported": "2027-01-02",
+        "exams": ["CBC", "Ferritin"],
+        "indication": "Fatigue",
+    },
 }
 _PAGE_TEXT = {
     "lab_report": "Glucose 106 mg/dL\nCollected 2027-01-01",
     "ecg_tracing": "Fixture ECG: complete AV block",
     "imaging_report_or_order": "Order: right knee radiograph",
     "prescription_discharge_referral": "Referral: physical therapy",
+    "imaging_report": "Right knee radiograph\nImpression: No fracture",
+    "pathology_report": "Skin biopsy: Benign nevus",
+    "prescription": "Amoxicillin 500 mg oral daily",
+    "referral": "Dermatology: Skin lesion",
+    "discharge_summary": "Dehydration\nPrimary care in one week",
+    "medical_certificate": "Work absence\n2027-01-02 to 2027-01-04",
+    "exam_request": "CBC, Ferritin\nIndication: Fatigue",
 }
 
 
@@ -88,8 +132,8 @@ def _asset(directory: Path, index: int, category: str) -> dict[str, Any]:
         "date_offset_applied": True,
         "facts": _FACTS[category],
         "identity_slots": [{"page": 1, "bbox": [0, 0, 180, 48]}],
-        "privacy_review": dict(_REVIEW),
-        "clinical_review": dict(_REVIEW),
+        "privacy_review": _REVIEW | {"reviewer": "fixture-privacy-reviewer"},
+        "clinical_review": _REVIEW | {"reviewer": "fixture-clinical-reviewer"},
     }
 
 
@@ -133,6 +177,10 @@ def test_asset_oracle_requires_each_exact_png(
         t for t in tasks if t.split == "public" and t.metadata["asset_category"] == category
     )
     assert task in load_tasks(root)
+    if "answer" in task.gold:
+        assert task.gold["answer"] == {
+            key: value for key, value in _FACTS[category].items() if key != "reported"
+        } | ({"medications": []} if category == "prescription_discharge_referral" else {})
     if task.family == "document_fhir":
         env = ClinicalEnv([task], tasks_dir=root)
         env.reset(task.id, seed=task.seed)
@@ -254,19 +302,17 @@ def test_asset_lab_requires_final_exact_value_without_reference_range(
     assert env.score().value == (1.0 if change in {"none", "matching_bound"} else 0.0)
 
 
-def test_stages_target_category_counts_and_changes_only_identity_slot(
+def test_stages_all_categories_without_caps_and_changes_only_identity_slot(
     bundles: tuple[Path, Path], tmp_path: Path
 ) -> None:
     public, held_out = bundles
-    categories = [
-        category for category, count in PUBLIC_ASSET_TARGETS.items() for _ in range(count + 1)
-    ]
+    categories = [category for category in _FACTS for _ in range(9)]
     assets = [_asset(public, index, category) for index, category in enumerate(categories, 1)]
     _manifest(public, assets)
     out = tmp_path / "stage"
     tasks = stage_asset_tasks(public, held_out, out)
     selected = [task for task in tasks if task.split == "public"]
-    assert Counter(task.metadata["asset_category"] for task in selected) == PUBLIC_ASSET_TARGETS
+    assert Counter(task.metadata["asset_category"] for task in selected) == Counter(categories)
     assert all(task.difficulty == "hard" and task.source_level is None for task in tasks)
     assert len(load_tasks(out / "private")) == 1
     task = next(
@@ -291,7 +337,7 @@ def test_stages_target_category_counts_and_changes_only_identity_slot(
     assert assets[0]["group_id"] not in task.model_dump_json()
 
 
-def test_stage_assets_configures_public_ecg_tiers_and_document_source_level(
+def test_stage_assets_configures_asset_tiers_and_category_source_levels(
     bundles: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     public, held_out = bundles
@@ -300,18 +346,23 @@ def test_stage_assets_configures_public_ecg_tiers_and_document_source_level(
         asset["facts"] = {key: value for key, value in asset["facts"].items() if key != "urgency"}
     assets.extend(_asset(public, index, "lab_report") for index in range(13, 19))
     _manifest(public, list(reversed(assets)))
+    config = tmp_path / "config.json"
+    config.write_text(
+        json.dumps(
+            {
+                "standard_asset_ids": [asset["asset_id"] for asset in assets[6:12]],
+                "source_levels": {"lab_report": "f4"},
+            }
+        )
+    )
     argv = [
         "stage-assets",
         "--public-bundle",
         str(public),
         "--held-out-bundle",
         str(held_out),
-        "--public-ecg-limit",
-        "12",
-        "--public-ecg-standard-limit",
-        "6",
-        "--document-source-level",
-        "f4",
+        "--config",
+        str(config),
     ]
     assert main([*argv, "--out", str(tmp_path / "draft")]) == 0
     digests = dict(line.split("\t") for line in capsys.readouterr().out.splitlines())
@@ -323,6 +374,11 @@ def test_stage_assets_configures_public_ecg_tiers_and_document_source_level(
     }
     standard = [task for task in tasks if task.difficulty == "standard"]
     assert all(task.case is not None and not task.case.unstable for task in standard)
+    assert {task.id for task in standard} == {
+        "acute_care-standard-mm-public-asset-"
+        + sha256(f"public:{asset['asset_id']}".encode()).hexdigest()[:24]
+        for asset in assets[6:12]
+    }
     assert len(load_tasks(tmp_path / "draft" / "private")) == 1
     for task in tasks:
         with pytest.raises(ValueError, match="reviewed gold"):
@@ -350,19 +406,72 @@ def test_stage_assets_configures_public_ecg_tiers_and_document_source_level(
             task.require_publishable_gold()
 
 
-def test_staging_zero_ecg_limit_and_invalid_options(
-    bundles: tuple[Path, Path], tmp_path: Path
-) -> None:
-    tasks = stage_asset_tasks(*bundles, tmp_path / "empty-ecg", public_ecg_limit=0)
-    assert all(task.family != "acute_care" for task in tasks)
-    for options in (
-        {"public_ecg_limit": -1},
-        {"public_ecg_standard_limit": -1},
-        {"document_source_level": "f5"},
-    ):
-        with pytest.raises(ValueError):
-            stage_asset_tasks(*bundles, tmp_path / "invalid", **options)
+def test_staging_rejects_unknown_standard_id(bundles: tuple[Path, Path], tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="standard asset IDs"):
+        stage_asset_tasks(
+            *bundles,
+            tmp_path / "invalid",
+            config=AssetStageConfig(standard_asset_ids=frozenset({"ffff"})),
+        )
     assert not (tmp_path / "invalid").exists()
+
+
+@pytest.mark.parametrize("category", ["pathology_report", "lab_report"])
+def test_document_can_be_explicitly_staged_as_standard(
+    bundles: tuple[Path, Path], tmp_path: Path, category: str
+) -> None:
+    public, _ = bundles
+    asset = _asset(public, 30, category)
+    _manifest(public, [asset])
+    out = tmp_path / "stage"
+    tasks = stage_asset_tasks(
+        *bundles,
+        out,
+        config=AssetStageConfig(standard_asset_ids=frozenset({asset["asset_id"]})),
+    )
+    task = next(task for task in tasks if task.split == "public")
+    assert task.difficulty == "standard"
+    assert _solve(task, out / "public")[0] == 1.0
+    if category == "lab_report":
+        env = ClinicalEnv([task], tasks_dir=out / "public")
+        env.reset(task.id, seed=task.seed)
+        for turn in oracle_turns(task):
+            for call in turn:
+                env.step(call)
+        observation = oracle_turns(task)[-1][0].arguments["resource"]
+        env.step(
+            ToolCall(
+                name="fhir_create",
+                arguments={"resource": observation | {"effectiveDateTime": "2027-01-03"}},
+            )
+        )
+        env.step(Submit(answer={}))
+        score = env.score()
+        assert score.value is not None and score.value < 0.5
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"category": "unregistered_document"}, "invalid asset manifest"),
+        ({"facts": {}}, "invalid asset manifest"),
+        ({"facts": {"reported": "2027-01-02"}}, "invalid structured facts"),
+        (
+            {"facts": {"reported": "2027-01-02", "specimen": "Skin biopsy", "diagnosis": "  "}},
+            "invalid structured facts",
+        ),
+    ],
+)
+def test_staging_rejects_missing_category_definition_or_facts(
+    bundles: tuple[Path, Path], tmp_path: Path, change: dict[str, Any], message: str
+) -> None:
+    public, _ = bundles
+    asset = _asset(public, 30, "pathology_report")
+    _manifest(public, [asset | change])
+    out = tmp_path / "stage"
+    with pytest.raises(ValueError, match=message):
+        stage_asset_tasks(*bundles, out)
+    assert not out.exists()
 
 
 def test_standard_public_ecgs_require_interpretation_without_intervention(
@@ -373,12 +482,20 @@ def test_standard_public_ecgs_require_interpretation_without_intervention(
     ecgs[-1]["facts"] = {key: value for key, value in ecgs[-1]["facts"].items() if key != "urgency"}
     _manifest(public, ecgs)
     out = tmp_path / "stage"
-    with pytest.raises(ValueError, match="Requested 2 standard public ECGs, but only 1 non-urgent"):
-        stage_asset_tasks(public, held_out, out, public_ecg_limit=2, public_ecg_standard_limit=2)
+    with pytest.raises(ValueError, match="urgent ECG assets cannot be staged as standard"):
+        stage_asset_tasks(
+            public,
+            held_out,
+            out,
+            config=AssetStageConfig(standard_asset_ids=frozenset({ecgs[0]["asset_id"]})),
+        )
     assert not out.exists()
 
     tasks = stage_asset_tasks(
-        public, held_out, out, public_ecg_limit=2, public_ecg_standard_limit=1
+        public,
+        held_out,
+        out,
+        config=AssetStageConfig(standard_asset_ids=frozenset({ecgs[-1]["asset_id"]})),
     )
     public_ecgs = {task.difficulty: task for task in tasks if task.split == "public"}
     assert public_ecgs.keys() == {"standard", "hard"}
@@ -420,22 +537,35 @@ def test_identity_overlay_never_reduces_png_bit_depth() -> None:
 
 
 @pytest.mark.parametrize("field", ["privacy_review", "clinical_review"])
-def test_bundle_review_controls(bundles: tuple[Path, Path], field: str) -> None:
+@pytest.mark.parametrize("status", ["pending", "rejected"])
+@pytest.mark.parametrize("synthetic_fixtures", [False, True])
+def test_bundle_review_controls(
+    bundles: tuple[Path, Path],
+    tmp_path: Path,
+    field: str,
+    status: str,
+    synthetic_fixtures: bool,
+) -> None:
     public, _ = bundles
     assets = json.loads((public / "manifest.json").read_text())["assets"]
-    assets[0][field]["status"] = "pending"
+    assets[0][field]["status"] = status
     _manifest(public, assets)
     with pytest.raises(ValueError, match="approved privacy and clinical reviews"):
+        stage_asset_tasks(*bundles, tmp_path / "stage", synthetic_fixtures=synthetic_fixtures)
+
+
+def test_bundle_requires_distinct_reviewers(bundles: tuple[Path, Path]) -> None:
+    public, _ = bundles
+    assets = json.loads((public / "manifest.json").read_text())["assets"]
+    assets[0]["clinical_review"]["reviewer"] = " FIXTURE-PRIVACY-REVIEWER "
+    _manifest(public, assets)
+    with pytest.raises(ValueError, match="reviewers must be distinct"):
         load_asset_bundle(public)
-    assert len(load_asset_bundle(public, synthetic_fixtures=True)) == len(assets)
-    assets[0][field]["status"] = "rejected"
-    _manifest(public, assets)
-    with pytest.raises(ValueError, match="approved privacy and clinical reviews"):
-        load_asset_bundle(public, synthetic_fixtures=True)
 
 
 @pytest.mark.parametrize(
-    "change", ["hash", "dimensions", "path", "metadata", "png_ending", "slot", "date_offset"]
+    "change",
+    ["hash", "dimensions", "path", "metadata", "png_ending", "slot", "dirty_slot", "date_offset"],
 )
 def test_bundle_integrity_controls(bundles: tuple[Path, Path], change: str) -> None:
     public, _ = bundles
@@ -459,6 +589,8 @@ def test_bundle_integrity_controls(bundles: tuple[Path, Path], change: str) -> N
         page["sha256"] = sha256(png).hexdigest()
     elif change == "slot":
         asset["identity_slots"][0]["bbox"][0] = -1
+    elif change == "dirty_slot":
+        asset["identity_slots"][0]["bbox"][3] = 80
     else:
         asset["date_offset_applied"] = 1
     _manifest(public, assets)
@@ -466,7 +598,7 @@ def test_bundle_integrity_controls(bundles: tuple[Path, Path], change: str) -> N
         load_asset_bundle(public)
 
 
-@pytest.mark.parametrize("overlap", ["group", "png"])
+@pytest.mark.parametrize("overlap", ["group", "asset", "png"])
 def test_public_and_held_out_cannot_overlap(
     bundles: tuple[Path, Path], tmp_path: Path, overlap: str
 ) -> None:
@@ -475,6 +607,8 @@ def test_public_and_held_out_cannot_overlap(
     right = json.loads((held_out / "manifest.json").read_text())["assets"][0]
     if overlap == "group":
         right["group_id"] = left["group_id"]
+    elif overlap == "asset":
+        right["asset_id"] = left["asset_id"]
     else:
         right["pages"][0] = left["pages"][0]
         file = left["pages"][0]["file"]
