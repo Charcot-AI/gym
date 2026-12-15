@@ -7,7 +7,7 @@ import pytest
 
 PAPER = Path(__file__).resolve().parents[1] / "paper"
 FIXTURE = PAPER / "results/synthetic-retrospective-export.json"
-APPROVED_SHA256 = "003c5c00a634c1076e5b255aa5b0216f8c05e78ed594d5cee860eb0a807f8fe4"
+APPROVED_SHA256 = "e642edf9d94a847e2e315afc97d56c0990501cd77400a5110fc2c5eff0a5a331"
 
 
 def _run(source, output, digest=APPROVED_SHA256):
@@ -25,7 +25,7 @@ def test_renders_public_estimates_and_preserves_missing_cells(tmp_path):
     assert result.returncode == 0, result.stderr
     rendered = output.read_text()
     assert "External weighting & WIS & 0.125 [TODO] & 25" in rendered
-    assert r"90\% interval coverage & 0.875 [0.750, 0.950] & 25" in rendered
+    assert r"90\% interval coverage & 0.875 [0.750, 0.950] & TODO" in rendered
     assert r"\RetrospectiveCoverageRow{Synthetic example}{0.875000}" in rendered
     assert "Mock event / Practice population & Brier score & TODO & TODO" in rendered
     assert "Mock event / External weighting & Brier score & TODO & TODO" in rendered

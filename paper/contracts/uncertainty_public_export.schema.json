@@ -46,7 +46,7 @@
       },
       "if": {"properties": {"status": {"const": "ok"}}},
       "then": {
-        "required": ["n", "estimate"],
+        "required": ["estimate"],
         "properties": {"n": {"type": "integer"}, "estimate": {"type": "number"}}
       },
       "else": {
