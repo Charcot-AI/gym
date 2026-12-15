@@ -1,56 +1,48 @@
-# Submissions
+# Submit reproducible model results
 
-## Submission policy
+Submit one complete, unmodified runner result for each model version. Include `summary.json`, `submission.json`, and `episodes.jsonl` for public runs. A reviewer must be able to reproduce the reported score from the benchmark revision, runner version, task actions, and model settings.
 
-Only publicly available models, through an API or published weights, are eligible.
-Submit one complete, unmodified runner result per model version; best-of-N runs
-and selectively omitted scored or unscored attempts are not accepted. Include
-`summary.json`, `submission.json`, and `episodes.jsonl` for public runs. Identify
-the exact model version, benchmark revision, and settings needed to reproduce
-the result with the runner version recorded in `summary.json`.
+## Meet the eligibility rules
 
-Each organization may submit up to 10 results in a rolling 30-day window,
-across all submitters and model versions. The limit is enforced during review,
-not by the CLI, because repeated probing can overfit the private split. Excess
-submissions are deferred until the limit permits review. Splitting submissions
-across accounts to evade the limit is not allowed.
+Only publicly available models, through an application programming interface (API) or published weights, are eligible. Report the exact model name and version, availability, run settings, submitter, organization, and date.
 
-Training and fine-tuning on the public split are allowed and must be declared in
-the submission metadata. The public canary does not disqualify a model. Training
-on private or held-out benchmark data, derivatives of that data, or anything
-carrying the private canary is prohibited.
+Training and fine-tuning on the public split are allowed and must be declared in the submission metadata. The public canary does not disqualify a model. Training on private or held-out benchmark data, derivatives of that data, or anything carrying the private canary is prohibited.
 
-Undeclared public-split training, prohibited training, unauthorized use or
-disclosure of held-out tasks or gold, tampering with the runner or results,
-irreproducible results, and rate-limit evasion are grounds for disqualification
-and removal from the leaderboard.
+Submit the full run for one model version. Do not cherry-pick successful attempts, choose the best result among repeated runs (`best-of-N`), or omit scored or unscored episodes. The summary and episode records must match the submitted model and settings.
 
-Only private-split results count toward leaderboard rankings. Private evaluations
-return aggregate scores, not task outputs or trajectories.
-The leaderboard lists each submission date and submitter.
-The leaderboard shows the submission count per organization.
+Undeclared public-split training, prohibited training, unauthorized use or disclosure of held-out tasks or gold, runner or result tampering, irreproducible results, and rate-limit evasion are grounds for disqualification and removal from the leaderboard.
 
-## Metadata
+## Respect the submission limit
 
-Add submission metadata beside `summary.json`:
+Each organization may submit up to 10 results in a rolling 30-day window across all submitters and model versions. Reviewers enforce this limit because repeated probing can overfit the private split; the command-line tool does not. Excess submissions are deferred until the limit permits review. Accounts under the same organization share the limit, and splitting submissions across accounts to evade the limit is prohibited.
 
-```json
-{
-  "submitter": "Example Submitter",
-  "organization": "Example Organization",
-  "submitted": "2026-10-01",
-  "availability": "api",
-  "trained_on_public_split": "yes"
-}
-```
+## Understand the leaderboard
 
-Write the metadata with the submission command. If the run already has a
-`submission.json`, move it aside first: the command does not overwrite it.
+Only private-split results count toward leaderboard rankings. Private evaluations return aggregate scores without task outputs or trajectories. The leaderboard lists the submission date and submitter and shows each organization's submission count.
+
+## Create submission metadata
+
+The evaluation command records submitter, organization, submission date, and availability. Public-split training declarations use `--trained-on-public-split` in the submission metadata. Create or update metadata for a completed run with `charcot-gym submission`; the example moves an existing `submission.json` to a guarded backup first:
 
 ```sh
-charcot-gym submission --out RUN_DIR --submitter SUBMITTER --organization ORGANIZATION --submitted YYYY-MM-DD --availability api --trained-on-public-split yes
+set -e
+RUN_DIR="runs/claims-text"
+test -d "$RUN_DIR"
+SUBMITTER="Researcher Name"
+ORGANIZATION="Research Organization"
+SUBMITTED="$(date +%F)"
+BACKUP="$HOME/$(basename "$RUN_DIR")-submission-original.json"
+if [ -f "$RUN_DIR/submission.json" ]; then
+  test ! -e "$BACKUP"
+  mv "$RUN_DIR/submission.json" "$BACKUP"
+fi
+charcot-gym submission \
+  --out "$RUN_DIR" \
+  --submitter "$SUBMITTER" \
+  --organization "$ORGANIZATION" \
+  --availability api \
+  --trained-on-public-split yes \
+  --submitted "$SUBMITTED"
 ```
 
-Use `--trained-on-public-split yes` or `--trained-on-public-split no` to declare
-public-split training. The flag is optional for compatibility with older runs;
-reviewers check the declaration.
+The run summary records the model identifier, settings, and runner version; use the complete model identifier to retain its version. Use `api`, `weights`, or `unreleased` for the model's availability; unreleased models are not ranked. Set `--trained-on-public-split` to `yes` or `no`; the command accepts the field as optional, while policy requires a declaration for public-split training.
