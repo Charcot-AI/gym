@@ -52,6 +52,9 @@ _RESULT_VERB = r"(?:present|observed|measured|detected|found)"
 _CURRENT_OBSERVATION = re.compile(
     rf"^ *(?:it )?{_RESULT_VERB} (?:repeat testing )?{_CURRENT_TIME}\b"
 )
+_CURRENT_PANEL_OBSERVATION = re.compile(
+    r"^ *(?:today s|current|repeat) (?:panel|test) (?:shows?|showed|reports?|reported)\b"
+)
 _RETRACTION = r"(?:(?:charting |recording )?error|erroneous|spurious|artifact|mislabeled)"
 _MEASUREMENT = (
     rf"(?:(?P<comparator>{_MEASUREMENT_COMPARATOR}) )?"
@@ -270,7 +273,7 @@ def _without_hypothetical_mentions(clause: str, raw: str, mention: str) -> str:
             return ""
         return match[0]
 
-    return re.sub(rf"\b{mention}\b", replacement, clause)
+    return re.sub(rf"\b{mention}(?!\w)", replacement, clause)
 
 
 def _historical_replacement(
@@ -278,19 +281,22 @@ def _historical_replacement(
 ) -> str:
     following = clause[match.end() :] or next_clause
     current = _CURRENT_OBSERVATION.match(following)
-    if current:
-        tail = following[current.end() :]
+    observation = current or _CURRENT_PANEL_OBSERVATION.match(following)
+    if observation:
+        tail = following[observation.end() :]
         if re.search(rf"(?:^ |\bas ){_RETRACTION}\b", tail):
             return ""
         measured = _CURRENT_MEASUREMENT.match(tail)
         expected = _CITED_MEASUREMENT.search(term)
-        if measured and (
-            not expected
-            or float(measured["value"]) != float(expected["value"])
-            or measured["unit"] != expected["unit"]
-            or measured["comparator"] != expected["comparator"]
-        ):
-            return ""
+        if measured:
+            if (
+                not expected
+                or float(measured["value"]) != float(expected["value"])
+                or (measured["unit"] is not None and measured["unit"] != expected["unit"])
+                or measured["comparator"] != expected["comparator"]
+            ):
+                return ""
+            return term
     return term if match["current"] or current else ""
 
 
@@ -319,7 +325,7 @@ def _denies_finding(clause: str, term: str) -> bool:
             rf"\b(?:(?:no|not|never|without) {mention}|"
             rf"{mention}(?: {_CURRENT_TIME})?(?: it)? (?:not|never) "
             rf"(?:{_RESULT_VERB}|{_CURRENT_TIME})|"
-            rf"{mention}(?: {_RESULT_VERB})?(?: {_CURRENT_TIME})?(?: as)? {_RETRACTION})\b",
+            rf"{mention}(?: {_RESULT_VERB})?(?: {_CURRENT_TIME})?(?: as)? {_RETRACTION})(?!\w)",
             clause,
         )
     )
@@ -343,7 +349,7 @@ def _finding_matches(text: str, value: str) -> bool:
             if any(_denies_finding(clause, term) for clause in scoped):
                 return False
     return any(
-        re.search(rf"\b{_finding_pattern(term)}\b", clause)
+        re.search(rf"\b{_finding_pattern(term)}(?!\w)", clause)
         for term in {full, result} - {""}
         for clause in scoped
     ) or (scoped == clauses and _mentions(_fact_terms(text), full))
