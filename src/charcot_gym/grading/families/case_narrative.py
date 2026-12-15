@@ -236,19 +236,23 @@ def _plan_targets(case: ClinicalCase, assessment: Mapping[str, Any]) -> list[tup
     plans.extend(item.model_dump() for item in case.gold.plan)
     targets: list[tuple[str, str]] = []
     for item in plans:
-        text = _words(item.get("text"))
+        raw = item.get("text")
         code = mapping(item.get("code"))
-        action, _, subject = text.partition(" ")
-        target = re.split(r"\b(?:and|after|before|for|in|once|until|at|during|to|with)\b", subject)[
-            0
-        ]
-        names = {_words(code.get("display")), _words(code.get("code")), target.strip()} - {""}
-        if not re.fullmatch(rf"{_DIRECTIVE}|discontinue|avoid|restart", action):
-            names.discard(target.strip())
-        if text:
-            names.add(text)
-        targets.extend((action, name) for name in names)
+        # A plan may state its rationale and its action in separate sentences.
+        for part in _CLAUSES.split(raw) if isinstance(raw, str) else [""]:
+            targets.extend(_clause_targets(_words(part), code))
     return targets
+
+
+def _clause_targets(text: str, code: Mapping[str, Any]) -> list[tuple[str, str]]:
+    action, _, subject = text.partition(" ")
+    target = re.split(r"\b(?:and|after|before|for|in|once|until|at|during|to|with)\b", subject)[0]
+    names = {_words(code.get("display")), _words(code.get("code")), target.strip()} - {""}
+    if not re.fullmatch(rf"{_DIRECTIVE}|discontinue|avoid|restart", action):
+        names.discard(target.strip())
+    if text:
+        names.add(text)
+    return [(action, name) for name in names]
 
 
 def _wrong_plan(case: ClinicalCase, assessment: Mapping[str, Any], clauses: list[str]) -> bool:
