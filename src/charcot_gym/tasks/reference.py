@@ -892,6 +892,10 @@ def _acute_case_turns(case: ClinicalCase) -> list[OracleTurn]:
             else "Continue ECG monitoring."
         ),
     }
+    findings = [
+        {"text": case.gold.diagnosis.display or case.gold.diagnosis.code, "facts": [fact.id]}
+        for fact in visual
+    ]
     plan = [
         item.model_dump(mode="json", include={"kind", "text", "code"}, exclude_none=True)
         for item in case.gold.plan
@@ -906,7 +910,14 @@ def _acute_case_turns(case: ClinicalCase) -> list[OracleTurn]:
         OracleTurn([ToolCall(name="record_assessment", arguments=assessment), *acquisition]),
         *waits,
         OracleTurn([*interventions, ToolCall(name="record_assessment", arguments=confirmed)]),
-        OracleTurn([ToolCall(name="record_assessment", arguments=confirmed | {"plan": plan})]),
+        OracleTurn(
+            [
+                ToolCall(
+                    name="record_assessment",
+                    arguments=confirmed | {"findings": findings, "plan": plan},
+                )
+            ]
+        ),
     ]
 
 
