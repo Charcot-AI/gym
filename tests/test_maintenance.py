@@ -34,7 +34,7 @@ def test_public_task_ids_gold_and_seeds_match_snapshot():
     ]
     encoded = json.dumps(snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     assert hashlib.sha256(encoded.encode()).hexdigest() == (
-        "2adadeb5167052f8a1325f631eb224cdcfd69260c7953347324bd0a950845300"
+        "e1127c7d7f0b2236d4e45970173b66f9dcaf52638efa0574265fe028b7bac952"
     )
 
 
