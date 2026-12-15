@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from functools import partial
 from typing import Any
 
 from charcot_gym.grading.families.common import as_list, mapping
@@ -30,8 +31,12 @@ _DIAGNOSIS_DENIAL = (
     r"not(?: (?:consistent with|suggestive of|due to))?|"
     r"exclude[ds]?|refute[ds]?|rule[ds]? out|negative for"
 )
+_DIAGNOSIS_NOUN = r"(?:a |the )?(?:(?:true|correct|actual|right|real) )?diagnosis"
 _DIAGNOSIS_EXCLUSION = (
-    r"absent|excluded|refuted|ruled out|unlikely|not (?:present|confirmed|supported|likely)"
+    r"absent|excluded|refuted|ruled out|not (?:present|confirmed|supported)|"
+    rf"not {_DIAGNOSIS_NOUN}|"
+    rf"(?:unlikely|less likely|not likely|doubtful)"
+    rf"(?: to be (?:present|{_DIAGNOSIS_NOUN})\b|(?! (?:to|that)\b))"
 )
 _DIAGNOSIS = r"(?:diagnosis(?: is| of)?|working hypothesis|confirmed|most likely|consistent with)"
 _DIRECTIVE = (
@@ -45,7 +50,31 @@ _QUALIFIER = re.compile(r"\b(?:of unspecified site|unspecified)\b", re.IGNORECAS
 _DISPLAY_SUFFIX = re.compile(r",|\bwith\b", re.IGNORECASE)
 _OPPOSITE_QUALIFIERS = (("rapid", "slow"), ("acute", "chronic"))
 _LAB_CONTEXT = re.compile(r"\(reference[^()]*\)|,\s*sample\b[^.,;]*", re.IGNORECASE)
-_FACT_TOKEN = re.compile(r"[a-z]+|\d+(?:\.\d+)?")
+_MEASUREMENT_NUMBER = r"\d+(?:\.\d+)?"
+_MEASUREMENT_COMPARATOR = r"[<>]=?|[≤≥=]"
+_MEASUREMENT_UNIT = r"[a-z]+(?:/[a-z]+)?|%"
+_FACT_TOKEN = re.compile(rf"{_MEASUREMENT_NUMBER}|{_MEASUREMENT_COMPARATOR}|{_MEASUREMENT_UNIT}")
+_CURRENT_TIME = r"(?:today s (?:panel|test)|current (?:panel|test)|today|currently|now)"
+_PRIOR_RESULT = r"(?:prior|previous|earlier) (?:panel|test|result)"
+_RESULT_VERB = r"(?:present|observed|measured|detected|found)"
+_CURRENT_OBSERVATION = re.compile(
+    rf"^ *(?:it )?{_RESULT_VERB} (?:repeat testing )?{_CURRENT_TIME}\b"
+)
+_CURRENT_PANEL_OBSERVATION = re.compile(
+    r"^ *(?:today s|current|repeat) (?:panel|test) (?:shows?|showed|reports?|reported)\b"
+)
+_RETRACTION = r"(?:(?:charting |recording )?error|erroneous|spurious|artifact|mislabeled)"
+_MEASUREMENT = (
+    rf"(?:(?P<comparator>{_MEASUREMENT_COMPARATOR}) )?"
+    rf"(?P<value>{_MEASUREMENT_NUMBER})\b(?: (?P<unit>{_MEASUREMENT_UNIT})(?![a-z/]))?"
+)
+_CURRENT_MEASUREMENT = re.compile(
+    rf"^ (?:repeat testing )?(?:be )?(?:just |only |about |approximately )*{_MEASUREMENT}"
+)
+_CITED_MEASUREMENT = re.compile(rf"(?<!\S){_MEASUREMENT}")
+_CONDITIONAL_PREFIX = re.compile(r"\bif\b")
+_INVERTED_CONDITION = re.compile(r"^\s*(?:were|should it)\b", re.IGNORECASE)
+_CONDITIONAL_PREDICATE = re.compile(rf"^(?: {_CURRENT_TIME})? would (?:be|have been)\b")
 _FACT_FILLERS = {
     "a",
     "an",
@@ -271,25 +300,104 @@ def _fact_terms(text: str) -> str:
     )
 
 
+def _finding_pattern(term: str) -> str:
+    number = re.search(r" (?=\d)", term)
+    if number:
+        index = number.start()
+        return rf"{re.escape(term[:index])}(?: {_CURRENT_TIME})?{re.escape(term[index:])}"
+    return re.escape(term)
+
+
+def _without_hypothetical_mentions(clause: str, raw: str, mention: str) -> str:
+    def replacement(match: re.Match[str]) -> str:
+        if (
+            _INVERTED_CONDITION.match(raw)
+            or _CONDITIONAL_PREFIX.search(clause, 0, match.start())
+            or _CONDITIONAL_PREDICATE.match(clause[match.end() :])
+        ):
+            return ""
+        return match[0]
+
+    return re.sub(rf"\b{mention}(?!\w)", replacement, clause)
+
+
+def _historical_replacement(
+    match: re.Match[str], *, clause: str, next_clause: str, term: str
+) -> str:
+    following = clause[match.end() :] or next_clause
+    current = _CURRENT_OBSERVATION.match(following)
+    observation = current or _CURRENT_PANEL_OBSERVATION.match(following)
+    if observation:
+        tail = following[observation.end() :]
+        if re.search(rf"(?:^ |\bas ){_RETRACTION}\b", tail):
+            return ""
+        measured = _CURRENT_MEASUREMENT.match(tail)
+        expected = _CITED_MEASUREMENT.search(term)
+        if measured:
+            if (
+                not expected
+                or float(measured["value"]) != float(expected["value"])
+                or (measured["unit"] is not None and measured["unit"] != expected["unit"])
+                or measured["comparator"] != expected["comparator"]
+            ):
+                return ""
+            return term
+    return term if match["current"] or current else ""
+
+
+def _without_historical_denials(clauses: list[str], term: str) -> list[str]:
+    mention = _finding_pattern(term)
+    historical = re.compile(
+        rf"\b{mention}(?: (?P<current>{_CURRENT_TIME}))?(?: it)? "
+        rf"(?:not|never) (?:{_RESULT_VERB} )?{_PRIOR_RESULT}\b"
+    )
+    scoped = []
+    for index, clause in enumerate(clauses):
+        next_clause = clauses[index + 1] if index + 1 < len(clauses) else ""
+        scoped.append(
+            historical.sub(
+                partial(_historical_replacement, clause=clause, next_clause=next_clause, term=term),
+                clause,
+            )
+        )
+    return scoped
+
+
+def _denies_finding(clause: str, term: str) -> bool:
+    mention = _finding_pattern(term)
+    return bool(
+        re.search(
+            rf"\b(?:(?:no|not|never|without) {mention}|"
+            rf"{mention}(?: {_CURRENT_TIME})?(?: it)? (?:not|never) "
+            rf"(?:{_RESULT_VERB}|{_CURRENT_TIME})|"
+            rf"{mention}(?: {_RESULT_VERB})?(?: {_CURRENT_TIME})?(?: as)? {_RETRACTION})(?!\w)",
+            clause,
+        )
+    )
+
+
 def _finding_matches(text: str, value: str) -> bool:
     full = _fact_terms(value)
     # Reference intervals and specimen notes are not the measured result.
     result = _fact_terms(_LAB_CONTEXT.sub(" ", value))
-    clauses = [_fact_terms(part) for part in _CLAUSES.split(text)]
-    for term in {full, result} - {""}:
-        mention = re.escape(term)
-        if any(
-            re.search(
-                rf"\b(?:(?:no|not|never|without) {mention}|"
-                rf"{mention} (?:not|never) (?:observed|measured|detected|found))\b",
-                clause,
-            )
-            for clause in clauses
-        ):
-            return False
-    if _mentions(_fact_terms(text), full):
-        return True
-    return any(_mentions(clause, result) for clause in clauses)
+    parts = _CLAUSES.split(text)
+    clauses = [_fact_terms(part) for part in parts]
+    scoped = clauses
+    for term in dict.fromkeys((full, result)):
+        if term:
+            mention = _finding_pattern(term)
+            scoped = [
+                _without_hypothetical_mentions(clause, raw, mention)
+                for raw, clause in zip(parts, scoped, strict=True)
+            ]
+            scoped = _without_historical_denials(scoped, term)
+            if any(_denies_finding(clause, term) for clause in scoped):
+                return False
+    return any(
+        re.search(rf"\b{_finding_pattern(term)}(?!\w)", clause)
+        for term in {full, result} - {""}
+        for clause in scoped
+    ) or (scoped == clauses and _mentions(_fact_terms(text), full))
 
 
 def narrative_consistent(
