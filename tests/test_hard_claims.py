@@ -23,7 +23,7 @@ from quality import (
 from charcot_gym import ClinicalEnv, Submit, Task, ToolCall, load_tasks
 from charcot_gym.domain.claims import _normalize_ndc
 from charcot_gym.grading import GRADERS
-from charcot_gym.grading.families.claims import _ndc_reporting_matches
+from charcot_gym.grading.families.claims import _ndc_reporting_matches, claims_source_reads
 from charcot_gym.surfaces import clinical_tools, document_inbox, fhir_tools, payer_portal
 from charcot_gym.terminology import (
     NDC_SYSTEM_URI,
@@ -91,6 +91,13 @@ def document(task: Task, title: str) -> tuple[dict[str, Any], str]:
 def oracle_claim_score(task: Task) -> Any:
     environment = ClinicalEnv([task])
     environment.reset(task.id)
+    for name, arguments in claims_source_reads(task):
+        if name == "fhir_read":
+            environment.step(
+                ToolCall(
+                    name="fhir_search", arguments={"resource_type": arguments["resource_type"]}
+                )
+            )
     patient_id = task.gold["patient_id"]
     listed = environment.step(
         ToolCall(name="inbox_list", arguments={"patient_id": patient_id})
@@ -191,13 +198,15 @@ def test_authorization_task_code_text_is_exact_after_strip() -> None:
     task = next(task for task in hard_claims() if "pa_balance" in task.metadata["packs"])
     expected_task = task.gold["authorization_task"]
     assert expected_task["code"]["text"] == "Authorization update"
+    _, trajectory = oracle_claim_score(task)
+    events = [entry.model_dump(mode="json") for entry in trajectory.entries]
 
     def score_with_code_text(text: str) -> float:
         authorization_task = deepcopy(expected_task)
         authorization_task["code"]["text"] = text
         final_state = deepcopy(task.initial_state)
         final_state["entry"].append({"resource": authorization_task})
-        return GRADERS.grade(task, final_state, None, []).value
+        return GRADERS.grade(task, final_state, None, events).value
 
     assert score_with_code_text("  AUTHORIZATION UPDATE \t") == 1.0
     assert score_with_code_text("Authorization update for the authorization team") == 0.0
