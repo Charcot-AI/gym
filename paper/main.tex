@@ -55,7 +55,48 @@ performance and the effect of simulator calibration with clinical
 aggregates remain unmeasured.
 \end{abstract}
 
-\begin{figure}[!h]
+\begin{figure}[!ht]
+  \centering
+  \begin{tikzpicture}[x=.042cm,y=1.55cm,font=\sffamily\small,text=gymInk]
+    \draw[->] (-168,6.2) -- (113,6.2) node[right] {};
+    \draw[->] (-168,6.2) -- (-168,7.85) node[above,anchor=west] {HbA1c (\%)};
+    \foreach \value in {6.5,7,7.5} {
+      \node[left] at (-168,\value) {\value};
+      \draw[gymInk!15] (-168,\value) -- (110,\value);
+    }
+    \foreach \day in {-150,-90,-30,0,30,90}
+      \node[below] at (\day,6.2) {\day};
+    \node[below] at (-27,5.99) {Days from forecast cutoff};
+    \draw[dashed,gymInk!75] (0,6.2) -- (0,7.78)
+      node[above] {Forecast cutoff};
+    \node at (-91,7.49) {Prior measurements};
+    \newcommand{\ForecastHistory}[1]{%
+      \draw[semithick,gymInk] plot[mark=*,mark size=1.7pt] coordinates {#1};}
+    \newcommand{\ForecastIntervals}[6]{%
+      \draw[gymBlue!55!gymInk,line width=22pt] (#1,#2) -- (#1,#6);
+      \draw[gymBlue!25!gymInk,line width=12pt] (#1,#3) -- (#1,#5);
+      \draw[gymInk,semithick] ([xshift=-6pt]#1,#4) -- ([xshift=6pt]#1,#4);
+      \node[left] at ([xshift=-11pt]#1,#6) {90\% interval};
+      \node[left] at ([xshift=-11pt]#1,#5) {50\% interval};
+      \node[left] at ([xshift=-11pt]#1,#4) {Median};}
+    \newcommand{\ForecastObserved}[2]{%
+      \node[inner sep=1pt,font=\large,text=gymInk] at (#1,#2) {$\blacklozenge$};
+      \node[right] at ([xshift=5pt]#1,#2) {Observed};}
+    \input{forecast-example.tex}
+  \end{tikzpicture}
+  \caption{What a forecast is scored against: one simulated patient's
+  glycated hemoglobin (HbA1c, in percent). Dots show measurements available
+  at or before the cutoff (dashed line). The simulator's reference
+  distribution gives the median (short line) and central 50\% and 90\%
+  prediction intervals (25th--75th and 5th--95th percentiles).
+  The diamond is the simulated follow-up result; it lies on the upper
+  edge of the narrower interval. This example illustrates scoring and is not a model
+  comparison or evidence of calibration. Layout inspired by
+  Figure~1 of \citet{braun2026epicl}.}
+  \label{fig:forecast-example}
+\end{figure}
+
+\begin{figure}[!ht]
   \centering
   \begin{tikzpicture}[
     card/.style={draw=gymInk,rounded corners=3pt,minimum height=0.84cm,
@@ -63,9 +104,9 @@ aggregates remain unmeasured.
     edge/.style={-{Stealth[length=2mm]},draw=gymInk,semithick},
     heading/.style={anchor=west,font=\sffamily\scriptsize\bfseries,text=gymInk}]
     \node[card,fill=gymMint,minimum width=2.27cm] (simulation) at (-0.15,1.91)
-      {\textbf{Simulation}\\Synthetic data};
+      {\textbf{Simulation}\\Synthetic outcomes};
     \node[card,fill=gymBlue,minimum width=2.27cm] (retrospective) at (2.25,1.91)
-      {\textbf{Retrospective}\\Clinical records};
+      {\textbf{Retrospective}\\Observed outcomes};
     \node[card,fill=black!4,minimum width=2.27cm] (prospective) at (4.65,1.91)
       {\textbf{Prospective}\\Silent evaluation};
     \node[card,fill=black!4,minimum width=2.27cm] (supervised) at (7.05,1.91)
@@ -79,8 +120,8 @@ aggregates remain unmeasured.
     \node[heading] at (-1.31,0.68) {RETROSPECTIVE EVALUATION};
     \node[card,fill=gymBlue] (ehr) at (0,0) {\textbf{Secure research}\\\textbf{environment}\\Patient records};
     \node[card,fill=gymAmber] (cutoff) at (3.1,0) {\textbf{At the cutoff}\\Patient and cohort\\forecast targets};
-    \node[card,fill=gymBlue] (predict) at (6.2,0) {\textbf{Comparators}\\LLMs, Chronos-3, Timestral,\\EpICL and baselines};
-    \node[card,fill=gymMint] (score) at (9.3,0) {\textbf{Shared scoring}\\Against later outcomes};
+    \node[card,fill=gymBlue] (predict) at (6.2,0) {\textbf{Models and baselines}\\Make forecasts};
+    \node[card,fill=gymMint] (score) at (9.3,0) {\textbf{Score forecasts}\\Against later outcomes};
     \draw[edge] (ehr) -- (cutoff);
     \draw[edge] (cutoff) -- (predict);
     \draw[edge] (predict) -- (score);
@@ -94,11 +135,12 @@ aggregates remain unmeasured.
     \draw[edge] (epicl) -- (heldout);
     \draw[edge,dashed] (ehr.south east) -- ++(0,-0.24) -| (dp.north);
   \end{tikzpicture}
-  \caption{The study covers simulation and retrospective evaluation
-  (colored boxes). The other boxes describe future work. The dashed
-  arrow shows how the protocol uses approved differentially private
-  aggregates to calibrate the simulator. The reported EpICL experiments
-  use a synthetic training prior and do not use clinical aggregates.}
+  \caption{Two evaluations precede any use in clinical care.
+  The upper row places simulation and retrospective testing before future
+  clinical stages (gray). The lower rows show how forecasts are tested
+  on synthetic or observed outcomes. The dashed arrow marks the protocol
+  for calibrating the simulator with approved differentially private
+  summaries; the reported simulation experiments do not use them.}
   \label{fig:workflow}
 \end{figure}
 
@@ -272,16 +314,21 @@ twelve rows but trailed Bayesian at the shortest context; we dropped that
 
 \begin{table}[ht]
   \centering
-  \caption{Change from the Bayesian baseline in simulation:
-  relative WIS change (lower is better) and width-matched coverage
-  change in percentage points (pp). The shortest context is outside
-  the prespecified success criteria. See the
+  \caption{Fine-tuned EpICL lowers the weighted interval score in every
+  synthetic replicate shown. Each cell compares with the Bayesian
+  baseline: relative change in weighted interval score (WIS; lower is
+  better), then change in coverage at matched interval widths in
+  percentage points (pp; positive means more outcomes covered).
+  All seven runs lower the score at each history length. Bold marks the
+  largest reduction; \(\dagger\) marks the history outside the prespecified
+  success criteria. The paired analysis bootstraps test seed groups;
+  cells show point estimates, not confidence intervals. See the
   \href{https://github.com/Charcot-AI/gym/blob/afdba8eb22f2286a5e2252816b86986e7b132607/docs/epicl-finetune.md\#replicates}{replicate record}.}
   \label{tab:epicl-replicates}
   \small
   \begin{tabular}{@{}lrrrr@{}}
     \toprule
-    Checkpoint & Seed & 3 rows & 6 rows & 12 rows \\
+    Model size & Training seed & 3 prior rows\(^{\dagger}\) & 6 prior rows & 12 prior rows \\
     \midrule
     \EpICLTable
     \bottomrule
@@ -295,59 +342,24 @@ before corrections to the benchmark. We do not pool those scores
 with the later study.
 The later simulation study covers partial runs of the main models and omits
 the baselines and a separate preliminary Grok run. Episodes contributing to each
-mean differ by model and metric (Figure~\ref{fig:synthetic-forecasts},
-Table~\ref{tab:synthetic-scores}). These means do not establish a
+mean differ by model and metric (Table~\ref{tab:synthetic-scores}).
+These means do not establish a
 ranking on shared cases.
-\begin{figure}[ht]
-  \centering
-  \begin{tikzpicture}[y=-0.35cm,font=\sffamily\scriptsize,text=gymInk]
-    \node[anchor=west,font=\sffamily\small\bfseries] at (0,0)
-      {Clinical forecasts on synthetic data};
-    \node[anchor=west] at (0,1) {Model};
-    \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (3.1,1) {Brier loss};
-    \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (7.7,1) {Interval coverage};
-    \foreach \tick in {0.0,0.1,0.2,0.3} {
-      \draw[gymInk!18] ({3.1+10*\tick},1.5) -- ({3.1+10*\tick},\RoneBottom);
-      \node[anchor=north] at ({3.1+10*\tick},\RoneBottom) {\tick};
-    }
-    \foreach \tick/\label in {0/0,0.25/25,0.5/50,0.75/75,1/100} {
-      \draw[gymInk!18] ({7.7+3.6*\tick},1.5) -- ({7.7+3.6*\tick},\RoneBottom);
-      \node[anchor=north] at ({7.7+3.6*\tick},\RoneBottom) {\label\%};
-    }
-    \newcommand{\RoneModel}[2]{\node[anchor=west] at (0,#1) {#2};}
-    \newcommand{\RoneBrier}[2]{%
-      \if\relax\detokenize{#2}\relax
-        \node[anchor=west,fill=white,inner sep=1pt] at (3.1,#1) {Unavailable};
-      \else
-        \draw[gymInk!55] (3.1,#1) -- ({3.1+10*#2},#1);
-        \fill[gymInk] ({3.1+10*#2},#1) circle[radius=1.5pt];
-      \fi}
-    \newcommand{\RoneCoverage}[2]{%
-      \if\relax\detokenize{#2}\relax
-        \node[anchor=west,fill=white,inner sep=1pt] at (7.7,#1) {Unavailable};
-      \else
-        \draw[gymInk!55] (7.7,#1) -- ({7.7+3.6*#2},#1);
-        \fill[gymInk] ({7.7+3.6*#2},#1) circle[radius=1.5pt];
-      \fi}
-    \RonePlot
-  \end{tikzpicture}
-  \caption{Clinical forecasts from the later simulation study. Each dot is the
-  mean over valid episodes for that metric; the line starts at zero.
-  Clinical Brier loss and initial-interval coverage are expectations
-  under the simulator. The results do not include confidence intervals.}
-  \label{fig:synthetic-forecasts}
-\end{figure}
 
 \begin{table}[ht]
   \centering\small
-  \caption{Mean scores from partial runs in the later simulation study. Parentheses give the
-  number of episodes behind each mean. We score pharmaceutical
-  coverage against simulated outcomes and average cohort endpoints
-  within episodes. A dash means no episode contributed.}
+  \caption{The later synthetic runs measured different sets of episodes.
+  Each cell gives the mean and the number of contributing episodes in
+  parentheses; \emph{None} means no episode contributed. Lower Brier score
+  means less probability forecast error. Interval coverage is shown as a
+  proportion of outcomes inside the initial forecast intervals and
+  should be close to the nominal level. Drug forecast
+  coverage uses simulated outcomes, with cohort endpoints averaged
+  within each episode. This comparison does not rank models.}
   \label{tab:synthetic-scores}
   \begin{tabular}{@{}lcccl@{}}
     \toprule
-    Model & Clinical Brier & Clinical coverage & Pharma coverage & Run \\
+    Model & Clinical Brier score & Clinical coverage & Drug coverage & Run status \\
     \midrule
     \RoneTable
     \bottomrule
@@ -617,7 +629,9 @@ outcomes, without changing care.
 
 \begin{table}[!ht]
   \centering\small
-  \caption{Analyses and release checks still to complete.}
+  \caption{What remains before reporting clinical performance.
+  The rows separate work still needed on synthetic data from clinical
+  evaluation and the checks required to publish its results.}
   \label{tab:study-status}
   \begin{tabularx}{\linewidth}{@{}lX@{}}
     \toprule

@@ -35,6 +35,7 @@ def test_display_reads_committed_epicl_replicates(tmp_path):
         r" & \(-13.8\%\) (\(+3.3\) pp) \\"
     )
     assert rows[-1] == (
-        r"Large & 3 & \(-13.1\%\) (\(+2.8\) pp) & \(-19.0\%\) (\(+6.4\) pp)"
-        r" & \(-14.4\%\) (\(+2.5\) pp) \\"
+        r"Large & 3 & {\boldmath \(-13.1\%\)} (\(+2.8\) pp) & \(-19.0\%\) (\(+6.4\) pp)"
+        r" & {\boldmath \(-14.4\%\)} (\(+2.5\) pp) \\"
     )
+    assert r"{\boldmath \(-23.1\%\)}" in rows[1]

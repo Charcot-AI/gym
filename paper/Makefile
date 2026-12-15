@@ -4,7 +4,9 @@ BUNDLE := build/arxiv-source.tar.gz
 R1_DISPLAY := build/r1-display.tex
 EPICL_DISPLAY := build/epicl-display.tex
 RETROSPECTIVE_DISPLAY := build/retrospective-display.tex
-DISPLAY := $(R1_DISPLAY) $(EPICL_DISPLAY) $(RETROSPECTIVE_DISPLAY)
+FORECAST_EXAMPLE := build/forecast-example.tex
+FORECAST_TASK := ../src/charcot_gym/tasks/clinical_uncertainty/clinical-uncertainty-public-v2-017.json
+DISPLAY := $(R1_DISPLAY) $(EPICL_DISPLAY) $(RETROSPECTIVE_DISPLAY) $(FORECAST_EXAMPLE)
 PAPER_PYTHON ?= python3
 
 .PHONY: all arxiv bundle clean force-retrospective
@@ -25,6 +27,10 @@ $(R1_DISPLAY): r1_display.py build/synthetic-forecasts.json
 
 $(EPICL_DISPLAY): epicl_display.py build/synthetic-epicl.json
 	python3 $^ $@ --aggregate
+
+$(FORECAST_EXAMPLE): forecast_example.py $(FORECAST_TASK)
+	mkdir -p build
+	python3 $^ $@
 
 $(RETROSPECTIVE_DISPLAY): retrospective_display.py aggregate_results.py uncertainty_export_contract.py contracts/uncertainty_public_export.schema.json force-retrospective
 	mkdir -p build
