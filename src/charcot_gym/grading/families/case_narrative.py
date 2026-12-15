@@ -8,6 +8,7 @@ from typing import Any
 
 from charcot_gym.grading.families.common import as_list, mapping
 from charcot_gym.task import CaseCode, ClinicalCase
+from charcot_gym.terminology import ICD10CM_SYSTEM_URI
 
 NARRATIVE_GATE = "consistent_narrative"
 _CLAUSES = re.compile(
@@ -23,6 +24,9 @@ _DIRECTIVE = (
 )
 _STOP = {"stop", "hold", "withhold", "discontinue", "avoid"}
 _START = {"start", "give", "administer", "continue", "resume", "restart"}
+_PARENTHETICAL = re.compile(r"\(([^()]*)\)")
+_QUALIFIER = re.compile(r"\b(?:of unspecified site|unspecified)\b", re.IGNORECASE)
+_DISPLAY_SUFFIX = re.compile(r",|\bwith\b", re.IGNORECASE)
 
 
 def _words(text: Any) -> str:
@@ -34,7 +38,21 @@ def _mentions(text: str, phrase: str) -> bool:
 
 
 def _labels(code: CaseCode) -> set[str]:
-    return {_words(code.code), _words(code.display.removesuffix(", unspecified"))} - {""}
+    bare_display = _PARENTHETICAL.sub(" ", code.display)
+    labels = {code.code, code.display, bare_display}
+    if code.system == ICD10CM_SYSTEM_URI:
+        compact = code.code.replace(".", "")
+        labels.update((compact, f"{compact[:3]}.{compact[3:]}"))
+    for display in (code.display, bare_display):
+        unqualified = _QUALIFIER.sub(" ", display)
+        labels.add(unqualified)
+        labels.add(_DISPLAY_SUFFIX.split(unqualified, maxsplit=1)[0])
+    labels.update(
+        term
+        for term in _PARENTHETICAL.findall(code.display)
+        if re.fullmatch(r"[A-Z][A-Z0-9]{1,}", term)
+    )
+    return {_words(label) for label in labels} - {""}
 
 
 def _diagnostic_labels(
