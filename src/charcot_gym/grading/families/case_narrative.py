@@ -89,10 +89,11 @@ def _opposite_labels(code: CaseCode, labels: set[str]) -> set[str]:
     opposites = set()
     for pair in _OPPOSITE_QUALIFIERS:
         for qualifier, opposite in (pair, pair[::-1]):
-            if not _mentions(display, qualifier):
+            affirmed = rf"(?<!without )\b{qualifier}\b"
+            if not re.search(affirmed, display):
                 continue
-            opposites.add(re.sub(rf"\b{qualifier}\b", opposite, display))
-            suffix = re.search(rf"\b(?:with|without) {qualifier} .+", display)
+            opposites.add(re.sub(affirmed, opposite, display))
+            suffix = re.search(rf"\bwith {qualifier} .+", display)
             if suffix:
                 tail = re.sub(rf"\b{qualifier}\b", opposite, suffix[0], count=1)
                 opposites.update(f"{label} {tail}" for label in labels)
@@ -128,12 +129,30 @@ def _negated(clause: str, label: str) -> bool:
     )
 
 
-def _diagnosis_negated(clause: str, label: str) -> bool:
+def _diagnosis_denial_pattern(label: str) -> str:
     term = re.escape(label)
-    return bool(
-        re.search(rf"\b(?:{_DIAGNOSIS_DENIAL})(?: a| an| the)? {term}\b", clause)
-        or re.search(rf"\b{term} (?:is |was |has been )?(?:{_DIAGNOSIS_EXCLUSION})\b", clause)
+    return (
+        rf"\b(?:(?:{_DIAGNOSIS_DENIAL})(?: a| an| the)? {term}|"
+        rf"{term} (?:is |was |has been )?(?:{_DIAGNOSIS_EXCLUSION}))\b"
     )
+
+
+def _diagnosis_negated(clause: str, label: str) -> bool:
+    return bool(re.search(_diagnosis_denial_pattern(label), clause))
+
+
+def _without_denied_opposites(clause: str, opposites: set[str]) -> str:
+    for label in sorted(opposites, key=lambda label: (-len(label), label)):
+        clause = re.sub(_diagnosis_denial_pattern(label), " ", clause)
+    return clause.strip()
+
+
+def _diagnosis_clauses(text: str, opposites: set[str]) -> list[str]:
+    return [_without_denied_opposites(_words(part), opposites) for part in _CLAUSES.split(text)]
+
+
+def _mentions_any(clause: str, labels: set[str]) -> bool:
+    return any(_mentions(clause, label) for label in labels)
 
 
 def _wrong_diagnosis(clause: str, expected: set[str], alternatives: set[str]) -> bool:
@@ -212,22 +231,20 @@ def _finding_matches(text: str, value: str) -> bool:
     # Reference intervals and specimen notes are not the measured result.
     result = _fact_terms(_LAB_CONTEXT.sub(" ", value))
     clauses = [_fact_terms(part) for part in _CLAUSES.split(text)]
-    if any(
-        re.search(
-            rf"\b{re.escape(term)} (?:not|never) (?:observed|measured|detected|found)\b", clause
-        )
-        for term in {full, result}
-        if term
-        for clause in clauses
-    ):
-        return False
+    for term in {full, result} - {""}:
+        mention = re.escape(term)
+        if any(
+            re.search(
+                rf"\b(?:(?:no|not|never|without) {mention}|"
+                rf"{mention} (?:not|never) (?:observed|measured|detected|found))\b",
+                clause,
+            )
+            for clause in clauses
+        ):
+            return False
     if _mentions(_fact_terms(text), full):
         return True
-    return bool(result) and any(
-        _mentions(clause, result)
-        and not re.search(rf"\b(?:no|not|never|without) {re.escape(result)}\b", clause)
-        for clause in clauses
-    )
+    return any(_mentions(clause, result) for clause in clauses)
 
 
 def narrative_consistent(
@@ -242,13 +259,18 @@ def narrative_consistent(
     clauses = [
         _words(part) for text in texts if isinstance(text, str) for part in _CLAUSES.split(text)
     ]
-    if expected and any(_wrong_diagnosis(clause, expected, alternatives) for clause in clauses):
-        return False
-    if any(_mentions(clause, label) for clause in clauses for label in opposites):
-        return False
+    if expected:
+        for clause in clauses:
+            affirmed = _without_denied_opposites(clause, opposites)
+            if _wrong_diagnosis(affirmed, expected, alternatives) or _mentions_any(
+                affirmed, opposites
+            ):
+                return False
     if _wrong_plan(case, assessment, clauses):
         return False
-    if require_evidence and not any(_mentions(_words(summary), label) for label in expected):
+    if require_evidence and not any(
+        _mentions_any(part, expected) for part in _diagnosis_clauses(summary, opposites)
+    ):
         return False
     for fact in case.facts:
         if fact.id not in case.gold.pivots:
@@ -264,19 +286,16 @@ def narrative_consistent(
             # The case stores the image interpretation as the diagnosis.
             labels = _labels(case.gold.diagnosis)
             opposites = _opposite_labels(case.gold.diagnosis, labels)
-            if any(
-                not any(
-                    _mentions(_words(text), label) and not _diagnosis_negated(_words(text), label)
-                    for label in labels
-                )
-                or any(
-                    _mentions(_words(part), label)
-                    for part in _CLAUSES.split(text)
-                    for label in opposites
-                )
-                for text in texts_to_check
-            ):
-                return False
+            for text in texts_to_check:
+                affirmed = _diagnosis_clauses(text, opposites)
+                if not any(_mentions_any(part, labels) for part in affirmed):
+                    return False
+                if any(
+                    _mentions_any(part, opposites)
+                    or any(_diagnosis_negated(part, label) for label in labels)
+                    for part in affirmed
+                ):
+                    return False
         elif any(not _finding_matches(text, fact.value) for text in texts_to_check):
             return False
     return True
