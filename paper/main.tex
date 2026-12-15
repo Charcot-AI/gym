@@ -204,14 +204,6 @@ without imputing values, and report confidence separately from
 correctness and rank. Reliability bins appear only in public runs
 because a bin can isolate an individual episode.
 
-\subsection{Simulator calibration from clinical aggregates}
-
-The design maps approved differentially private summaries to simulator
-parameters and targets a cumulative
-\(\varepsilon\) near \(1.0\). The paired evaluation holds task templates
-and random seeds fixed when comparing default and calibrated parameters,
-so differences in scores reflect the parameter changes.
-
 \paragraph{EpICL trains on the quantity the test scores.}
 We use low-rank adaptation (LoRA) on the public Small model. The loss is
 the continuous ranked probability score (CRPS) for joint totals, with
@@ -230,10 +222,9 @@ bootstrap by test seed.
 
 Does the public simulator support training that improves forecasts?
 Every EpICL replicate improves the interval score over the Bayesian
-baseline (Figure~\ref{fig:epicl-wis}) and meets the full criteria at
-six and twelve observations against both that baseline and recalibrated
-EpICL. At three observations, six of seven coverage intervals cross the
-allowed loss margin. The training prior spans the shifted test regimes
+baseline (Figure~\ref{fig:epicl-wis}). Only the six- and twelve-observation
+histories count toward the prespecified criteria (Table~\ref{tab:epicl-summary}).
+The training prior spans the shifted test regimes
 by design; the gains show what training achieves within that range.
 
 \begin{figure}[ht]
@@ -265,6 +256,26 @@ by design; the gains show what training achieves within that range.
   \label{fig:epicl-wis}
 \end{figure}
 
+\begin{table}[ht]
+  \centering
+  \caption{All seven synthetic EpICL replicates meet the coverage
+    criterion at both prespecified history lengths. The change in weighted
+    interval score is relative to the Bayesian baseline (negative is
+    better); ranges span replicate estimates, not confidence intervals.
+    The margin is a loss of at most two percentage points at matched
+    interval width.}
+  \label{tab:epicl-summary}
+  \begin{tabular}{@{}rll@{}}
+    \toprule
+    Prior observations & Score change vs.\ Bayesian & Coverage criterion \\
+    \midrule
+    3 & \EpICLThreeWIS & Outside gate; 6 of 7 intervals cross the margin \\
+    6 & \EpICLSixWIS & Met against both baselines \\
+    12 & \EpICLTwelveWIS & Met against both baselines \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
 \paragraph{Incomplete runs describe performance without ranking models.}
 The \href{https://github.com/Charcot-AI/gym/blob/653d02fae16428e7107f49ad076e862eec31fbca/paper/results/r1/summary.json}{first simulation study}
 reports model and baseline scores under earlier task definitions,
@@ -293,6 +304,34 @@ the source records. They do not give the number of patients eligible for
 evaluation or the number of observed outcomes.
 
 \subsection{Individual forecasts use one history at a time}
+
+Figure~\ref{fig:retrospective-timeline} separates what goes into the
+forecast from what later supplies the outcome.
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\small,text=gymInk]
+    \fill[gymBlue] (0,.03) rectangle (2.7,-1.09);
+    \draw[->,semithick,gymInk] (0,0) -- (10.7,0);
+    \foreach \x/\day in {0/Day $-365$,2.7/Cutoff,6.35/Day 90,10.05/Day 180} {
+      \draw[gymInk] (\x,.09) -- (\x,-.09);
+      \node[above] at (\x,.10) {\day};
+    }
+    \node[align=center] at (1.35,-.55) {History\\available};
+    \draw[semithick,gymInk] (2.78,-.37) -- (6.35,-.37);
+    \node[anchor=west] at (2.90,-.60) {Lab: first eligible test};
+    \node[anchor=west] at (6.42,-.60) {No test: outcome missing};
+    \draw[semithick,gymInk] (2.78,-.88) -- (10.05,-.88);
+    \node[anchor=west] at (2.90,-1.10) {Event: admission or revascularization in the record};
+  \end{tikzpicture}
+  \caption{The model predicts at the cutoff using only the shaded
+    history. Later records supply the labels: labs require a test with
+    an eligible result; event labels use recorded encounters and
+    procedures. A negative event label requires documented contact at
+    or after the end of the event window. Death is not a target.
+    The protocol timeline is not to scale.}
+  \label{fig:retrospective-timeline}
+\end{figure}
 
 \paragraph{Each patient contributes one forecast.}
 We target 350 patients, with a minimum of 300. A lab task requires
@@ -347,7 +386,26 @@ assumption about missing labels.
 \subsection{The target population changes the weights}
 
 We reuse the original forecasts without recalibration. Within each
-population we compare models on the same cases with the same weights.
+population we compare models on the same cases with the same weights
+(Table~\ref{tab:population-weights}).
+
+\begin{table}[ht]
+  \centering
+  \caption{Reweighting changes the population, not the forecast.
+    This arithmetic example uses two invented Brier losses (lower is
+    better) and illustrative weights, not study estimates.
+    Each mean divides the weighted sum of losses by the sum of weights.}
+  \label{tab:population-weights}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Target population & Weight on loss 0.10 & Weight on loss 0.40 & Mean loss \\
+    \midrule
+    Balanced sample & 1 & 1 & 0.25 \\
+    Practice population & 2 & 1 & 0.20 \\
+    External population & 1 & 2 & 0.30 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \begin{enumerate}
   \item \textbf{Balanced sample.} The unweighted comparison describes
@@ -415,7 +473,28 @@ the denominator, outcome window, and missing-follow-up rule. Forecasts
 cover admission and revascularization counts, counts above or below
 prespecified lab thresholds, and mean lab values, each with prediction
 intervals. For example, a clinic can forecast how many patients will
-have a next observed HbA1c below 7\%.
+have a next observed HbA1c below 7\% (Figure~\ref{fig:cohort-count}).
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[x=.27cm,y=1cm,font=\sffamily\small,text=gymInk]
+    \draw[->,gymInk] (0,0) -- (31,0);
+    \foreach \count in {0,10,20,30} {
+      \draw[gymInk] (\count,.07) -- (\count,-.07) node[below] {\count};
+    }
+    \node[below] at (15,-.37) {Patients with a next observed HbA1c below 7\%};
+    \draw[very thick,gymInk] (12,.40) -- (23,.40)
+      node[midway,above] {90\% forecast interval: 12 to 23};
+    \foreach \bound in {12,23}
+      \draw[gymInk,thick] (\bound,.31) -- (\bound,.49);
+    \fill[gymInk] (19,.16) circle[radius=2pt] node[right] {Observed: 19};
+  \end{tikzpicture}
+  \caption{A cohort forecast interval covers a count, not one patient's
+    lab result. In this invented example the observed count of 19 falls
+    within the 90\% forecast interval. The assessment uses many cohort
+    cutoffs to measure coverage.}
+  \label{fig:cohort-count}
+\end{figure}
 
 The same external-request rules and budget apply to the summary
 tables provided to language models. Bayesian and EpICL forecasts aggregate
@@ -432,13 +511,75 @@ cohort summaries require at least ten contributing patients per
 released cell and complementary suppression where totals would
 otherwise reveal a small cell.
 
+\subsection{Simulator calibration from clinical aggregates}
+
+The design maps approved differentially private summaries to simulator
+parameters (Figure~\ref{fig:public-release}) and targets a cumulative
+\(\varepsilon\) near \(1.0\). The paired evaluation holds task templates
+and random seeds fixed when comparing default and calibrated parameters,
+so differences in scores reflect the parameter changes.
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[font=\sffamily\small,text=gymInk,
+      stepbox/.style={draw=gymInk,align=center,minimum height=1cm,inner sep=4pt}]
+    \fill[gymBlue] (-1.05,-.75) rectangle (8.17,1.15);
+    \node[anchor=west] at (-.94,.86) {\textbf{Secure research environment}};
+    \node[stepbox] (records) at (0,0) {Patient\\records};
+    \node[stepbox] (scores) at (2.42,0) {Scores and\\aggregates};
+    \node[stepbox] (review) at (5.73,0) {Approved privacy mechanism\\and small-cell checks};
+    \node[stepbox] (export) at (9.04,0) {Public\\export};
+    \node[align=center] (uses) at (9.04,-1.08) {Simulator calibration\\and paper tables};
+    \draw[->,gymInk] (records) -- (scores);
+    \draw[->,gymInk] (scores) -- (review);
+    \draw[->,gymInk] (review) -- (export);
+    \draw[->,gymInk] (export) -- (uses);
+  \end{tikzpicture}
+  \caption{Only approved differentially private summaries cross the
+    shaded boundary. Released cells require at least ten contributing
+    patients under the applicable rules; that minimum alone does not
+    provide differential privacy. Records and individual scores stay
+    inside. Public summaries can inform simulator calibration and
+    populate retrospective tables.}
+  \label{fig:public-release}
+\end{figure}
+
 \section{Clinical Comparators and Shared Scores}
 
 None of the 102 clinical calculators or 33 benchmark scores in
 our inventory directly predicts either event at the study
 horizon. We start with statistical baselines and defer clinical
 scores until we can validate their inputs and adapt them to the
-outcomes we measure.
+outcomes we measure. Table~\ref{tab:clinical-comparators} shows which
+forecasts can be compared on the same outcomes.
+
+\begin{table}[ht]
+  \centering
+  \caption{Comparators in the retrospective protocol. Only forecasts
+    of the same outcome and horizon share scores. The weighted interval
+    score measures error and interval width; the Brier score measures
+    probability error. Lower is better for both.}
+  \label{tab:clinical-comparators}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.21\linewidth}
+      >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X
+      >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{.14\linewidth}@{}}
+    \toprule
+    Model family & Input at cutoff & Forecast output & Study fit on clinical data & Shared score \\
+    \midrule
+    Language models & Patient history or cohort summary & Event probabilities; lab or cohort intervals & None (zero-shot) & Brier or interval \\
+    \addlinespace[2pt]
+    Chronos-3 and Timestral & Weekly lab series & Next-lab intervals & None (zero-shot) & Interval \\
+    \addlinespace[2pt]
+    Fine-tuned EpICL & Lab history & Lab or cohort intervals & None (synthetic fine-tuning) & Interval \\
+    \addlinespace[2pt]
+    Joint event model & Event and measurement history & Event probabilities; lab intervals & Clinical training specified & Brier or interval \\
+    \addlinespace[2pt]
+    Statistical baselines & Training-fold outcomes or pre-cutoff history & Event probabilities; lab or cohort intervals & Fold-based fitting or calibration where needed & Brier or interval \\
+    \addlinespace[2pt]
+    Clinical scores & Validated risk factors & Recalibrated event probabilities & Fold-based recalibration & Brier \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \paragraph{Prevalence and the last measurement anchor the comparisons.}
 For admission and revascularization, we compare forecasts with

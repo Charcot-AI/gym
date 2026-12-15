@@ -74,7 +74,7 @@ def _render(data):
             cells.append(rf"{score} (\({coverage:+.1f}\) pp)")
         rows.append(" & ".join(cells) + r" \\")
     ranges = []
-    for name, context in zip(("Six", "Twelve"), _CONTEXTS[1:], strict=True):
+    for name, context in zip(("Three", "Six", "Twelve"), _CONTEXTS, strict=True):
         values = wis_by_context[context]
         bounds = rf"\({min(values):+.1f}\%\) to \({max(values):+.1f}\%\)"
         ranges.append(rf"\newcommand{{\EpICL{name}WIS}}{{{bounds}}}")

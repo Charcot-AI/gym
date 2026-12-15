@@ -17,7 +17,8 @@ def test_display_reads_committed_epicl_replicates(tmp_path):
     )
 
     table, plot = output.read_text(encoding="utf-8").split(r"\newcommand{\EpICLPlot}{%")
-    six, twelve, header, *rows, footer = table.splitlines()
+    three, six, twelve, header, *rows, footer = table.splitlines()
+    assert three == r"\newcommand{\EpICLThreeWIS}{\(-13.1\%\) to \(-9.9\%\)}"
     assert six == r"\newcommand{\EpICLSixWIS}{\(-23.1\%\) to \(-17.7\%\)}"
     assert twelve == r"\newcommand{\EpICLTwelveWIS}{\(-14.4\%\) to \(-13.0\%\)}"
     assert header == r"\newcommand{\EpICLTable}{%"
