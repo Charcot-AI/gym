@@ -349,8 +349,7 @@ def test_report_includes_interpretation_gate_flagged_in_task_metadata():
     _, gates = verifier_controls([task], None)
     assert gates[task.family, task.difficulty, "patient_specific_interpretation"] == {
         "compliant": 1,
-        "missing": 1,
-        "missing_compliant": 1,
+        "violating": 1,
     }
 
 
