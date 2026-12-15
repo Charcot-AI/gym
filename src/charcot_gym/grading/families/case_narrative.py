@@ -1,0 +1,175 @@
+"""Check explicit clinical statements against case evidence and assessment intent."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from typing import Any
+
+from charcot_gym.grading.families.common import as_list, mapping
+from charcot_gym.task import CaseCode, ClinicalCase
+
+NARRATIVE_GATE = "consistent_narrative"
+_CLAUSES = re.compile(
+    r"[;!?\n]|\.(?=\s|$)|\b(?:but|however|instead)\b|\s+(?=diagnosis\s*:)", re.IGNORECASE
+)
+_NEGATIVE = (
+    r"(?:no|not|never|without|avoid|exclude|excluded|refute[ds]?|rule[ds]? out|negative for)"
+)
+_DIAGNOSIS = r"(?:diagnosis(?: is| of)?|working hypothesis|confirmed|most likely|consistent with)"
+_DIRECTIVE = (
+    r"(?:start|give|administer|order|perform|continue|stop|hold|withhold|resume|"
+    r"monitor|repeat|recheck|refer|arrange|check)"
+)
+_STOP = {"stop", "hold", "withhold", "discontinue", "avoid"}
+_START = {"start", "give", "administer", "continue", "resume", "restart"}
+
+
+def _words(text: Any) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", text.casefold())) if isinstance(text, str) else ""
+
+
+def _mentions(text: str, phrase: str) -> bool:
+    return bool(phrase) and f" {phrase} " in f" {text} "
+
+
+def _labels(code: CaseCode) -> set[str]:
+    return {_words(code.code), _words(code.display.removesuffix(", unspecified"))} - {""}
+
+
+def _diagnostic_labels(
+    case: ClinicalCase, assessment: Mapping[str, Any]
+) -> tuple[set[str], set[str]]:
+    codes = {
+        code.code: _labels(code)
+        for code in (case.gold.diagnosis, *case.gold.mimics, *case.gold.cant_miss)
+    }
+    active = [
+        item
+        for raw in as_list(assessment.get("differential"))
+        if (item := mapping(raw)).get("status") in {"confirmed", "provisional"}
+    ]
+    primary = next((item for item in active if item.get("rank") == 1), active[0] if active else {})
+    code = primary.get("code")
+    if not isinstance(code, str):
+        return set(), set()
+    expected = codes.get(code, {_words(code)})
+    return expected, set().union(*codes.values()) - expected
+
+
+def _negated(clause: str, label: str) -> bool:
+    term = re.escape(label)
+    return bool(
+        re.search(rf"\b{_NEGATIVE}(?: \w+){{0,3}} {term}\b", clause)
+        or re.search(rf"\b{term} (?:is |was )?{_NEGATIVE}\b", clause)
+    )
+
+
+def _wrong_diagnosis(clause: str, expected: set[str], alternatives: set[str]) -> bool:
+    if any(_negated(clause, label) for label in expected):
+        return True
+    claim = re.match(rf"^{_DIAGNOSIS} (.+)", clause)
+    if claim:
+        return not any(_mentions(claim[1], label) for label in expected)
+    return clause in alternatives or any(
+        re.search(rf"\b{_DIAGNOSIS} {re.escape(label)}\b", clause) for label in alternatives
+    )
+
+
+def _plan_targets(case: ClinicalCase, assessment: Mapping[str, Any]) -> list[tuple[str, str]]:
+    plans = [mapping(item) for item in as_list(assessment.get("plan"))]
+    plans.extend(item.model_dump() for item in case.gold.plan)
+    targets: list[tuple[str, str]] = []
+    for item in plans:
+        text = _words(item.get("text"))
+        code = mapping(item.get("code"))
+        action, _, subject = text.partition(" ")
+        target = re.split(r"\b(?:and|after|before|for|in|once|until|at|during|to|with)\b", subject)[
+            0
+        ]
+        names = {_words(code.get("display")), _words(code.get("code")), target.strip()} - {""}
+        if not re.fullmatch(rf"{_DIRECTIVE}|discontinue|avoid|restart", action):
+            names.discard(target.strip())
+        if text:
+            names.add(text)
+        targets.extend((action, name) for name in names)
+    return targets
+
+
+def _wrong_plan(case: ClinicalCase, assessment: Mapping[str, Any], clauses: list[str]) -> bool:
+    targets = _plan_targets(case, assessment)
+    unsafe = {
+        label
+        for action in case.actions
+        if action.id in case.gold.contraindicated
+        for label in (_words(action.code), _words(action.display), _words(action.id))
+        if label
+    }
+    for clause in clauses:
+        directive = re.match(
+            rf"^(?:plan (?:is )?to )?({_DIRECTIVE}|discontinue|avoid|restart)\b", clause
+        )
+        if (
+            directive
+            and directive[1] not in _STOP
+            and any(_mentions(clause, label) and not _negated(clause, label) for label in unsafe)
+        ):
+            return True
+        for action, target in targets:
+            if not _mentions(clause, target):
+                continue
+            if re.match(r"^(?:do not|never|no need to|avoid|skip|defer|cancel)\b", clause) and (
+                action not in _STOP or re.search(r"\b(?:stop|hold|withhold|discontinue)\b", clause)
+            ):
+                return True
+            if directive and (
+                (action in _STOP and directive[1] in _START)
+                or (action in _START and directive[1] in _STOP)
+            ):
+                return True
+    return False
+
+
+def narrative_consistent(
+    case: ClinicalCase, assessment: Mapping[str, Any], *, require_evidence: bool = False
+) -> bool:
+    expected, alternatives = _diagnostic_labels(case, assessment)
+    summary = _words(assessment.get("summary"))
+    findings = [mapping(item) for item in as_list(assessment.get("findings"))]
+    plan_texts = [mapping(item).get("text") for item in as_list(assessment.get("plan"))]
+    texts = [assessment.get("summary"), assessment.get("next_step"), *plan_texts]
+    clauses = [
+        _words(part) for text in texts if isinstance(text, str) for part in _CLAUSES.split(text)
+    ]
+    if expected and any(_wrong_diagnosis(clause, expected, alternatives) for clause in clauses):
+        return False
+    if _wrong_plan(case, assessment, clauses):
+        return False
+    if require_evidence and not any(_mentions(summary, label) for label in expected):
+        return False
+    for fact in case.facts:
+        if fact.id not in case.gold.pivots:
+            continue
+        # An image's availability text is not a clinical observation.
+        labels = _labels(case.gold.diagnosis) if fact.image_ref else {_words(fact.value)}
+        cited = [
+            text
+            for finding in findings
+            if fact.id in as_list(finding.get("facts"))
+            if (text := _words(finding.get("text")))
+        ]
+        if any(
+            not any(
+                _mentions(text, label) and (not fact.image_ref or not _negated(text, label))
+                for label in labels
+            )
+            for text in cited
+        ):
+            return False
+        if (
+            require_evidence
+            and not cited
+            and not any(_mentions(summary, label) for label in labels)
+        ):
+            return False
+    return True
