@@ -48,6 +48,9 @@ _PRIOR_RESULT = r"(?:prior|previous|earlier) (?:panel|test|result)"
 _RESULT_VERB = r"(?:present|observed|measured|detected|found)"
 _CURRENT_OBSERVATION = re.compile(rf"^ *(?:it )?{_RESULT_VERB} {_CURRENT_TIME}\b")
 _RETRACTION = r"(?:(?:charting |recording )?error|erroneous|spurious|artifact|mislabeled)"
+_HYPOTHETICAL = re.compile(
+    rf"^\s*were\b|\b(?:if|would|should it|were (?:to|it|{_RESULT_VERB}))\b", re.IGNORECASE
+)
 _FACT_FILLERS = {
     "a",
     "an",
@@ -288,8 +291,12 @@ def _finding_matches(text: str, value: str) -> bool:
     full = _fact_terms(value)
     # Reference intervals and specimen notes are not the measured result.
     result = _fact_terms(_LAB_CONTEXT.sub(" ", value))
-    clauses = [_fact_terms(part) for part in _CLAUSES.split(text)]
-    scoped = clauses
+    parts = _CLAUSES.split(text)
+    clauses = [_fact_terms(part) for part in parts]
+    scoped = [
+        "" if _HYPOTHETICAL.search(part) else clause
+        for part, clause in zip(parts, clauses, strict=True)
+    ]
     for term in dict.fromkeys((full, result)):
         if term:
             scoped = _without_historical_denials(scoped, term)
