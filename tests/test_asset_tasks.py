@@ -245,6 +245,30 @@ def test_exam_name_casing_does_not_change_the_transcribed_fact(
 
 
 @pytest.mark.parametrize(
+    ("exams", "score"),
+    [
+        (["cbc", "ferritin"], 1.0),
+        (["ferritin", "cbc"], 0.0),
+        (["cbc", "glucose"], 0.0),
+        (["cbc"], 0.0),
+        (["cbc", None], 0.0),
+        ("CBC, Ferritin", 0.0),
+    ],
+)
+def test_exam_request_matches_exam_names_in_document_order(
+    bundles: tuple[Path, Path], tmp_path: Path, exams: object, score: float
+) -> None:
+    stage = tmp_path / "stage"
+    tasks = stage_asset_tasks(*bundles, stage, synthetic_fixtures=True)
+    task = next(task for task in tasks if task.metadata["asset_category"] == "exam_request")
+    env = ClinicalEnv([task], tasks_dir=stage / "public")
+    env.reset(task.id, seed=task.seed)
+    env.step(ToolCall(name="inbox_get", arguments={"document_id": "clinical-document"}))
+    env.step(Submit(answer={"exams": exams, "indication": "Fatigue"}))
+    assert env.score().value == score
+
+
+@pytest.mark.parametrize(
     "change",
     [
         "none",
