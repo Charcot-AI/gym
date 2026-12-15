@@ -90,33 +90,34 @@ def _tool_turns(task: Task) -> list[list[ToolCall]]:
         ]
         return [turn for turn in turns if turn]
 
-    if task.difficulty == "hard":
-        if task.family == "document_fhir":
-            patient_id = task.gold["patient_id"]
-            documents = [
-                document
-                for document in task.environment["inbox"]["documents"]
-                if document["patient_id"] == patient_id
-            ]
-            turns = [
-                [ToolCall(name="inbox_list", arguments={"patient_id": patient_id})],
-                [
-                    ToolCall(
-                        name="inbox_get",
-                        arguments={"document_id": document["document_id"]},
-                    )
-                    for document in documents
-                ],
-            ]
-            if "expected" in task.gold:
-                turns.append(
-                    [
-                        ToolCall(name="fhir_create", arguments={"resource": observation})
-                        for observation in _observations(task)
-                    ]
-                    + _observation_correction(task)
+    if task.family == "document_fhir" and (task.difficulty == "hard" or task.asset_evidence):
+        patient_id = task.gold["patient_id"]
+        documents = [
+            document
+            for document in task.environment["inbox"]["documents"]
+            if document["patient_id"] == patient_id
+        ]
+        turns = [
+            [ToolCall(name="inbox_list", arguments={"patient_id": patient_id})],
+            [
+                ToolCall(
+                    name="inbox_get",
+                    arguments={"document_id": document["document_id"]},
                 )
-            return turns
+                for document in documents
+            ],
+        ]
+        if "expected" in task.gold:
+            turns.append(
+                [
+                    ToolCall(name="fhir_create", arguments={"resource": observation})
+                    for observation in _observations(task)
+                ]
+                + _observation_correction(task)
+            )
+        return turns
+
+    if task.difficulty == "hard":
         if task.family == "clinical_coding":
             reads: list[ToolCall] = []
             if "fhir_search" in task.tools:
