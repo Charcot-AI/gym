@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from functools import partial
 from typing import Any
 
 from charcot_gym.grading.families.common import as_list, mapping
@@ -235,7 +236,10 @@ def _fact_terms(text: str) -> str:
     )
 
 
-def _historical_replacement(match: re.Match[str], following: str, term: str) -> str:
+def _historical_replacement(
+    match: re.Match[str], *, clause: str, next_clause: str, term: str
+) -> str:
+    following = clause[match.end() :] or next_clause
     current = _CURRENT_OBSERVATION.match(following)
     if current and re.match(rf" (?:as )?{_RETRACTION}\b", following[current.end() :]):
         return ""
@@ -253,9 +257,7 @@ def _without_historical_denials(clauses: list[str], term: str) -> list[str]:
         next_clause = clauses[index + 1] if index + 1 < len(clauses) else ""
         scoped.append(
             historical.sub(
-                lambda match: _historical_replacement(
-                    match, clause[match.end() :] or next_clause, term
-                ),
+                partial(_historical_replacement, clause=clause, next_clause=next_clause, term=term),
                 clause,
             )
         )
