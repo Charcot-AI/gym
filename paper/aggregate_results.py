@@ -2,7 +2,6 @@
 
 import json
 import math
-import sys
 from collections import defaultdict
 from pathlib import Path
 from typing import Literal, TypedDict
@@ -168,7 +167,7 @@ def _retrospective_coverage(data: AggregateResults) -> list[str]:
             for model, value in models[start : start + 10]:
                 lines.append(rf"\RetrospectiveCoverageRow{{{tex(model)}}}{{{value:.6f}}}")
             lines.append("}")
-    return lines or ["No 90\\% interval coverage estimates were released."]
+    return lines or ["TODO"]
 
 
 def retrospective_display(data: AggregateResults) -> str:
@@ -181,15 +180,17 @@ def retrospective_display(data: AggregateResults) -> str:
     for row in data["rows"]:
         for name, metric in row["metrics"].items():
             value, n, interval = metric["value"], metric["n"], metric["interval"]
-            estimate = "--" if value is None else f"{value:.3f}"
-            if interval is not None:
-                estimate += f" [{interval[0]:.3f}, {interval[1]:.3f}]"
+            estimate = "TODO" if value is None else f"{value:.3f}"
+            if value is not None:
+                estimate += (
+                    " [TODO]" if interval is None else f" [{interval[0]:.3f}, {interval[1]:.3f}]"
+                )
             cells = [
                 tex(_model_label(row)),
                 tex(f"{row['target']} / {row['population']}"),
                 tex(name),
                 estimate,
-                "--" if n is None else str(n),
+                "TODO" if n is None else str(n),
             ]
             lines.append(" & ".join(cells) + r" \\")
     return "\n".join(
@@ -202,8 +203,3 @@ def retrospective_display(data: AggregateResults) -> str:
             "",
         ]
     )
-
-
-if __name__ == "__main__":
-    source, output = map(Path, sys.argv[1:])
-    output.write_text(retrospective_display(load(source)), encoding="utf-8")

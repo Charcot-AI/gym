@@ -34,9 +34,8 @@ builds both and uploads them as the `gym-paper` artifact.
 
 The build converts the two synthetic sources into
 `paper/build/synthetic-forecasts.json` and `paper/build/synthetic-epicl.json`.
-The figure and tables read these files and
-[`results/retrospective.json`](results/retrospective.json) using the
-same [aggregate schema](aggregate-results.schema.json).
+The synthetic figure and tables read these files using the
+[aggregate schema](aggregate-results.schema.json).
 
 A result row describes one model, target, and population. Each metric
 records an estimate, an optional released count, and an optional interval
@@ -44,14 +43,26 @@ records an estimate, an optional released count, and an optional interval
 interval definition per metric name; label different interval methods or
 levels explicitly when comparing them. The coverage plot reads the exact
 metric name `90% interval coverage` and expects proportions between zero
-and one. No data are needed to build: the tracked retrospective input has
-status `pending` and no rows, which produces TODOs.
+and one. No retrospective data are needed to build; without a public export
+the retrospective display shows TODOs.
 
-After disclosure review, replace that input with the approved aggregate
-document (`split: "retrospective"`, `status: "available"`) and rebuild.
-Do not copy any patient-level inputs into the repository or source bundle.
-The schema and build checks do not establish disclosure approval or
-differential privacy.
+After disclosure review, build with the approved public post-DP export
+and the digest from the approval record, not a digest copied from the export:
+
+```sh
+make -C paper bundle PAPER_PYTHON=../.venv/bin/python \
+  RETROSPECTIVE_EXPORT=/absolute/path/to/public-export.json \
+  RETROSPECTIVE_APPROVED_SHA256="$APPROVED_SHA256"
+```
+
+The Python environment for a populated build needs `jsonschema`.
+The validator (`uncertainty_export_contract.py`) and
+[schema](contracts/uncertainty_public_export.schema.json) are vendored from
+the data-lake repository under `src/voa_datalake/`; copy both together when updating
+the contract. The [synthetic export](results/synthetic-retrospective-export.json)
+exercises the same format but declares no real privacy mechanism or approval.
+The paper never accepts the restricted aggregate. Only generated LaTeX enters
+the source bundle; do not put restricted inputs in this repository.
 
 ## Submission
 
