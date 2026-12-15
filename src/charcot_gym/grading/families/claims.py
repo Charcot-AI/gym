@@ -96,8 +96,9 @@ def _source_assertions(task: Task) -> tuple[Assertion, ...]:
             name = event["name"]
             if name in WRITE_TOOLS:
                 break
+            read_turn = event["info"].get("assistant_turn")
             if "error" in event["info"] or (
-                write_turn is not None and event["info"].get("assistant_turn") == write_turn
+                write_turn is not None and (read_turn is None or read_turn >= write_turn)
             ):
                 continue
             arguments = event["arguments"]
