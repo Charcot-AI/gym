@@ -319,10 +319,10 @@ forecast from what later supplies the outcome.
     }
     \node[align=center] at (1.35,-.55) {History\\available};
     \draw[semithick,gymInk] (2.78,-.37) -- (6.35,-.37);
-    \node[anchor=west] at (2.90,-.60) {Lab: first eligible test};
-    \node[anchor=west] at (6.42,-.60) {No test: outcome missing};
-    \draw[semithick,gymInk] (2.78,-.88) -- (10.05,-.88);
-    \node[anchor=west] at (2.90,-1.10) {Event: admission or revascularization in the record};
+    \node[anchor=north west] at (2.90,-.48) {Lab: first eligible test};
+    \node[anchor=north west] at (6.42,-.48) {No test: outcome missing};
+    \draw[semithick,gymInk] (2.78,-1.04) -- (10.05,-1.04);
+    \node[anchor=north west] at (2.90,-1.15) {Event: admission or revascularization in the record};
   \end{tikzpicture}
   \caption{The model predicts at the cutoff using only the shaded
     history. Later records supply the labels: labs require a test with
@@ -483,11 +483,11 @@ have a next observed HbA1c below 7\% (Figure~\ref{fig:cohort-count}).
       \draw[gymInk] (\count,.07) -- (\count,-.07) node[below] {\count};
     }
     \node[below] at (15,-.37) {Patients with a next observed HbA1c below 7\%};
-    \draw[very thick,gymInk] (12,.40) -- (23,.40)
-      node[midway,above] {90\% forecast interval: 12 to 23};
+    \draw[very thick,gymInk] (12,.78) -- (23,.78);
     \foreach \bound in {12,23}
-      \draw[gymInk,thick] (\bound,.31) -- (\bound,.49);
-    \fill[gymInk] (19,.16) circle[radius=2pt] node[right] {Observed: 19};
+      \draw[gymInk,thick] (\bound,.69) -- (\bound,.87);
+    \node[above] at (17.5,.94) {90\% forecast interval: 12 to 23};
+    \fill[gymInk] (19,.34) circle[radius=2pt] node[right] {Observed: 19};
   \end{tikzpicture}
   \caption{A cohort forecast interval covers a count, not one patient's
     lab result. In this invented example the observed count of 19 falls
@@ -529,11 +529,11 @@ so differences in scores reflect the parameter changes.
     \node[stepbox] (scores) at (2.42,0) {Scores and\\aggregates};
     \node[stepbox] (review) at (5.73,0) {Approved privacy mechanism\\and small-cell checks};
     \node[stepbox] (export) at (9.04,0) {Public\\export};
-    \node[align=center] (uses) at (9.04,-1.08) {Simulator calibration\\and paper tables};
+    \node[align=center] (uses) at (9.04,-1.65) {Simulator calibration\\and paper tables};
     \draw[->,gymInk] (records) -- (scores);
     \draw[->,gymInk] (scores) -- (review);
     \draw[->,gymInk] (review) -- (export);
-    \draw[->,gymInk] (export) -- (uses);
+    \draw[->,thick,gymInk] (export.south) -- (uses.north);
   \end{tikzpicture}
   \caption{Only approved differentially private summaries cross the
     shaded boundary. Released cells require at least ten contributing
