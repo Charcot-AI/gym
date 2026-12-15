@@ -50,7 +50,10 @@ _CURRENT_OBSERVATION = re.compile(
     rf"^ *(?:it )?{_RESULT_VERB} (?:repeat testing )?{_CURRENT_TIME}\b"
 )
 _RETRACTION = r"(?:(?:charting |recording )?error|erroneous|spurious|artifact|mislabeled)"
-_CURRENT_REASSIGNMENT = re.compile(r"^ \d|\bbe \d")
+_MEASUREMENT_NUMBER = r"\d+(?:\.\d+)?"
+_CURRENT_REASSIGNMENT = re.compile(
+    rf"(?:^ |\bbe )(?:just |only |about |approximately )*(?P<value>{_MEASUREMENT_NUMBER})\b"
+)
 _CONDITIONAL_PREFIX = re.compile(r"\bif\b")
 _INVERTED_CONDITION = re.compile(r"^\s*(?:were|should it)\b", re.IGNORECASE)
 _CONDITIONAL_PREDICATE = re.compile(rf"^(?: {_CURRENT_TIME})? would (?:be|have been)\b")
@@ -270,7 +273,11 @@ def _historical_replacement(
     current = _CURRENT_OBSERVATION.match(following)
     if current:
         tail = following[current.end() :]
-        if re.search(rf"(?:^ |\bas ){_RETRACTION}\b", tail) or _CURRENT_REASSIGNMENT.search(tail):
+        if re.search(rf"(?:^ |\bas ){_RETRACTION}\b", tail):
+            return ""
+        measured = _CURRENT_REASSIGNMENT.search(tail)
+        expected = re.search(rf"\b{_MEASUREMENT_NUMBER}\b", term)
+        if measured and (not expected or measured["value"] != expected[0]):
             return ""
     return term if match["current"] or current else ""
 
