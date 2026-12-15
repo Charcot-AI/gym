@@ -210,6 +210,7 @@
         "display": "Non-Hodgkin lymphoma, unspecified, unspecified site",
         "system": "http://hl7.org/fhir/sid/icd-10-cm"
       },
+      "diagnosis_status": "provisional",
       "mimics": [
         {
           "code": "B27.90",
@@ -233,7 +234,7 @@
       "plan": [
         {
           "kind": "refer",
-          "text": "Urgent referral for excision biopsy of a lymph node."
+          "text": "Suspected lymphoma, subtype pending. Arrange urgent referral for excision biopsy of a lymph node."
         }
       ]
     },

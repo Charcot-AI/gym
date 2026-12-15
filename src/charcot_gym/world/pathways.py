@@ -24,14 +24,11 @@ def _regimen(  # noqa: PLR0913
     cancer_code = "C61" if regimen == "metastatic_prostate" else breast
     diagnoses = ["Z51.11", cancer_code]
     diagnosis_by_code = {"J9171": 2, "J2405": 1, "J9075": 2}
-    docetaxel_container_type = "single_dose" if rng.random() < 2 / 3 else "multi_dose"
-    docetaxel_container_sizes = (
-        [20, 80, 160] if docetaxel_container_type == "single_dose" else [80, 160]
-    )
+    docetaxel_container_sizes = [20, 80, 160] if rng.random() < 2 / 3 else [80, 160]
     docetaxel_container_labels = {
         20: "20 mg/1 mL single-dose vial",
-        80: f"80 mg/4 mL {docetaxel_container_type.replace('_', '-')} vial",
-        160: f"160 mg/8 mL {docetaxel_container_type.replace('_', '-')} vial",
+        80: "80 mg/4 mL single-dose vial",
+        160: "160 mg/8 mL single-dose vial",
     }
     administrations: list[dict[str, Any]] = [
         {
@@ -40,7 +37,7 @@ def _regimen(  # noqa: PLR0913
             "dose": docetaxel_dose,
             "dose_unit": "mg",
             "diagnosis_sequence": 2,
-            "container_type": docetaxel_container_type,
+            "container_type": "single_dose",
             "container_sizes_mg": docetaxel_container_sizes,
             "container_labels": docetaxel_container_labels,
         }

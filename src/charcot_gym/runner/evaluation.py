@@ -13,6 +13,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
+from charcot_gym.domain.access import AccessPolicies
 from charcot_gym.runner.defaults import EPISODE_TIMEOUT
 from charcot_gym.runner.episode import EpisodeResult, run_episode
 from charcot_gym.runner.metrics import summarize_episodes
@@ -131,6 +132,7 @@ def evaluate(  # noqa: PLR0913
     model: BaseChatModel | None = None,
     episode_timeout_s: float = EPISODE_TIMEOUT,
     keep_episodes: bool = False,
+    access_policies: AccessPolicies | None = None,
 ) -> dict[str, Any]:
     """Run attempts until exhausted or the observed cost cap is reached."""
     if attempts < 1 or concurrency < 1:
@@ -193,6 +195,7 @@ def evaluate(  # noqa: PLR0913
                             model=model,
                             attempt=attempt,
                             episode_timeout_s=episode_timeout_s,
+                            access_policies=access_policies,
                         )
                     ] = (task, attempt)
                     launched += 1
@@ -316,6 +319,9 @@ def _episode_record(
     }
     if private:
         return record
+    if task.panel is not None:
+        del record["wall_time_s"]
+        record["session_ends"] = result.session_ends
     record.update(
         {
             "attempt": result.attempt,
@@ -346,7 +352,11 @@ def _episode_record(
                 "messages": result.messages,
                 "usage": result.usage,
                 "cost_usd": result.cost_usd,
-                "wall_time_s": result.wall_time_s,
+                **(
+                    {"session_ends": result.session_ends}
+                    if task.panel is not None
+                    else {"wall_time_s": result.wall_time_s}
+                ),
                 "error": result.error,
             },
             indent=2,

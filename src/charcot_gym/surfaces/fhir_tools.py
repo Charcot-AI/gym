@@ -55,6 +55,7 @@ SCOPED_HANDLERS: dict[str, Callable[[PatientStore, Mapping[str, Any]], dict[str,
     "fhir_create": _create,
     "fhir_update": _update,
 }
+PATIENT_INDEPENDENT = frozenset({"terminology_search"})
 
 
 TOOLS = (

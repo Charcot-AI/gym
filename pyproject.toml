@@ -40,13 +40,14 @@ langchain = [
     "langchain-openai==1.8.8",
     "langchain-openrouter==0.3.0",
 ]
+viz = ["matplotlib>=3.9"]
 
 [project.scripts]
 charcot-gym = "charcot_gym.cli:main"
 
 [dependency-groups]
 dev = [
-    "charcot-gym[langchain,server]",
+    "charcot-gym[langchain,server,viz]",
     "fastapi>=0.115",
     "mypy>=1.13",
     "Pillow==11.3.0",
@@ -64,6 +65,7 @@ packages = ["src/charcot_gym"]
 include = [
     "src/charcot_gym/**/*.py",
     "src/charcot_gym/data/**/*.json",
+    "src/charcot_gym/data/**/*.jsonl.gz",
     "src/charcot_gym/runner/*.json",
     "src/charcot_gym/tasks/**/*.json",
     "src/charcot_gym/tasks/**/*.png",
