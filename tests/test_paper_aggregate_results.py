@@ -1,4 +1,5 @@
 import json
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -8,6 +9,7 @@ from jsonschema import Draft202012Validator
 
 PAPER = Path(__file__).resolve().parents[1] / "paper"
 SCHEMA = Draft202012Validator(json.loads((PAPER / "aggregate-results.schema.json").read_text()))
+AGGREGATES = runpy.run_path(str(PAPER / "aggregate_results.py"))
 
 
 def _run(script, source, dest, *args):
@@ -38,12 +40,11 @@ def test_synthetic_build_uses_aggregate_schema(script, source, tmp_path):
 
 
 def test_pending_retrospective_has_no_source_rows(tmp_path):
-    source = PAPER / "results/retrospective.json"
-    data = json.loads(source.read_text())
+    data = {"schema_version": 1, "split": "retrospective", "status": "pending", "rows": []}
     SCHEMA.validate(data)
     assert data["rows"] == []
     output = tmp_path / "out"
-    _run("aggregate_results.py", source, output)
+    _run("retrospective_display.py", output, "--export", tmp_path / "missing.json")
     assert "TODO & TODO & TODO & TODO & TODO" in output.read_text()
 
 
@@ -67,28 +68,27 @@ def _released_example():
     }
 
 
-def test_retrospective_accepts_same_schema_as_synthetic(tmp_path):
+def _render(data):
+    return AGGREGATES["retrospective_display"](AGGREGATES["validate"](data))
+
+
+def test_retrospective_accepts_same_schema_as_synthetic():
     data = _released_example()
     SCHEMA.validate(data)
-    source, output = tmp_path / "example.json", tmp_path / "out"
-    source.write_text(json.dumps(data))
-    _run("aggregate_results.py", source, output)
+    rendered = _render(data)
     assert (
         r"Mock\&example & Synthetic example / Practice population & Brier "
-        r"& 0.100 [0.050, 0.150] & --" in output.read_text()
+        r"& 0.100 [0.050, 0.150] & TODO" in rendered
     )
-    assert r"\RetrospectiveCoverageRow{Mock\&example}{0.900000}" in output.read_text()
+    assert r"\RetrospectiveCoverageRow{Mock\&example}{0.900000}" in rendered
 
 
-def test_retrospective_escapes_math_in_labels(tmp_path):
+def test_retrospective_escapes_math_in_labels():
     data = _released_example()
     data["rows"][0]["target"] = "HbA1c ≥ 7% (± 1%)"
     data["rows"][0]["population"] = "Age ≤ 65"
-    source, output = tmp_path / "example.json", tmp_path / "out"
-    source.write_text(json.dumps(data))
-    _run("aggregate_results.py", source, output)
     heading = r"HbA1c \ensuremath{\geq} 7\% (\ensuremath{\pm} 1\%) / Age \ensuremath{\leq} 65"
-    rendered = output.read_text()
+    rendered = _render(data)
     assert f" & {heading} & " in rendered
     assert rf"\RetrospectiveCoveragePanel{{{heading}}}" in rendered
 
@@ -96,24 +96,20 @@ def test_retrospective_escapes_math_in_labels(tmp_path):
 @pytest.mark.parametrize(
     ("count", "accepted"), [(100, True), (100.0, True), (100.5, False), (True, False)]
 )
-def test_metric_count_matches_json_schema(count, accepted, tmp_path):
+def test_metric_count_matches_json_schema(count, accepted):
     data = _released_example()
     data["schema_version"] = 1.0
     data["rows"][0]["metrics"]["Brier"]["n"] = count
     assert SCHEMA.is_valid(data) is accepted
-    source, output = tmp_path / "example.json", tmp_path / "out"
-    source.write_text(json.dumps(data))
     if accepted:
-        _run("aggregate_results.py", source, output)
-        assert "0.100 [0.050, 0.150] & 100 " in output.read_text()
+        assert "0.100 [0.050, 0.150] & 100 " in _render(data)
     else:
-        with pytest.raises(subprocess.CalledProcessError) as error:
-            _run("aggregate_results.py", source, output)
-        assert "Invalid metric count" in error.value.stderr
+        with pytest.raises(ValueError, match="Invalid metric count"):
+            _render(data)
 
 
 @pytest.mark.parametrize("error", ["pending_rows", "patient_fields", "empty_available", "interval"])
-def test_rejects_invalid_aggregates(error, tmp_path):
+def test_rejects_invalid_aggregates(error):
     data = _released_example()
     if error == "pending_rows":
         data["status"] = "pending"
@@ -125,7 +121,5 @@ def test_rejects_invalid_aggregates(error, tmp_path):
         data["rows"][0]["metrics"]["Brier"]["interval"] = [0.2, 0.1]
     if error != "interval":
         assert not SCHEMA.is_valid(data)
-    source = tmp_path / "invalid.json"
-    source.write_text(json.dumps(data))
-    with pytest.raises(subprocess.CalledProcessError, match="non-zero"):
-        _run("aggregate_results.py", source, tmp_path / "out")
+    with pytest.raises(ValueError):
+        _render(data)

@@ -5,8 +5,9 @@ R1_DISPLAY := build/r1-display.tex
 EPICL_DISPLAY := build/epicl-display.tex
 RETROSPECTIVE_DISPLAY := build/retrospective-display.tex
 DISPLAY := $(R1_DISPLAY) $(EPICL_DISPLAY) $(RETROSPECTIVE_DISPLAY)
+PAPER_PYTHON ?= python3
 
-.PHONY: all arxiv bundle clean
+.PHONY: all arxiv bundle clean force-retrospective
 .DELETE_ON_ERROR:
 
 all: $(PDF)
@@ -25,9 +26,9 @@ $(R1_DISPLAY): r1_display.py build/synthetic-forecasts.json
 $(EPICL_DISPLAY): epicl_display.py build/synthetic-epicl.json
 	python3 $^ $@ --aggregate
 
-$(RETROSPECTIVE_DISPLAY): aggregate_results.py results/retrospective.json
+$(RETROSPECTIVE_DISPLAY): retrospective_display.py aggregate_results.py uncertainty_export_contract.py contracts/uncertainty_public_export.schema.json force-retrospective
 	mkdir -p build
-	python3 $^ $@
+	$(PAPER_PYTHON) $< "$@" $(if $(RETROSPECTIVE_EXPORT),--export "$(RETROSPECTIVE_EXPORT)") $(if $(RETROSPECTIVE_APPROVED_SHA256),--approved-sha256 "$(RETROSPECTIVE_APPROVED_SHA256)")
 
 $(PDF): $(PUBLIC_SOURCES) refs.bib $(DISPLAY) Makefile
 	mkdir -p build

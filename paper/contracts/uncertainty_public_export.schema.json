@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Public post-DP retrospective results",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "approval_id", "mechanism", "epsilon", "delta",
+    "source_aggregate_sha256", "export_sha256", "cells"
+  ],
+  "properties": {
+    "schema": {"const": "retrospective-public-export-v1"},
+    "approval_id": {"$ref": "#/$defs/code"},
+    "mechanism": {"$ref": "#/$defs/code"},
+    "epsilon": {"type": "number", "minimum": 0},
+    "delta": {"type": "number", "minimum": 0, "exclusiveMaximum": 1},
+    "source_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+    "export_sha256": {"$ref": "#/$defs/sha256"},
+    "cells": {"type": "array", "items": {"$ref": "#/$defs/cell"}}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]+$"},
+    "code": {"type": "string", "maxLength": 96, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*(?![\\s\\S])"},
+    "label": {
+      "type": "string",
+      "maxLength": 96,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._/%()+&-]*(?![\\s\\S])"
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "target", "population", "metric", "status"],
+      "properties": {
+        "model": {"$ref": "#/$defs/label"},
+        "target": {"$ref": "#/$defs/label"},
+        "population": {"$ref": "#/$defs/label"},
+        "metric": {"$ref": "#/$defs/label"},
+        "status": {"enum": ["ok", "suppressed", "unavailable"]},
+        "n": {"type": ["integer", "null"], "minimum": 10},
+        "estimate": {"type": ["number", "null"]},
+        "ci95": {
+          "type": ["array", "null"],
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {"type": "number"}
+        }
+      },
+      "if": {"properties": {"status": {"const": "ok"}}},
+      "then": {
+        "required": ["n", "estimate"],
+        "properties": {"n": {"type": "integer"}, "estimate": {"type": "number"}}
+      },
+      "else": {
+        "properties": {
+          "n": {"type": "null"}, "estimate": {"type": "null"}, "ci95": {"type": "null"}
+        }
+      }
+    }
+  }
+}
