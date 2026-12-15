@@ -46,7 +46,9 @@ _FACT_TOKEN = re.compile(r"[a-z]+|\d+(?:\.\d+)?")
 _CURRENT_TIME = r"(?:today s (?:panel|test)|current (?:panel|test)|today|currently|now)"
 _PRIOR_RESULT = r"(?:prior|previous|earlier) (?:panel|test|result)"
 _RESULT_VERB = r"(?:present|observed|measured|detected|found)"
-_CURRENT_OBSERVATION = re.compile(rf"^ *(?:it )?{_RESULT_VERB} {_CURRENT_TIME}\b")
+_CURRENT_OBSERVATION = re.compile(
+    rf"^ *(?:it )?(?:repeat testing )?{_RESULT_VERB} (?:repeat testing )?{_CURRENT_TIME}\b"
+)
 _RETRACTION = r"(?:(?:charting |recording )?error|erroneous|spurious|artifact|mislabeled)"
 _CONDITIONAL_PREFIX = re.compile(r"\bif\b")
 _INVERTED_CONDITION = re.compile(r"^\s*(?:were|should it)\b", re.IGNORECASE)
@@ -265,9 +267,11 @@ def _historical_replacement(
 ) -> str:
     following = clause[match.end() :] or next_clause
     current = _CURRENT_OBSERVATION.match(following)
-    if current and re.match(rf" (?:as )?{_RETRACTION}\b", following[current.end() :]):
-        return ""
-    return term if match["current"] or _CURRENT_OBSERVATION.fullmatch(following) else ""
+    if current:
+        tail = following[current.end() :]
+        if re.match(rf" (?:as )?{_RETRACTION}\b", tail) or re.search(r"\d", tail):
+            return ""
+    return term if match["current"] or current else ""
 
 
 def _without_historical_denials(clauses: list[str], term: str) -> list[str]:
