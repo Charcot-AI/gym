@@ -236,6 +236,14 @@ def _fact_terms(text: str) -> str:
     )
 
 
+def _finding_pattern(term: str) -> str:
+    number = re.search(r" (?=\d)", term)
+    if number:
+        index = number.start()
+        return rf"{re.escape(term[:index])}(?: {_CURRENT_TIME})?{re.escape(term[index:])}"
+    return re.escape(term)
+
+
 def _historical_replacement(
     match: re.Match[str], *, clause: str, next_clause: str, term: str
 ) -> str:
@@ -243,14 +251,14 @@ def _historical_replacement(
     current = _CURRENT_OBSERVATION.match(following)
     if current and re.match(rf" (?:as )?{_RETRACTION}\b", following[current.end() :]):
         return ""
-    return term if match["current"] or current else ""
+    return term if match["current"] or _CURRENT_OBSERVATION.fullmatch(following) else ""
 
 
 def _without_historical_denials(clauses: list[str], term: str) -> list[str]:
-    mention = re.escape(term)
+    mention = _finding_pattern(term)
     historical = re.compile(
         rf"\b{mention}(?: (?P<current>{_CURRENT_TIME}))?(?: it)? "
-        rf"(?:not|never) {_RESULT_VERB} {_PRIOR_RESULT}\b"
+        rf"(?:not|never) (?:{_RESULT_VERB} )?{_PRIOR_RESULT}\b"
     )
     scoped = []
     for index, clause in enumerate(clauses):
@@ -265,7 +273,7 @@ def _without_historical_denials(clauses: list[str], term: str) -> list[str]:
 
 
 def _denies_finding(clause: str, term: str) -> bool:
-    mention = re.escape(term)
+    mention = _finding_pattern(term)
     return bool(
         re.search(
             rf"\b(?:(?:no|not|never|without) {mention}|"
@@ -287,9 +295,11 @@ def _finding_matches(text: str, value: str) -> bool:
             scoped = _without_historical_denials(scoped, term)
             if any(_denies_finding(clause, term) for clause in scoped):
                 return False
-    return any(_mentions(clause, result) or _mentions(clause, full) for clause in scoped) or (
-        scoped == clauses and _mentions(_fact_terms(text), full)
-    )
+    return any(
+        re.search(rf"\b{_finding_pattern(term)}\b", clause)
+        for term in {full, result} - {""}
+        for clause in scoped
+    ) or (scoped == clauses and _mentions(_fact_terms(text), full))
 
 
 def narrative_consistent(
