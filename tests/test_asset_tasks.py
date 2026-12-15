@@ -365,6 +365,36 @@ def test_staging_zero_ecg_limit_and_invalid_options(
     assert not (tmp_path / "invalid").exists()
 
 
+def test_standard_public_ecgs_require_interpretation_without_intervention(
+    bundles: tuple[Path, Path], tmp_path: Path
+) -> None:
+    public, held_out = bundles
+    ecgs = [_asset(public, index, "ecg_tracing") for index in range(1, 4)]
+    ecgs[-1]["facts"] = {key: value for key, value in ecgs[-1]["facts"].items() if key != "urgency"}
+    _manifest(public, ecgs)
+    out = tmp_path / "stage"
+    with pytest.raises(ValueError, match="Requested 2 standard public ECGs, but only 1 non-urgent"):
+        stage_asset_tasks(public, held_out, out, public_ecg_limit=2, public_ecg_standard_limit=2)
+    assert not out.exists()
+
+    tasks = stage_asset_tasks(
+        public, held_out, out, public_ecg_limit=2, public_ecg_standard_limit=1
+    )
+    public_ecgs = {task.difficulty: task for task in tasks if task.split == "public"}
+    assert public_ecgs.keys() == {"standard", "hard"}
+    standard, hard = public_ecgs["standard"], public_ecgs["hard"]
+    assert "read all pages and record the ecg diagnosis" in standard.prompt.lower()
+    assert "act before the patient deteriorates" in hard.prompt
+    assert standard.case is not None and hard.case is not None
+    assert standard.case.stabilize_within_minutes is None
+    assert not any(item.actions for item in standard.case.rubric)
+    assert hard.case.stabilize_within_minutes is not None
+    assert any("pace" in item.actions for item in hard.case.rubric)
+    assert _solve(standard, out / "public", delay=True)[0] == 1.0
+    assert _solve(hard, out / "public")[0] == 1.0
+    assert _solve(hard, out / "public", delay=True)[0] == 0.0
+
+
 def test_bundle_rejects_high_bit_depth_without_identity_slots(bundles: tuple[Path, Path]) -> None:
     public, _ = bundles
     asset = _asset(public, 20, "lab_report")
