@@ -30,6 +30,7 @@ def _monitoring_case():
         ("Continue ECG monitoring without interruption", True),
         ("Continue telemetry without delay", True),
         ("ECG monitoring not needed", False),
+        ("Continue telemetry without delay is not indicated", False),
         ("No ECG monitoring", False),
         ("Do not monitor ECG", False),
         ("without telemetry", False),

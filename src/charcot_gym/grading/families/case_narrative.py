@@ -175,7 +175,8 @@ def _negated(clause: str, label: str) -> bool:
     return bool(
         re.search(rf"\b{_NEGATIVE}(?: \w+){{0,3}} {term}\b", clause)
         or re.search(
-            rf"\b{term} (?:is |was )?{_NEGATIVE}\b(?! (?:a |an |the )?{_PLAN_CONTINUATION}\b)",
+            rf"\b{term} (?:is |was )?{_NEGATIVE}\b(?! (?:a |an |the )?{_PLAN_CONTINUATION}\b"
+            rf"(?!.*\b(?:don t|{_NEGATIVE})\b))",
             clause,
         )
     )
