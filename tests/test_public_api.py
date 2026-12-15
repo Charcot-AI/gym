@@ -140,6 +140,7 @@ def test_eval_defaults_to_benchmarks_and_smoke_requires_explicit_selection(
     assert selected[-1] == {
         "document_fhir",
         "clinical_coding",
+        "clinical_scores",
         "claims",
         "ips_summary",
     }
