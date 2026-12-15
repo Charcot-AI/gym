@@ -208,15 +208,25 @@ def _fact_terms(text: str) -> str:
 
 
 def _finding_matches(text: str, value: str) -> bool:
-    if _mentions(_fact_terms(text), _fact_terms(value)):
-        return True
+    full = _fact_terms(value)
     # Reference intervals and specimen notes are not the measured result.
     result = _fact_terms(_LAB_CONTEXT.sub(" ", value))
+    clauses = [_fact_terms(part) for part in _CLAUSES.split(text)]
+    if any(
+        re.search(
+            rf"\b{re.escape(term)} (?:not|never) (?:observed|measured|detected|found)\b", clause
+        )
+        for term in {full, result}
+        if term
+        for clause in clauses
+    ):
+        return False
+    if _mentions(_fact_terms(text), full):
+        return True
     return bool(result) and any(
         _mentions(clause, result)
         and not re.search(rf"\b(?:no|not|never|without) {re.escape(result)}\b", clause)
-        for part in _CLAUSES.split(text)
-        if (clause := _fact_terms(part))
+        for clause in clauses
     )
 
 
