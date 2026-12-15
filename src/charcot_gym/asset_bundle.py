@@ -139,6 +139,8 @@ def _read_page(root: Path, page: AssetPage) -> bytes:
             if image.size != (page.width, page.height) or image.n_frames != 1:
                 raise ValueError("asset page dimensions or frame count do not match")
             image.verify()
+        if png[24] > 8:
+            raise ValueError("asset PNGs must have at most 8 bits per channel")
         with Image.open(BytesIO(png), formats=["PNG"]) as image:
             image.load()
     except (OSError, SyntaxError, Image.DecompressionBombError) as error:
