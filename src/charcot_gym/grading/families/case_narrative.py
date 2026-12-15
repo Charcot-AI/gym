@@ -40,7 +40,9 @@ _OPPOSITE_QUALIFIERS = (("rapid", "slow"), ("acute", "chronic"))
 _LAB_CONTEXT = re.compile(r"\(reference[^()]*\)|,\s*sample\b[^.,;]*", re.IGNORECASE)
 _FACT_TOKEN = re.compile(r"[a-z]+|\d+(?:\.\d+)?")
 _CURRENT_TIME = r"(?:today s (?:panel|test)|current (?:panel|test)|today|currently|now)"
-_PRIOR_RESULT = re.compile(r" (?:prior|previous|earlier) (?:panel|test|result)\b")
+_PRIOR_RESULT = r"(?:prior|previous|earlier) (?:panel|test|result)"
+_RESULT_VERB = r"(?:present|observed|measured|detected|found)"
+_AFFIRMED_CURRENT = re.compile(rf"^ *(?:it )?{_RESULT_VERB} {_CURRENT_TIME}\b")
 _FACT_FILLERS = {
     "a",
     "an",
@@ -229,26 +231,40 @@ def _fact_terms(text: str) -> str:
     )
 
 
+def _without_historical_denials(clauses: list[str], term: str) -> list[str]:
+    mention = re.escape(term)
+    historical = re.compile(
+        rf"\b{mention}(?: (?P<current>{_CURRENT_TIME}))?(?: it)? "
+        rf"(?:not|never) {_RESULT_VERB} {_PRIOR_RESULT}\b"
+    )
+    scoped = []
+    for index, clause in enumerate(clauses):
+        next_clause = clauses[index + 1] if index + 1 < len(clauses) else ""
+        scoped.append(
+            historical.sub(
+                lambda match: (
+                    term
+                    if (
+                        match["current"]
+                        or _AFFIRMED_CURRENT.match(clause[match.end() :] or next_clause)
+                    )
+                    else ""
+                ),
+                clause,
+            )
+        )
+    return scoped
+
+
 def _denies_finding(clause: str, term: str) -> bool:
     mention = re.escape(term)
-    if re.search(rf"\b(?:no|not|never|without) {mention}\b", clause):
-        return True
-    denied = re.finditer(
-        rf"\b{mention}(?: (?P<current>{_CURRENT_TIME}))?(?: it)? "
-        r"(?:not|never) (?:present|observed|measured|detected|found)\b",
-        clause,
-    )
-    for match in denied:
-        prior = _PRIOR_RESULT.match(clause, match.end())
-        if not prior:
-            return True
-        current_result = re.match(
-            rf" (?:present|observed|measured|detected|found) {_CURRENT_TIME}\b",
-            clause[prior.end() :],
+    return bool(
+        re.search(
+            rf"\b(?:(?:no|not|never|without) {mention}|"
+            rf"{mention}(?: {_CURRENT_TIME})?(?: it)? (?:not|never) {_RESULT_VERB})\b",
+            clause,
         )
-        if not (match["current"] or current_result):
-            return True
-    return False
+    )
 
 
 def _finding_matches(text: str, value: str) -> bool:
@@ -256,11 +272,15 @@ def _finding_matches(text: str, value: str) -> bool:
     # Reference intervals and specimen notes are not the measured result.
     result = _fact_terms(_LAB_CONTEXT.sub(" ", value))
     clauses = [_fact_terms(part) for part in _CLAUSES.split(text)]
-    if any(_denies_finding(clause, term) for term in {full, result} - {""} for clause in clauses):
-        return False
-    if _mentions(_fact_terms(text), full):
-        return True
-    return any(_mentions(clause, result) for clause in clauses)
+    scoped = clauses
+    for term in dict.fromkeys((full, result)):
+        if term:
+            scoped = _without_historical_denials(scoped, term)
+            if any(_denies_finding(clause, term) for clause in scoped):
+                return False
+    return any(_mentions(clause, result) or _mentions(clause, full) for clause in scoped) or (
+        scoped == clauses and _mentions(_fact_terms(text), full)
+    )
 
 
 def narrative_consistent(
