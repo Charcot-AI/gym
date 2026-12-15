@@ -48,9 +48,9 @@ _PRIOR_RESULT = r"(?:prior|previous|earlier) (?:panel|test|result)"
 _RESULT_VERB = r"(?:present|observed|measured|detected|found)"
 _CURRENT_OBSERVATION = re.compile(rf"^ *(?:it )?{_RESULT_VERB} {_CURRENT_TIME}\b")
 _RETRACTION = r"(?:(?:charting |recording )?error|erroneous|spurious|artifact|mislabeled)"
-_HYPOTHETICAL = re.compile(
-    rf"^\s*were\b|\b(?:if|would|should it|were (?:to|it|{_RESULT_VERB}))\b", re.IGNORECASE
-)
+_CONDITIONAL_PREFIX = re.compile(r"\bif\b")
+_INVERTED_CONDITION = re.compile(r"^\s*(?:were|should it)\b", re.IGNORECASE)
+_CONDITIONAL_PREDICATE = re.compile(rf"^(?: {_CURRENT_TIME})? would (?:be|have been)\b")
 _FACT_FILLERS = {
     "a",
     "an",
@@ -247,6 +247,19 @@ def _finding_pattern(term: str) -> str:
     return re.escape(term)
 
 
+def _without_hypothetical_mentions(clause: str, raw: str, mention: str) -> str:
+    def replacement(match: re.Match[str]) -> str:
+        if (
+            _INVERTED_CONDITION.match(raw)
+            or _CONDITIONAL_PREFIX.search(clause, 0, match.start())
+            or _CONDITIONAL_PREDICATE.match(clause[match.end() :])
+        ):
+            return ""
+        return match[0]
+
+    return re.sub(rf"\b{mention}\b", replacement, clause)
+
+
 def _historical_replacement(
     match: re.Match[str], *, clause: str, next_clause: str, term: str
 ) -> str:
@@ -293,12 +306,14 @@ def _finding_matches(text: str, value: str) -> bool:
     result = _fact_terms(_LAB_CONTEXT.sub(" ", value))
     parts = _CLAUSES.split(text)
     clauses = [_fact_terms(part) for part in parts]
-    scoped = [
-        "" if _HYPOTHETICAL.search(part) else clause
-        for part, clause in zip(parts, clauses, strict=True)
-    ]
+    scoped = clauses
     for term in dict.fromkeys((full, result)):
         if term:
+            mention = _finding_pattern(term)
+            scoped = [
+                _without_hypothetical_mentions(clause, raw, mention)
+                for raw, clause in zip(parts, scoped, strict=True)
+            ]
             scoped = _without_historical_denials(scoped, term)
             if any(_denies_finding(clause, term) for clause in scoped):
                 return False
