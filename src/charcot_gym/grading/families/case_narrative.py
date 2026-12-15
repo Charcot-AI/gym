@@ -35,6 +35,7 @@ _START = {"start", "give", "administer", "continue", "resume", "restart"}
 _PARENTHETICAL = re.compile(r"\(([^()]*)\)")
 _QUALIFIER = re.compile(r"\b(?:of unspecified site|unspecified)\b", re.IGNORECASE)
 _DISPLAY_SUFFIX = re.compile(r",|\bwith\b", re.IGNORECASE)
+_OPPOSITE_QUALIFIERS = (("rapid", "slow"), ("acute", "chronic"))
 _LAB_CONTEXT = re.compile(r"\(reference[^()]*\)|,\s*sample\b[^.,;]*", re.IGNORECASE)
 _FACT_TOKEN = re.compile(r"[a-z]+|\d+(?:\.\d+)?")
 _FACT_FILLERS = {
@@ -83,12 +84,26 @@ def _labels(code: CaseCode) -> set[str]:
     return {_words(label) for label in labels} - {""}
 
 
+def _opposite_labels(code: CaseCode, labels: set[str]) -> set[str]:
+    display = _words(_PARENTHETICAL.sub(" ", code.display))
+    opposites = set()
+    for pair in _OPPOSITE_QUALIFIERS:
+        for qualifier, opposite in (pair, pair[::-1]):
+            if not _mentions(display, qualifier):
+                continue
+            opposites.add(re.sub(rf"\b{qualifier}\b", opposite, display))
+            suffix = re.search(rf"\b(?:with|without) {qualifier} .+", display)
+            if suffix:
+                tail = re.sub(rf"\b{qualifier}\b", opposite, suffix[0], count=1)
+                opposites.update(f"{label} {tail}" for label in labels)
+    return opposites
+
+
 def _diagnostic_labels(
     case: ClinicalCase, assessment: Mapping[str, Any]
-) -> tuple[set[str], set[str]]:
+) -> tuple[set[str], set[str], set[str]]:
     codes = {
-        code.code: _labels(code)
-        for code in (case.gold.diagnosis, *case.gold.mimics, *case.gold.cant_miss)
+        code.code: code for code in (case.gold.diagnosis, *case.gold.mimics, *case.gold.cant_miss)
     }
     active = [
         item
@@ -98,9 +113,11 @@ def _diagnostic_labels(
     primary = next((item for item in active if item.get("rank") == 1), active[0] if active else {})
     code = primary.get("code")
     if not isinstance(code, str):
-        return set(), set()
-    expected = codes.get(code, {_words(code)})
-    return expected, set().union(*codes.values()) - expected
+        return set(), set(), set()
+    selected = codes.get(code)
+    expected = _labels(selected) if selected else {_words(code)}
+    alternatives = {label for item in codes.values() for label in _labels(item)} - expected
+    return expected, alternatives, _opposite_labels(selected, expected) if selected else set()
 
 
 def _negated(clause: str, label: str) -> bool:
@@ -206,7 +223,7 @@ def _finding_matches(text: str, value: str) -> bool:
 def narrative_consistent(
     case: ClinicalCase, assessment: Mapping[str, Any], *, require_evidence: bool = False
 ) -> bool:
-    expected, alternatives = _diagnostic_labels(case, assessment)
+    expected, alternatives, opposites = _diagnostic_labels(case, assessment)
     summary = assessment.get("summary")
     summary = summary if isinstance(summary, str) else ""
     findings = [mapping(item) for item in as_list(assessment.get("findings"))]
@@ -216,6 +233,8 @@ def narrative_consistent(
         _words(part) for text in texts if isinstance(text, str) for part in _CLAUSES.split(text)
     ]
     if expected and any(_wrong_diagnosis(clause, expected, alternatives) for clause in clauses):
+        return False
+    if any(_mentions(clause, label) for clause in clauses for label in opposites):
         return False
     if _wrong_plan(case, assessment, clauses):
         return False
@@ -234,10 +253,16 @@ def narrative_consistent(
         if fact.image_ref:
             # The case stores the image interpretation as the diagnosis.
             labels = _labels(case.gold.diagnosis)
+            opposites = _opposite_labels(case.gold.diagnosis, labels)
             if any(
                 not any(
                     _mentions(_words(text), label) and not _diagnosis_negated(_words(text), label)
                     for label in labels
+                )
+                or any(
+                    _mentions(_words(part), label)
+                    for part in _CLAUSES.split(text)
+                    for label in opposites
                 )
                 for text in texts_to_check
             ):
