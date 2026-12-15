@@ -20,25 +20,25 @@ dependencies = [
 server = [
     "cryptography>=44",
     "fastapi>=0.115",
-    "opentelemetry-api>=1.44,<1.46",
+    "opentelemetry-api>=1.44,<1.47",
     "rfc8785==0.1.4",
     "uvicorn>=0.34",
 ]
 ehr-web = [
     "fastapi>=0.115",
-    "opentelemetry-api>=1.44,<1.46",
+    "opentelemetry-api>=1.44,<1.47",
     "uvicorn>=0.34",
     "playwright>=1.55",
     "Pillow>=11",
 ]
 ehr-web-vm = ["charcot-gym[ehr-web]", "e2b==2.67.1"]
-ehr-web-daytona = ["charcot-gym[ehr-web]", "daytona==0.234.1"]
+ehr-web-daytona = ["charcot-gym[ehr-web]", "daytona==2.11.0"]
 openenv = ["openenv-core==0.3.0"]
 langchain = [
     "langchain==1.4.6",
-    "langchain-core==1.6.11",
-    "langchain-openai==1.2.2",
-    "langchain-openrouter==0.2.9",
+    "langchain-core==1.9.4",
+    "langchain-openai==1.8.8",
+    "langchain-openrouter==0.3.0",
 ]
 
 [project.scripts]
