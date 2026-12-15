@@ -23,7 +23,8 @@ _DIAGNOSIS_DENIAL = (
     r"exclude[ds]?|refute[ds]?|rule[ds]? out|negative for"
 )
 _DIAGNOSIS_EXCLUSION = (
-    r"absent|excluded|refuted|ruled out|unlikely|not (?:present|confirmed|supported|likely)"
+    r"absent|excluded|refuted|ruled out|not (?:present|confirmed|supported)|"
+    r"(?:unlikely|less likely|not likely|doubtful)(?: to be present\b|(?! (?:to|that)\b))"
 )
 _DIAGNOSIS = r"(?:diagnosis(?: is| of)?|working hypothesis|confirmed|most likely|consistent with)"
 _DIRECTIVE = (
@@ -38,6 +39,8 @@ _DISPLAY_SUFFIX = re.compile(r",|\bwith\b", re.IGNORECASE)
 _OPPOSITE_QUALIFIERS = (("rapid", "slow"), ("acute", "chronic"))
 _LAB_CONTEXT = re.compile(r"\(reference[^()]*\)|,\s*sample\b[^.,;]*", re.IGNORECASE)
 _FACT_TOKEN = re.compile(r"[a-z]+|\d+(?:\.\d+)?")
+_CURRENT_TIME = r"(?:today s (?:panel|test)|current (?:panel|test)|today|currently|now)"
+_PRIOR_RESULT = re.compile(r" (?:prior|previous|earlier) (?:panel|test|result)\b")
 _FACT_FILLERS = {
     "a",
     "an",
@@ -226,22 +229,35 @@ def _fact_terms(text: str) -> str:
     )
 
 
+def _denies_finding(clause: str, term: str) -> bool:
+    mention = re.escape(term)
+    if re.search(rf"\b(?:no|not|never|without) {mention}\b", clause):
+        return True
+    denied = re.finditer(
+        rf"\b{mention}(?: (?P<current>{_CURRENT_TIME}))?(?: it)? "
+        r"(?:not|never) (?:present|observed|measured|detected|found)\b",
+        clause,
+    )
+    for match in denied:
+        prior = _PRIOR_RESULT.match(clause, match.end())
+        if not prior:
+            return True
+        current_result = re.match(
+            rf" (?:present|observed|measured|detected|found) {_CURRENT_TIME}\b",
+            clause[prior.end() :],
+        )
+        if not (match["current"] or current_result):
+            return True
+    return False
+
+
 def _finding_matches(text: str, value: str) -> bool:
     full = _fact_terms(value)
     # Reference intervals and specimen notes are not the measured result.
     result = _fact_terms(_LAB_CONTEXT.sub(" ", value))
     clauses = [_fact_terms(part) for part in _CLAUSES.split(text)]
-    for term in {full, result} - {""}:
-        mention = re.escape(term)
-        if any(
-            re.search(
-                rf"\b(?:(?:no|not|never|without) {mention}|"
-                rf"{mention} (?:not|never) (?:observed|measured|detected|found))\b",
-                clause,
-            )
-            for clause in clauses
-        ):
-            return False
+    if any(_denies_finding(clause, term) for term in {full, result} - {""} for clause in clauses):
+        return False
     if _mentions(_fact_terms(text), full):
         return True
     return any(_mentions(clause, result) for clause in clauses)
