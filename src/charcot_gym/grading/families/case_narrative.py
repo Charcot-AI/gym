@@ -42,7 +42,10 @@ _QUALIFIER = re.compile(r"\b(?:of unspecified site|unspecified)\b", re.IGNORECAS
 _DISPLAY_SUFFIX = re.compile(r",|\bwith\b", re.IGNORECASE)
 _OPPOSITE_QUALIFIERS = (("rapid", "slow"), ("acute", "chronic"))
 _LAB_CONTEXT = re.compile(r"\(reference[^()]*\)|,\s*sample\b[^.,;]*", re.IGNORECASE)
-_FACT_TOKEN = re.compile(r"[a-z]+|\d+(?:\.\d+)?")
+_MEASUREMENT_NUMBER = r"\d+(?:\.\d+)?"
+_MEASUREMENT_COMPARATOR = r"[<>]=?|[≤≥=]"
+_MEASUREMENT_UNIT = r"[a-z]+(?:/[a-z]+)?|%"
+_FACT_TOKEN = re.compile(rf"{_MEASUREMENT_NUMBER}|{_MEASUREMENT_COMPARATOR}|{_MEASUREMENT_UNIT}")
 _CURRENT_TIME = r"(?:today s (?:panel|test)|current (?:panel|test)|today|currently|now)"
 _PRIOR_RESULT = r"(?:prior|previous|earlier) (?:panel|test|result)"
 _RESULT_VERB = r"(?:present|observed|measured|detected|found)"
@@ -50,10 +53,14 @@ _CURRENT_OBSERVATION = re.compile(
     rf"^ *(?:it )?{_RESULT_VERB} (?:repeat testing )?{_CURRENT_TIME}\b"
 )
 _RETRACTION = r"(?:(?:charting |recording )?error|erroneous|spurious|artifact|mislabeled)"
-_MEASUREMENT_NUMBER = r"\d+(?:\.\d+)?"
-_CURRENT_REASSIGNMENT = re.compile(
-    rf"(?:^ |\bbe )(?:just |only |about |approximately )*(?P<value>{_MEASUREMENT_NUMBER})\b"
+_MEASUREMENT = (
+    rf"(?:(?P<comparator>{_MEASUREMENT_COMPARATOR}) )?"
+    rf"(?P<value>{_MEASUREMENT_NUMBER})\b(?: (?P<unit>{_MEASUREMENT_UNIT})(?![a-z/]))?"
 )
+_CURRENT_MEASUREMENT = re.compile(
+    rf"^ (?:repeat testing )?(?:be )?(?:just |only |about |approximately )*{_MEASUREMENT}"
+)
+_CITED_MEASUREMENT = re.compile(rf"(?<!\S){_MEASUREMENT}")
 _CONDITIONAL_PREFIX = re.compile(r"\bif\b")
 _INVERTED_CONDITION = re.compile(r"^\s*(?:were|should it)\b", re.IGNORECASE)
 _CONDITIONAL_PREDICATE = re.compile(rf"^(?: {_CURRENT_TIME})? would (?:be|have been)\b")
@@ -275,9 +282,14 @@ def _historical_replacement(
         tail = following[current.end() :]
         if re.search(rf"(?:^ |\bas ){_RETRACTION}\b", tail):
             return ""
-        measured = _CURRENT_REASSIGNMENT.search(tail)
-        expected = re.search(rf"\b{_MEASUREMENT_NUMBER}\b", term)
-        if measured and (not expected or measured["value"] != expected[0]):
+        measured = _CURRENT_MEASUREMENT.match(tail)
+        expected = _CITED_MEASUREMENT.search(term)
+        if measured and (
+            not expected
+            or float(measured["value"]) != float(expected["value"])
+            or measured["unit"] != expected["unit"]
+            or measured["comparator"] != expected["comparator"]
+        ):
             return ""
     return term if match["current"] or current else ""
 
