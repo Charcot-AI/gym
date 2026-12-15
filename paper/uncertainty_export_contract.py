@@ -4,7 +4,8 @@ import json
 from hashlib import sha256
 from pathlib import Path
 
-SCHEMA_PATH = Path(__file__).parent / "contracts" / "uncertainty_public_export.schema.json"
+CONTRACTS = Path(__file__).parent / "contracts"
+SCHEMA_PATH = CONTRACTS / "uncertainty_public_export.schema.json"
 
 
 def export_sha256(document):
