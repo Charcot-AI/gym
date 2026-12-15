@@ -5173,7 +5173,7 @@
           ],
           "phase": "history",
           "text": [
-            "Vomited {2-4} times this morning, then drank water and retained it during the visit without further vomiting. Repeat vital signs show hemodynamic stability."
+            "Vomited {2-4} times this morning."
           ],
           "likelihood": {
             "N10": 0.5,
@@ -5181,6 +5181,21 @@
           },
           "pivot": true,
           "summary": "the vomiting"
+        },
+        {
+          "key": "hydration_stability",
+          "source": "ask_patient",
+          "topics": [
+            "nausea_vomiting"
+          ],
+          "phase": "history",
+          "text": [
+            "Drank water and retained it during the visit without further vomiting. Repeat vital signs show hemodynamic stability."
+          ],
+          "likelihood": {
+            "N10": 0.5,
+            "N30.00": 0.5
+          }
         },
         {
           "key": "angle",
