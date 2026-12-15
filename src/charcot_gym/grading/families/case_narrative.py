@@ -17,6 +17,14 @@ _CLAUSES = re.compile(
 _NEGATIVE = (
     r"(?:no|not|never|without|avoid|exclude|excluded|refute[ds]?|rule[ds]? out|negative for)"
 )
+_PLAN_CONTINUATION = (
+    r"(?:interrupt(?:s|ed|ing)?|stop(?:s|ped|ping)?|delay(?:s|ed|ing)?|"
+    r"wait(?:s|ed|ing)?|pause(?:s|d|ing)?|postpone(?:s|d|ing)?|omit(?:s|ted|ting)?|"
+    r"skip(?:s|ped|ping)?|break(?:s|ing)?|gaps?|lapses?|interruptions?)"
+)
+_PLAN_NEGATION = re.compile(
+    rf"\b(?:do not|don t|{_NEGATIVE})\s+(?:a |an |the )?{_PLAN_CONTINUATION}\b"
+)
 _DIAGNOSIS_DENIAL = (
     r"(?:no|without)(?: (?:evidence|signs|features) of)?|"
     r"not(?: (?:consistent with|suggestive of|due to))?|"
@@ -123,9 +131,29 @@ def _diagnostic_labels(
 
 def _negated(clause: str, label: str) -> bool:
     term = re.escape(label)
+    if _protective_negation_before_target(clause, term):
+        return False
     return bool(
         re.search(rf"\b{_NEGATIVE}(?: \w+){{0,3}} {term}\b", clause)
         or re.search(rf"\b{term} (?:is |was )?{_NEGATIVE}\b", clause)
+    )
+
+
+def _protective_negation_before_target(clause: str, term: str) -> bool:
+    for match in _PLAN_NEGATION.finditer(clause):
+        target = re.search(rf"\b{term}\b", clause[match.end() :])
+        if target is None:
+            continue
+        between = clause[match.end() : match.end() + target.start()]
+        if not re.search(rf"\b(?:don t|{_NEGATIVE})\b", between):
+            return True
+    return False
+
+
+def _protective_negation_prefix(clause: str) -> bool:
+    match = _PLAN_NEGATION.match(clause)
+    return bool(
+        match and not re.search(rf"\b(?:don t|{_NEGATIVE})\b", clause[match.end() :])
     )
 
 
@@ -208,7 +236,16 @@ def _wrong_plan(case: ClinicalCase, assessment: Mapping[str, Any], clauses: list
         for action, target in targets:
             if not _mentions(clause, target):
                 continue
-            if re.match(r"^(?:do not|never|no need to|avoid|skip|defer|cancel)\b", clause) and (
+            negated_target = _negated(clause, target) or (
+                bool(
+                    re.match(
+                        r"^(?:do not|don t|never|no need to|avoid|skip|defer|cancel)\b",
+                        clause,
+                    )
+                )
+                and not _protective_negation_prefix(clause)
+            )
+            if negated_target and (
                 action not in _STOP or re.search(r"\b(?:stop|hold|withhold|discontinue)\b", clause)
             ):
                 return True
