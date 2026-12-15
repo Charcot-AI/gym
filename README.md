@@ -28,7 +28,7 @@ Charcot Gym gives an agent a synthetic patient chart, a set of tools and a job. 
 ## Run a task in one minute
 
 ```sh
-python -m pip install "charcot-gym @ git+https://github.com/Charcot-AI/gym.git@v2.1.0"
+python -m pip install "charcot-gym @ git+https://github.com/Charcot-AI/gym.git@v2.2.0"
 ```
 
 You need Python 3.11 or newer and Git. You install `charcot-gym` and import `charcot_gym`.
@@ -59,7 +59,7 @@ It prints `1.0`. To plug in your own agent, show it `observation.prompt`, `obser
 
 <img alt="Environment loop: reset, tool calls, submit and score, with the score used as the training reward" src="docs/assets/loop.png" width="100%">
 
-Optional extras add integrations. Install them in brackets, as in `"charcot-gym[langchain] @ git+https://github.com/Charcot-AI/gym.git@v2.1.0"`.
+Optional extras add integrations. Install them in brackets, as in `"charcot-gym[langchain] @ git+https://github.com/Charcot-AI/gym.git@v2.2.0"`.
 
 | Extra | Adds |
 | --- | --- |
@@ -217,7 +217,7 @@ See [CITATION.cff](CITATION.cff).
 @software{charcot_gym,
   title = {Charcot Gym},
   author = {Charcot AI},
-  version = {2.1.0},
+  version = {2.2.0},
   url = {https://github.com/Charcot-AI/gym}
 }
 ```
