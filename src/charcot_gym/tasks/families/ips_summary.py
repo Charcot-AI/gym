@@ -1,4 +1,4 @@
-"""Generate synthetic Portuguese IPS summary tasks."""
+"""Generate synthetic Portuguese IPS record tasks."""
 
 # ruff: noqa: E501
 

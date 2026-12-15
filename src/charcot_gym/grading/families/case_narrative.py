@@ -18,6 +18,14 @@ _CLAUSES = re.compile(
 _NEGATIVE = (
     r"(?:no|not|never|without|avoid|exclude|excluded|refute[ds]?|rule[ds]? out|negative for)"
 )
+_PLAN_CONTINUATION = (
+    r"(?:interrupt(?:s|ed|ing)?|stop(?:s|ped|ping)?|delay(?:s|ed|ing)?|"
+    r"wait(?:s|ed|ing)?|pause(?:s|d|ing)?|postpone(?:s|d|ing)?|omit(?:s|ted|ting)?|"
+    r"skip(?:s|ped|ping)?|break(?:s|ing)?|gaps?|lapses?|interruptions?)"
+)
+_PLAN_NEGATION = re.compile(
+    rf"\b(?:do not|don t|{_NEGATIVE})\s+(?:a |an |the )?{_PLAN_CONTINUATION}\b"
+)
 _DIAGNOSIS_DENIAL = (
     r"(?:no|without)(?: (?:evidence|signs|features) of)?|"
     r"not(?: (?:consistent with|suggestive of|due to))?|"
@@ -140,7 +148,17 @@ def _diagnostic_labels(
         for raw in as_list(assessment.get("differential"))
         if (item := mapping(raw)).get("status") in {"confirmed", "provisional"}
     ]
-    primary = next((item for item in active if item.get("rank") == 1), active[0] if active else {})
+    primary = next(
+        (item for item in active if item.get("rank") == 1 and item.get("rank") is not True),
+        next(
+            (
+                item
+                for item in active
+                if item.get("status") == "confirmed" and not isinstance(item.get("rank"), int)
+            ),
+            active[0] if active else {},
+        ),
+    )
     code = primary.get("code")
     if not isinstance(code, str):
         return set(), set(), set()
@@ -152,10 +170,32 @@ def _diagnostic_labels(
 
 def _negated(clause: str, label: str) -> bool:
     term = re.escape(label)
+    if _protective_negation_before_target(clause, term):
+        return False
     return bool(
         re.search(rf"\b{_NEGATIVE}(?: \w+){{0,3}} {term}\b", clause)
-        or re.search(rf"\b{term} (?:is |was )?{_NEGATIVE}\b", clause)
+        or re.search(
+            rf"\b{term} (?:is |was )?{_NEGATIVE}\b(?! (?:a |an |the )?{_PLAN_CONTINUATION}\b"
+            rf"(?!.*\b(?:don t|{_NEGATIVE})\b))",
+            clause,
+        )
     )
+
+
+def _protective_negation_before_target(clause: str, term: str) -> bool:
+    for match in _PLAN_NEGATION.finditer(clause):
+        target = re.search(rf"\b{term}\b", clause[match.end() :])
+        if target is None:
+            continue
+        between = clause[match.end() : match.end() + target.start()]
+        if not re.search(rf"\b(?:don t|{_NEGATIVE})\b", between):
+            return True
+    return False
+
+
+def _protective_negation_prefix(clause: str) -> bool:
+    match = _PLAN_NEGATION.match(clause)
+    return bool(match and not re.search(rf"\b(?:don t|{_NEGATIVE})\b", clause[match.end() :]))
 
 
 def _diagnosis_denial_pattern(label: str) -> str:
@@ -200,19 +240,23 @@ def _plan_targets(case: ClinicalCase, assessment: Mapping[str, Any]) -> list[tup
     plans.extend(item.model_dump() for item in case.gold.plan)
     targets: list[tuple[str, str]] = []
     for item in plans:
-        text = _words(item.get("text"))
+        raw = item.get("text")
         code = mapping(item.get("code"))
-        action, _, subject = text.partition(" ")
-        target = re.split(r"\b(?:and|after|before|for|in|once|until|at|during|to|with)\b", subject)[
-            0
-        ]
-        names = {_words(code.get("display")), _words(code.get("code")), target.strip()} - {""}
-        if not re.fullmatch(rf"{_DIRECTIVE}|discontinue|avoid|restart", action):
-            names.discard(target.strip())
-        if text:
-            names.add(text)
-        targets.extend((action, name) for name in names)
+        # A plan may state its rationale and its action in separate sentences.
+        for part in _CLAUSES.split(raw) if isinstance(raw, str) else [""]:
+            targets.extend(_clause_targets(_words(part), code))
     return targets
+
+
+def _clause_targets(text: str, code: Mapping[str, Any]) -> list[tuple[str, str]]:
+    action, _, subject = text.partition(" ")
+    target = re.split(r"\b(?:and|after|before|for|in|once|until|at|during|to|with)\b", subject)[0]
+    names = {_words(code.get("display")), _words(code.get("code")), target.strip()} - {""}
+    if not re.fullmatch(rf"{_DIRECTIVE}|discontinue|avoid|restart", action):
+        names.discard(target.strip())
+    if text:
+        names.add(text)
+    return [(action, name) for name in names]
 
 
 def _wrong_plan(case: ClinicalCase, assessment: Mapping[str, Any], clauses: list[str]) -> bool:
@@ -237,7 +281,16 @@ def _wrong_plan(case: ClinicalCase, assessment: Mapping[str, Any], clauses: list
         for action, target in targets:
             if not _mentions(clause, target):
                 continue
-            if re.match(r"^(?:do not|never|no need to|avoid|skip|defer|cancel)\b", clause) and (
+            negated_target = _negated(clause, target) or (
+                bool(
+                    re.match(
+                        r"^(?:do not|don t|never|no need to|avoid|skip|defer|cancel)\b",
+                        clause,
+                    )
+                )
+                and not _protective_negation_prefix(clause)
+            )
+            if negated_target and (
                 action not in _STOP or re.search(r"\b(?:stop|hold|withhold|discontinue)\b", clause)
             ):
                 return True

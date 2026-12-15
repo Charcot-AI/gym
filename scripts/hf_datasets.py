@@ -352,7 +352,7 @@ FAMILY_SUMMARIES = (
         "Computes a clinical score from chart data and defers when required inputs are missing.",
     ),
     (
-        "IPS summary",
+        "IPS record",
         "Creates an International Patient Summary from Brazilian Portuguese "
         "notes using WHO ICD-10.",
     ),
