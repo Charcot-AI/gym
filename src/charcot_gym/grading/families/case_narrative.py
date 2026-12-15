@@ -28,7 +28,7 @@ _DIAGNOSIS_EXCLUSION = (
 _DIAGNOSIS = r"(?:diagnosis(?: is| of)?|working hypothesis|confirmed|most likely|consistent with)"
 _DIRECTIVE = (
     r"(?:start|give|administer|order|perform|continue|stop|hold|withhold|resume|"
-    r"monitor|repeat|recheck|refer|arrange|check)"
+    r"monitor|repeat|recheck|refer|transfer|arrange|check)"
 )
 _STOP = {"stop", "hold", "withhold", "discontinue", "avoid"}
 _START = {"start", "give", "administer", "continue", "resume", "restart"}

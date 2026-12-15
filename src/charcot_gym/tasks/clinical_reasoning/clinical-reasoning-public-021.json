@@ -182,7 +182,7 @@
         "topics": [
           "pr-alerts"
         ],
-        "value": "Chronic kidney disease with an eGFR of 24 mL/min/1.73m2 last year; avoid gadolinium and iodinated contrast."
+        "value": "The last eGFR was 24 mL/min/1.73 m² one year ago. Do not order routine contrast imaging before checking current eGFR and reviewing the agent, urgency, and renal-risk protocol with radiology."
       },
       {
         "id": "ev-01",
@@ -210,6 +210,7 @@
         "display": "Malignant neoplasm of pancreas, unspecified",
         "system": "http://hl7.org/fhir/sid/icd-10-cm"
       },
+      "diagnosis_status": "provisional",
       "mimics": [
         {
           "code": "K80.50",

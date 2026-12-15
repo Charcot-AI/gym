@@ -41,7 +41,11 @@ CANONICAL_REFERENCE_TYPES = frozenset(
     }
 )
 
-_READ_ONLY_ARTIFACT_TYPES = CANONICAL_REFERENCE_TYPES | {"StructureDefinition"}
+PANEL_REFERENCE_TYPES = frozenset({"Citation", "Evidence"})
+
+_READ_ONLY_ARTIFACT_TYPES = (
+    CANONICAL_REFERENCE_TYPES | PANEL_REFERENCE_TYPES | {"StructureDefinition"}
+)
 _AGENT_WRITABLE_TYPES = {
     "Patient",
     "Observation",
@@ -49,6 +53,7 @@ _AGENT_WRITABLE_TYPES = {
     "Encounter",
     "Appointment",
     "DocumentReference",
+    "DiagnosticReport",
     "Coverage",
     "MedicationAdministration",
     "ServiceRequest",
@@ -100,6 +105,7 @@ PATIENT_REFERENCE_FIELDS = {
     "Condition": "subject",
     "Encounter": "subject",
     "DocumentReference": "subject",
+    "DiagnosticReport": "subject",
     "MedicationAdministration": "subject",
     "MedicationStatement": "subject",
     "QuestionnaireResponse": "subject",
@@ -119,6 +125,7 @@ PATIENT_REFERENCE_FIELDS = {
 }
 SUBJECT_SEARCH_TYPES = {
     "ClinicalImpression",
+    "DiagnosticReport",
     "ServiceRequest",
     "MedicationRequest",
     "Observation",
@@ -136,6 +143,7 @@ DATE_FIELDS = {
     "Encounter": (("actualPeriod", "start"),),
     "Condition": (("recordedDate",),),
     "DocumentReference": (("date",),),
+    "DiagnosticReport": (("effectiveDateTime",), ("issued",)),
     "MedicationAdministration": (
         ("occurenceDateTime",),
         ("occurencePeriod", "start"),
@@ -240,6 +248,8 @@ class FHIRStore:
         self._seed = seed
         self._resources: dict[tuple[str, str], dict[str, Any]] = {}
         self._counters: dict[str, int] = {}
+        self._reserved_ids: set[tuple[str, str]] = set()
+        self._event_updates: set[tuple[str, str]] = set()
         entries = bundle.get("entry", [])
         if not isinstance(entries, list):
             raise ValueError("Bundle.entry must be a list")
@@ -383,7 +393,10 @@ class FHIRStore:
         resource_id = candidate.get("id")
         self._validate(candidate)
         if resource_type == "Device" and isinstance(resource_id, str) and resource_id:
-            if (resource_type, resource_id) in self._resources:
+            if (resource_type, resource_id) in self._resources or (
+                resource_type,
+                resource_id,
+            ) in self._reserved_ids:
                 raise ValueError(f"duplicate resource: {resource_type}/{resource_id}")
         else:
             resource_id = self._next_id(str(resource_type))
@@ -414,12 +427,52 @@ class FHIRStore:
         self._resources[key] = candidate
         return deepcopy(candidate)
 
+    def reserve_event_ids(self, resources: Iterable[dict[str, Any]]) -> None:
+        """Keep future event resource IDs out of the agent's allocation namespace.
+
+        An event resource whose ID is already stored, or appears in an earlier event,
+        replaces that resource when the event arrives, so events can change existing records.
+        """
+        for resource in resources:
+            if resource_id := resource.get("id"):
+                key = (resource["resourceType"], resource_id)
+                if key in self._resources:
+                    self._event_updates.add(key)
+                else:
+                    self._reserved_ids.add(key)
+
+    def add_event_resources(self, resources: Iterable[dict[str, Any]]) -> None:
+        """Insert trusted event resources together so references can resolve within the event."""
+        resources = tuple(deepcopy(resource) for resource in resources)
+        with self._atomic_write():
+            for resource in resources:
+                self._validate(resource)
+                kind, resource_id = resource["resourceType"], resource.get("id")
+                if resource_id is None:
+                    resource_id = resource["id"] = self._next_id(kind)
+                key = (kind, resource_id)
+                if key in self._resources and key not in self._event_updates | self._reserved_ids:
+                    raise ValueError(f"duplicate event resource: {kind}/{resource_id}")
+                self._resources[kind, resource_id] = resource
+            for resource in resources:
+                require_valid_resource(resource, check_reference=self._check_reference)
+
+    def add_panel_references(self, resources: Iterable[dict[str, Any]]) -> None:
+        """Insert trusted Evidence and Citation resources shared by a whole panel."""
+        for resource in resources:
+            kind, resource_id = resource.get("resourceType"), resource.get("id")
+            if kind not in PANEL_REFERENCE_TYPES or not isinstance(resource_id, str):
+                raise ValueError(f"unsupported panel reference: {kind}/{resource_id}")
+            require_valid_resource(resource)
+            self._resources[kind, resource_id] = deepcopy(resource)
+
     def _next_id(self, resource_type: str) -> str:
         counter = self._counters.get(resource_type, 0)
         while True:
             counter += 1
             resource_id = f"{resource_type.lower()}-{self._seed}-{counter}"
-            if (resource_type, resource_id) not in self._resources:
+            key = (resource_type, resource_id)
+            if key not in self._resources and key not in self._reserved_ids:
                 self._counters[resource_type] = counter
                 return resource_id
 

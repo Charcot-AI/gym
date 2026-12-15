@@ -9,12 +9,11 @@ from io import BytesIO
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Any, Literal
 
-from PIL import Image
+from PIL import Image, ImageChops
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-AssetCategory = Literal[
-    "lab_report", "ecg_tracing", "imaging_report_or_order", "prescription_discharge_referral"
-]
+from charcot_gym.asset_taxonomy import AssetId, asset_category
+
 Pixel = Annotated[int, Field(strict=True)]
 _PNG_CHUNKS = {b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"sRGB", b"cHRM", b"pHYs"}
 
@@ -56,15 +55,21 @@ class IdentitySlot(_ManifestModel):
 class BundleAsset(_ManifestModel):
     """Manifest metadata for a reviewed, ordered set of PNG pages."""
 
-    asset_id: str = Field(pattern=r"^[0-9a-f]+$")
+    asset_id: AssetId
     group_id: str = Field(min_length=1)
-    category: AssetCategory
+    category: str
     pages: tuple[AssetPage, ...] = Field(min_length=1)
     date_offset_applied: Literal[True]
-    facts: dict[str, Any]
+    facts: dict[str, Any] = Field(min_length=1)
     identity_slots: tuple[IdentitySlot, ...]
     privacy_review: _Review
     clinical_review: _Review
+
+    @field_validator("category")
+    @classmethod
+    def _known_category(cls, value: str) -> str:
+        asset_category(value)
+        return value
 
     @field_validator("date_offset_applied", mode="before")
     @classmethod
@@ -120,7 +125,7 @@ def _validate_png_chunks(png: bytes) -> None:
     raise ValueError("asset PNG has an invalid ending")
 
 
-def _read_page(root: Path, page: AssetPage) -> bytes:
+def _read_page(root: Path, page: AssetPage, slots: tuple[IdentitySlot, ...]) -> bytes:
     relative = PurePosixPath(page.file)
     if relative.is_absolute() or ".." in relative.parts or relative.suffix != ".png":
         raise ValueError("asset pages must be relative PNG paths")
@@ -143,14 +148,17 @@ def _read_page(root: Path, page: AssetPage) -> bytes:
             raise ValueError("asset PNGs must have at most 8 bits per channel")
         with Image.open(BytesIO(png), formats=["PNG"]) as image:
             image.load()
+            for slot in slots:
+                crop = image.crop(slot.bbox).convert("RGBA")
+                blank = Image.new("RGBA", crop.size, "white")
+                if ImageChops.difference(crop, blank).getbbox(alpha_only=False) is not None:
+                    raise ValueError("asset identity slot must be blank and white")
     except (OSError, SyntaxError, Image.DecompressionBombError) as error:
         raise ValueError("invalid asset PNG") from error
     return png
 
 
-def load_asset_bundle(
-    directory: Path, *, synthetic_fixtures: bool = False
-) -> tuple[LoadedAsset, ...]:
+def load_asset_bundle(directory: Path) -> tuple[LoadedAsset, ...]:
     """Verify the manifest and every page before returning any assets."""
     root = directory.resolve()
     try:
@@ -163,10 +171,23 @@ def load_asset_bundle(
             raise ValueError("duplicate asset ID")
         ids.add(asset.asset_id)
         statuses = {asset.privacy_review.status, asset.clinical_review.status}
-        if "rejected" in statuses or ("pending" in statuses and not synthetic_fixtures):
+        if statuses != {"approved"}:
             raise ValueError("asset requires approved privacy and clinical reviews")
+        privacy = asset.privacy_review.reviewer
+        clinical = asset.clinical_review.reviewer
+        assert privacy is not None and clinical is not None
+        if privacy.strip().casefold() == clinical.strip().casefold():
+            raise ValueError("asset privacy and clinical reviewers must be distinct")
     return tuple(
-        LoadedAsset(asset, tuple(_read_page(root, page) for page in asset.pages))
+        LoadedAsset(
+            asset,
+            tuple(
+                _read_page(
+                    root, page, tuple(slot for slot in asset.identity_slots if slot.page == n)
+                )
+                for n, page in enumerate(asset.pages, start=1)
+            ),
+        )
         for asset in manifest.assets
     )
 
