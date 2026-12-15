@@ -106,8 +106,13 @@ def main() -> int:
         staged_image_roots: dict[str, Path] = {}
         if args.merge_tasks_dir is not None:
             root = args.merge_tasks_dir.resolve()
+            if not root.is_dir():
+                raise ValueError(f"--merge-tasks-dir must be an existing directory: {root}")
+            staged_tasks = load_tasks(root)
+            if not staged_tasks:
+                raise ValueError(f"--merge-tasks-dir found no tasks in {root}; pass STAGE/public")
             packaged_ids = {task.id for task in tasks}
-            for task in load_tasks(root):
+            for task in staged_tasks:
                 if task.split != "public":
                     continue
                 if task.id in packaged_ids:
