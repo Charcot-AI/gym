@@ -47,9 +47,10 @@ _CURRENT_TIME = r"(?:today s (?:panel|test)|current (?:panel|test)|today|current
 _PRIOR_RESULT = r"(?:prior|previous|earlier) (?:panel|test|result)"
 _RESULT_VERB = r"(?:present|observed|measured|detected|found)"
 _CURRENT_OBSERVATION = re.compile(
-    rf"^ *(?:it )?(?:repeat testing )?{_RESULT_VERB} (?:repeat testing )?{_CURRENT_TIME}\b"
+    rf"^ *(?:it )?{_RESULT_VERB} (?:repeat testing )?{_CURRENT_TIME}\b"
 )
 _RETRACTION = r"(?:(?:charting |recording )?error|erroneous|spurious|artifact|mislabeled)"
+_CURRENT_REASSIGNMENT = re.compile(r"^ \d|\bbe \d")
 _CONDITIONAL_PREFIX = re.compile(r"\bif\b")
 _INVERTED_CONDITION = re.compile(r"^\s*(?:were|should it)\b", re.IGNORECASE)
 _CONDITIONAL_PREDICATE = re.compile(rf"^(?: {_CURRENT_TIME})? would (?:be|have been)\b")
@@ -269,7 +270,7 @@ def _historical_replacement(
     current = _CURRENT_OBSERVATION.match(following)
     if current:
         tail = following[current.end() :]
-        if re.match(rf" (?:as )?{_RETRACTION}\b", tail) or re.search(r"\d", tail):
+        if re.search(rf"(?:^ |\bas ){_RETRACTION}\b", tail) or _CURRENT_REASSIGNMENT.search(tail):
             return ""
     return term if match["current"] or current else ""
 
@@ -297,7 +298,8 @@ def _denies_finding(clause: str, term: str) -> bool:
     return bool(
         re.search(
             rf"\b(?:(?:no|not|never|without) {mention}|"
-            rf"{mention}(?: {_CURRENT_TIME})?(?: it)? (?:not|never) {_RESULT_VERB}|"
+            rf"{mention}(?: {_CURRENT_TIME})?(?: it)? (?:not|never) "
+            rf"(?:{_RESULT_VERB}|{_CURRENT_TIME})|"
             rf"{mention}(?: {_RESULT_VERB})?(?: {_CURRENT_TIME})?(?: as)? {_RETRACTION})\b",
             clause,
         )
