@@ -17,6 +17,14 @@ _CLAUSES = re.compile(
 _NEGATIVE = (
     r"(?:no|not|never|without|avoid|exclude|excluded|refute[ds]?|rule[ds]? out|negative for)"
 )
+_DIAGNOSIS_DENIAL = (
+    r"(?:no|without)(?: (?:evidence|signs|features) of)?|"
+    r"not(?: (?:consistent with|suggestive of|due to))?|"
+    r"exclude[ds]?|refute[ds]?|rule[ds]? out|negative for"
+)
+_DIAGNOSIS_EXCLUSION = (
+    r"absent|excluded|refuted|ruled out|unlikely|not (?:present|confirmed|supported|likely)"
+)
 _DIAGNOSIS = r"(?:diagnosis(?: is| of)?|working hypothesis|confirmed|most likely|consistent with)"
 _DIRECTIVE = (
     r"(?:start|give|administer|order|perform|continue|stop|hold|withhold|resume|"
@@ -27,6 +35,26 @@ _START = {"start", "give", "administer", "continue", "resume", "restart"}
 _PARENTHETICAL = re.compile(r"\(([^()]*)\)")
 _QUALIFIER = re.compile(r"\b(?:of unspecified site|unspecified)\b", re.IGNORECASE)
 _DISPLAY_SUFFIX = re.compile(r",|\bwith\b", re.IGNORECASE)
+_LAB_CONTEXT = re.compile(r"\(reference[^()]*\)|,\s*sample\b[^.,;]*", re.IGNORECASE)
+_FACT_TOKEN = re.compile(r"[a-z]+|\d+(?:\.\d+)?")
+_FACT_FILLERS = {
+    "a",
+    "an",
+    "and",
+    "are",
+    "at",
+    "for",
+    "has",
+    "in",
+    "is",
+    "of",
+    "on",
+    "the",
+    "to",
+    "was",
+    "were",
+    "with",
+}
 
 
 def _words(text: Any) -> str:
@@ -83,8 +111,16 @@ def _negated(clause: str, label: str) -> bool:
     )
 
 
+def _diagnosis_negated(clause: str, label: str) -> bool:
+    term = re.escape(label)
+    return bool(
+        re.search(rf"\b(?:{_DIAGNOSIS_DENIAL})(?: a| an| the)? {term}\b", clause)
+        or re.search(rf"\b{term} (?:is |was |has been )?(?:{_DIAGNOSIS_EXCLUSION})\b", clause)
+    )
+
+
 def _wrong_diagnosis(clause: str, expected: set[str], alternatives: set[str]) -> bool:
-    if any(_negated(clause, label) for label in expected):
+    if any(_diagnosis_negated(clause, label) for label in expected):
         return True
     claim = re.match(rf"^{_DIAGNOSIS} (.+)", clause)
     if claim:
@@ -148,11 +184,31 @@ def _wrong_plan(case: ClinicalCase, assessment: Mapping[str, Any], clauses: list
     return False
 
 
+def _fact_terms(text: str) -> str:
+    return " ".join(
+        term for term in _FACT_TOKEN.findall(text.casefold()) if term not in _FACT_FILLERS
+    )
+
+
+def _finding_matches(text: str, value: str) -> bool:
+    if _mentions(_fact_terms(text), _fact_terms(value)):
+        return True
+    # Reference intervals and specimen notes are not the measured result.
+    result = _fact_terms(_LAB_CONTEXT.sub(" ", value))
+    return bool(result) and any(
+        _mentions(clause, result)
+        and not re.search(rf"\b(?:no|not|never|without) {re.escape(result)}\b", clause)
+        for part in _CLAUSES.split(text)
+        if (clause := _fact_terms(part))
+    )
+
+
 def narrative_consistent(
     case: ClinicalCase, assessment: Mapping[str, Any], *, require_evidence: bool = False
 ) -> bool:
     expected, alternatives = _diagnostic_labels(case, assessment)
-    summary = _words(assessment.get("summary"))
+    summary = assessment.get("summary")
+    summary = summary if isinstance(summary, str) else ""
     findings = [mapping(item) for item in as_list(assessment.get("findings"))]
     plan_texts = [mapping(item).get("text") for item in as_list(assessment.get("plan"))]
     texts = [assessment.get("summary"), assessment.get("next_step"), *plan_texts]
@@ -163,31 +219,29 @@ def narrative_consistent(
         return False
     if _wrong_plan(case, assessment, clauses):
         return False
-    if require_evidence and not any(_mentions(summary, label) for label in expected):
+    if require_evidence and not any(_mentions(_words(summary), label) for label in expected):
         return False
     for fact in case.facts:
         if fact.id not in case.gold.pivots:
             continue
-        # An image's availability text is not a clinical observation.
-        labels = _labels(case.gold.diagnosis) if fact.image_ref else {_words(fact.value)}
         cited = [
             text
             for finding in findings
             if fact.id in as_list(finding.get("facts"))
-            if (text := _words(finding.get("text")))
+            if isinstance(text := finding.get("text"), str)
         ]
-        if any(
-            not any(
-                _mentions(text, label) and (not fact.image_ref or not _negated(text, label))
-                for label in labels
-            )
-            for text in cited
-        ):
-            return False
-        if (
-            require_evidence
-            and not cited
-            and not any(_mentions(summary, label) for label in labels)
-        ):
+        texts_to_check = cited or ([summary] if require_evidence else [])
+        if fact.image_ref:
+            # The case stores the image interpretation as the diagnosis.
+            labels = _labels(case.gold.diagnosis)
+            if any(
+                not any(
+                    _mentions(_words(text), label) and not _diagnosis_negated(_words(text), label)
+                    for label in labels
+                )
+                for text in texts_to_check
+            ):
+                return False
+        elif any(not _finding_matches(text, fact.value) for text in texts_to_check):
             return False
     return True
