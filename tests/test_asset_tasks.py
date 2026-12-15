@@ -12,6 +12,7 @@ from test_runner import MultiTurnModel, model_config
 
 from charcot_gym import ClinicalEnv, Submit, Task, oracle_answer, oracle_turns
 from charcot_gym.asset_bundle import load_asset_bundle
+from charcot_gym.cli import main
 from charcot_gym.env import ToolCall
 from charcot_gym.formats import project_sft_chat
 from charcot_gym.images import image_data_uri, read_task_image
@@ -266,6 +267,7 @@ def test_stages_target_category_counts_and_changes_only_identity_slot(
     tasks = stage_asset_tasks(public, held_out, out)
     selected = [task for task in tasks if task.split == "public"]
     assert Counter(task.metadata["asset_category"] for task in selected) == PUBLIC_ASSET_TARGETS
+    assert all(task.difficulty == "hard" and task.source_level is None for task in tasks)
     assert len(load_tasks(out / "private")) == 1
     task = next(
         task
@@ -287,6 +289,125 @@ def test_stages_target_category_counts_and_changes_only_identity_slot(
         == (public / assets[0]["pages"][1]["file"]).read_bytes()
     )
     assert assets[0]["group_id"] not in task.model_dump_json()
+
+
+def test_stage_assets_configures_public_ecg_tiers_and_document_source_level(
+    bundles: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    public, held_out = bundles
+    assets = [_asset(public, index, "ecg_tracing") for index in range(1, 13)]
+    for asset in assets[6:]:
+        asset["facts"] = {key: value for key, value in asset["facts"].items() if key != "urgency"}
+    assets.extend(_asset(public, index, "lab_report") for index in range(13, 19))
+    _manifest(public, list(reversed(assets)))
+    argv = [
+        "stage-assets",
+        "--public-bundle",
+        str(public),
+        "--held-out-bundle",
+        str(held_out),
+        "--public-ecg-limit",
+        "12",
+        "--public-ecg-standard-limit",
+        "6",
+        "--document-source-level",
+        "f4",
+    ]
+    assert main([*argv, "--out", str(tmp_path / "draft")]) == 0
+    digests = dict(line.split("\t") for line in capsys.readouterr().out.splitlines())
+    tasks = load_tasks(tmp_path / "draft" / "public")
+    assert Counter((task.family, task.difficulty, task.source_level) for task in tasks) == {
+        ("acute_care", "standard", None): 6,
+        ("acute_care", "hard", None): 6,
+        ("document_fhir", "hard", "f4"): 6,
+    }
+    standard = [task for task in tasks if task.difficulty == "standard"]
+    assert all(task.case is not None and not task.case.unstable for task in standard)
+    assert len(load_tasks(tmp_path / "draft" / "private")) == 1
+    for task in tasks:
+        with pytest.raises(ValueError, match="reviewed gold"):
+            task.require_publishable_gold()
+    stale_ids = {standard[0].id, next(task.id for task in tasks if task.source_level == "f4")}
+    reviews = tmp_path / "reviews.json"
+    reviews.write_text(
+        json.dumps(
+            {
+                task_id: {
+                    "status": "approved",
+                    "reviewer": "fixture-gold-reviewer",
+                    "sha256": "0" * 64 if task_id in stale_ids else digest,
+                }
+                for task_id, digest in digests.items()
+            }
+        )
+    )
+    assert main([*argv, "--out", str(tmp_path / "reviewed"), "--reviews", str(reviews)]) == 0
+    for task in load_tasks(tmp_path / "reviewed" / "public"):
+        if task.id in stale_ids:
+            with pytest.raises(ValueError, match="matching digest"):
+                task.require_publishable_gold()
+        else:
+            task.require_publishable_gold()
+
+
+def test_staging_zero_ecg_limit_and_invalid_options(
+    bundles: tuple[Path, Path], tmp_path: Path
+) -> None:
+    tasks = stage_asset_tasks(*bundles, tmp_path / "empty-ecg", public_ecg_limit=0)
+    assert all(task.family != "acute_care" for task in tasks)
+    for options in (
+        {"public_ecg_limit": -1},
+        {"public_ecg_standard_limit": -1},
+        {"document_source_level": "f5"},
+    ):
+        with pytest.raises(ValueError):
+            stage_asset_tasks(*bundles, tmp_path / "invalid", **options)
+    assert not (tmp_path / "invalid").exists()
+
+
+def test_standard_public_ecgs_require_interpretation_without_intervention(
+    bundles: tuple[Path, Path], tmp_path: Path
+) -> None:
+    public, held_out = bundles
+    ecgs = [_asset(public, index, "ecg_tracing") for index in range(1, 4)]
+    ecgs[-1]["facts"] = {key: value for key, value in ecgs[-1]["facts"].items() if key != "urgency"}
+    _manifest(public, ecgs)
+    out = tmp_path / "stage"
+    with pytest.raises(ValueError, match="Requested 2 standard public ECGs, but only 1 non-urgent"):
+        stage_asset_tasks(public, held_out, out, public_ecg_limit=2, public_ecg_standard_limit=2)
+    assert not out.exists()
+
+    tasks = stage_asset_tasks(
+        public, held_out, out, public_ecg_limit=2, public_ecg_standard_limit=1
+    )
+    public_ecgs = {task.difficulty: task for task in tasks if task.split == "public"}
+    assert public_ecgs.keys() == {"standard", "hard"}
+    standard, hard = public_ecgs["standard"], public_ecgs["hard"]
+    assert "read all pages and record the ecg diagnosis" in standard.prompt.lower()
+    assert "act before the patient deteriorates" in hard.prompt
+    assert standard.case is not None and hard.case is not None
+    assert standard.case.stabilize_within_minutes is None
+    assert not any(item.actions for item in standard.case.rubric)
+    assert hard.case.stabilize_within_minutes is not None
+    assert any("pace" in item.actions for item in hard.case.rubric)
+    assert _solve(standard, out / "public", delay=True)[0] == 1.0
+    assert _solve(hard, out / "public")[0] == 1.0
+    assert _solve(hard, out / "public", delay=True)[0] == 0.0
+
+
+def test_bundle_rejects_high_bit_depth_without_identity_slots(bundles: tuple[Path, Path]) -> None:
+    public, _ = bundles
+    asset = _asset(public, 20, "lab_report")
+    asset["identity_slots"] = []
+    buffer = BytesIO()
+    Image.new("I;16", (180, 90), 50000).save(buffer, format="PNG")
+    png = buffer.getvalue()
+    page = asset["pages"][0]
+    (public / page["file"]).write_bytes(png)
+    page["sha256"] = sha256(png).hexdigest()
+    _manifest(public, [asset])
+    with pytest.raises(ValueError, match="bits per channel"):
+        load_asset_bundle(public)
 
 
 def test_identity_overlay_never_reduces_png_bit_depth() -> None:

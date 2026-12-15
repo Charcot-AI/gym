@@ -261,10 +261,8 @@ def narrative_consistent(
     ]
     if expected:
         for clause in clauses:
-            affirmed = _without_denied_opposites(clause, opposites)
-            if _wrong_diagnosis(affirmed, expected, alternatives) or _mentions_any(
-                affirmed, opposites
-            ):
+            claim = _without_denied_opposites(clause, opposites)
+            if _wrong_diagnosis(claim, expected, alternatives) or _mentions_any(claim, opposites):
                 return False
     if _wrong_plan(case, assessment, clauses):
         return False
