@@ -119,7 +119,17 @@ def _diagnostic_labels(
         for raw in as_list(assessment.get("differential"))
         if (item := mapping(raw)).get("status") in {"confirmed", "provisional"}
     ]
-    primary = next((item for item in active if item.get("rank") == 1), active[0] if active else {})
+    primary = next(
+        (item for item in active if item.get("rank") == 1 and item.get("rank") is not True),
+        next(
+            (
+                item
+                for item in active
+                if item.get("status") == "confirmed" and not isinstance(item.get("rank"), int)
+            ),
+            active[0] if active else {},
+        ),
+    )
     code = primary.get("code")
     if not isinstance(code, str):
         return set(), set(), set()
@@ -152,9 +162,7 @@ def _protective_negation_before_target(clause: str, term: str) -> bool:
 
 def _protective_negation_prefix(clause: str) -> bool:
     match = _PLAN_NEGATION.match(clause)
-    return bool(
-        match and not re.search(rf"\b(?:don t|{_NEGATIVE})\b", clause[match.end() :])
-    )
+    return bool(match and not re.search(rf"\b(?:don t|{_NEGATIVE})\b", clause[match.end() :]))
 
 
 def _diagnosis_denial_pattern(label: str) -> str:
