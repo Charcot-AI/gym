@@ -59,12 +59,19 @@ class _Scenario:
 def build_workflow_cohort(path: Path, split: str, seed: int) -> list[dict[str, Any]]:
     """Read scenario data and build one deterministic episode per case."""
     data = json.loads(path.read_text(encoding="utf-8"))
+    extension = data.pop("public_hard_extension", {})
     scenarios = [
         _Scenario(workflow, tier, *row)
         for workflow, tiers in data.items()
         for tier, rows in tiers.items()
         for row in rows
     ]
+    if split == "public":
+        scenarios.extend(
+            _Scenario(workflow, "hard", *row)
+            for workflow, rows in extension.items()
+            for row in rows
+        )
     return [
         _episode(scenario, scenarios, split, index, seed)
         for index, scenario in enumerate(scenarios, 10)
