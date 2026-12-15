@@ -187,10 +187,14 @@ def test_scripted_oracle_runs_a_task_from_each_family_and_exports_all_tools() ->
         if family == "claims":
             assert "healthplan_rules" in schema_names
         assert "terminology_search" in schema_names
+        turns = [
+            ([(call.name, call.arguments) for call in turn], "router-test")
+            for turn in oracle_turns(task)
+        ]
         result = run_episode(
             task,
             model_config("fake"),
-            model=ScriptedModel(oracle_tool_calls(task)),
+            model=MultiTurnModel([*turns, ([("submit", {"answer": {}})], "router-test")]),
         )
         assert result.score is not None and result.score.value == 1.0
 
