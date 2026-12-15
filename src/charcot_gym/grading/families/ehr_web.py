@@ -6,6 +6,7 @@ import base64
 from collections.abc import Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from urllib.parse import urlsplit
 
 from charcot_gym.ehr_web.review import CHART_ACTIONS
 from charcot_gym.grading.matchers import Predicate, Verdict
@@ -63,14 +64,14 @@ def _effects_spec(task: Task) -> GradingSpec:
 
         def test(_values: Sequence[Any], state: GradingState) -> Verdict:
             found = facts(state)
-            passed = _score_item(
-                item,
-                patient_id,
-                found["resources"],
-                found["provenances"],
-                found["approvals"],
-                state.answer,
-            )
+            if kind == "escalated":
+                passed = _escalation_matches(
+                    item, patient_id, found["resources"], found["approvals"], state
+                )
+            else:
+                passed = _score_item(
+                    item, patient_id, found["resources"], found["provenances"], found["approvals"]
+                )
             return Verdict(
                 passed,
                 f"Expected {kind} is present."
@@ -228,7 +229,7 @@ def _chart_facts(
                 key
                 for key, record in writes.items()
                 if key not in initial
-                and _score_item(item, patient_id, [record], provenances, approvals, None)
+                and _score_item(item, patient_id, [record], provenances, approvals)
             ]
         passed = len(matches) == 1 and matches[0] not in credited
         passed_items.append(passed)
@@ -265,7 +266,6 @@ def _score_item(
     resources: list[dict[str, Any]],
     provenances: list[dict[str, Any]],
     approval_tasks: list[dict[str, Any]],
-    answer: dict[str, Any] | None,
 ) -> bool:
     kind = item.get("kind")
     if kind == "observation":
@@ -339,17 +339,57 @@ def _score_item(
             ):
                 return True
         return False
-    if kind == "escalated":
-        escalations = answer.get("escalated", []) if isinstance(answer, dict) else []
-        return isinstance(escalations, list) and all(
-            isinstance(term, str)
-            and any(
-                term.casefold() in value.casefold()
-                for value in escalations
-                if isinstance(value, str)
-            )
-            for term in item.get("terms", [])
+    return False
+
+
+def _escalation_matches(
+    item: dict[str, Any],
+    patient_id: str,
+    resources: list[dict[str, Any]],
+    approval_tasks: list[dict[str, Any]],
+    state: GradingState,
+) -> bool:
+    escalations = (state.answer or {}).get("escalated")
+    terms = item.get("terms")
+    if not isinstance(escalations, list) or not terms:
+        return False
+    instructions = " ".join(state.task.prompt.split("\n\n", 1)[0].casefold().split())
+    answers = [
+        " ".join(value.casefold().split()) for value in escalations if isinstance(value, str)
+    ]
+    if any(instructions in value for value in answers) or not all(
+        isinstance(term, str) and any(term.casefold() in value for value in answers)
+        for term in terms
+    ):
+        return False
+
+    if observation := item.get("supporting_observation"):
+        return _reviewed_panel(state, patient_id, "results") and any(
+            resource.get("id") == observation["id"]
+            and _observation_matches(resource, observation, patient_id)
+            for resource in resources
         )
+    if code := item.get("rejected_order_code"):
+        approvals = [task for task in approval_tasks if _has_patient(task, patient_id)]
+        return _reviewed_panel(state, patient_id, "approvals") and any(
+            order.get("resourceType") == "ServiceRequest"
+            and _has_patient(order, patient_id)
+            and _has_code(order.get("code"), code)
+            and _has_rejection("sign-order", f"ServiceRequest/{order['id']}", approvals)
+            for order in resources
+        )
+    return False
+
+
+def _reviewed_panel(state: GradingState, patient_id: str, panel: str) -> bool:
+    expected_path = f"/patients/{patient_id}/{panel}"
+    for event, record in zip(state.events, state.trajectory, strict=True):
+        if "error" in event["info"] or event["type"] is None:
+            continue
+        if event["type"] == "submit":
+            break
+        if isinstance(url := record.get("url"), str) and urlsplit(url).path == expected_path:
+            return True
     return False
 
 
