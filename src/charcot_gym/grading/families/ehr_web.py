@@ -355,9 +355,11 @@ def _escalation_matches(
         return False
     instructions = " ".join(state.task.prompt.split("\n\n", 1)[0].casefold().split())
     answers = [
-        " ".join(value.casefold().split()) for value in escalations if isinstance(value, str)
+        " ".join(value.casefold().split()).replace(instructions, " ")
+        for value in escalations
+        if isinstance(value, str)
     ]
-    if any(instructions in value for value in answers) or not all(
+    if not all(
         isinstance(term, str) and any(term.casefold() in value for value in answers)
         for term in terms
     ):
