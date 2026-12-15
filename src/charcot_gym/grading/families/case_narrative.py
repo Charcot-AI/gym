@@ -22,9 +22,12 @@ _DIAGNOSIS_DENIAL = (
     r"not(?: (?:consistent with|suggestive of|due to))?|"
     r"exclude[ds]?|refute[ds]?|rule[ds]? out|negative for"
 )
+_DIAGNOSIS_NOUN = r"(?:a |the )?(?:(?:true|correct|actual|right|real) )?diagnosis"
 _DIAGNOSIS_EXCLUSION = (
     r"absent|excluded|refuted|ruled out|not (?:present|confirmed|supported)|"
-    r"(?:unlikely|less likely|not likely|doubtful)(?: to be present\b|(?! (?:to|that)\b))"
+    rf"not {_DIAGNOSIS_NOUN}|"
+    rf"(?:unlikely|less likely|not likely|doubtful)"
+    rf"(?: to be (?:present|{_DIAGNOSIS_NOUN})\b|(?! (?:to|that)\b))"
 )
 _DIAGNOSIS = r"(?:diagnosis(?: is| of)?|working hypothesis|confirmed|most likely|consistent with)"
 _DIRECTIVE = (
