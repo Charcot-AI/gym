@@ -148,8 +148,6 @@ def _model_label(row: ResultRow) -> str:
 
 
 def _retrospective_coverage(data: AggregateResults) -> list[str]:
-    if data["status"] == "pending":
-        return ["TODO"]
     groups = defaultdict(list)
     for row in data["rows"]:
         metric = row["metrics"].get("90% interval coverage")
@@ -167,7 +165,7 @@ def _retrospective_coverage(data: AggregateResults) -> list[str]:
             for model, value in models[start : start + 10]:
                 lines.append(rf"\RetrospectiveCoverageRow{{{tex(model)}}}{{{value:.6f}}}")
             lines.append("}")
-    return lines or ["TODO"]
+    return lines or ["No retrospective coverage estimates available."]
 
 
 def retrospective_display(data: AggregateResults) -> str:
@@ -176,21 +174,23 @@ def retrospective_display(data: AggregateResults) -> str:
         raise ValueError("Expected retrospective results")
     lines = [r"\newcommand{\RetrospectiveTable}{%"]
     if data["status"] == "pending":
-        lines.append(r"TODO & TODO & TODO & TODO & TODO \\")
+        lines.append(r"\multicolumn{5}{@{}l@{}}{Pending retrospective results} \\")
     for row in data["rows"]:
         for name, metric in row["metrics"].items():
             value, n, interval = metric["value"], metric["n"], metric["interval"]
-            estimate = "TODO" if value is None else f"{value:.3f}"
+            estimate = "Not available" if value is None else f"{value:.3f}"
             if value is not None:
                 estimate += (
-                    " [TODO]" if interval is None else f" [{interval[0]:.3f}, {interval[1]:.3f}]"
+                    " [not released]"
+                    if interval is None
+                    else f" [{interval[0]:.3f}, {interval[1]:.3f}]"
                 )
             cells = [
                 tex(_model_label(row)),
                 tex(f"{row['target']} / {row['population']}"),
-                tex(name),
+                tex("Weighted interval score" if name == "WIS" else name),
                 estimate,
-                "TODO" if n is None else str(n),
+                "Not released" if n is None else str(n),
             ]
             lines.append(" & ".join(cells) + r" \\")
     return "\n".join(

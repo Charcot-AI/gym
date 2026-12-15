@@ -6,7 +6,7 @@ From the source repository, run \texttt{make -C paper arxiv} to build
 the PDF and arXiv source archive. Two adapters convert the archived
 episode means and the fine-tuning replicate record into the same
 versioned aggregate format as the retrospective results. The build
-uses them to generate the plot coordinates and table rows. The arXiv
+uses them to generate the synthetic table rows. The arXiv
 archive already contains these \LaTeX{} inputs; it does not need Python
 or access to the dataset.
 
@@ -52,16 +52,23 @@ DP-SGD. Each position processed one event.
 
 \begin{table}[!ht]
   \centering\small
-  \caption{Measured training throughput and peak GPU memory on synthetic data.}
+  \caption{Private training processed fewer synthetic events per second
+  in this graphics processing unit (GPU) pilot. Higher throughput,
+  shorter steps, and lower memory use are better for compute efficiency.
+  BF16 and FP32 are 16-bit and 32-bit floating-point formats.
+  DP-SGD is differentially private stochastic gradient descent.
+  Nominal model floating-point utilization is a theoretical ratio,
+  not measured hardware utilization. GiB denotes gibibytes.}
   \label{tab:gpu-pilot}
   \begin{tabular}{@{}lrrrr@{}}
     \toprule
-    Mode & Events/s & Median step (ms) & Nominal MFU & Alloc./res. (GiB) \\
+    Training mode & Events/s & Median step (ms) & Nominal utilization & Peak memory (GiB) \\
     \midrule
     Non-private (BF16 autocast) & 30,478 & 134.5 & 1.02\% & 1.46 / 1.56 \\
     DP-SGD (FP32) & 13,826 & 284.0 & 6.83\% & 1.13 / 1.29 \\
     \bottomrule
   \end{tabular}
+  \par\smallskip Peak memory is allocated / reserved.
 \end{table}
 
 The pilot's DP accountant reported \(\varepsilon=3.99\) at
@@ -90,12 +97,15 @@ performance and memory requirements are unmeasured.
 
 \begin{table}[!ht]
   \centering\small
-  \caption{Projected sweep time and GPU cost, excluding margin.
-    Totals use unrounded estimates.}
+  \caption{The private mode takes longer at all projected model sizes.
+    Times and costs extrapolate from the synthetic training pilot on one
+    graphics processing unit. Positions include padding and repeated
+    events. Shorter runs and lower costs use fewer resources. Totals use
+    unrounded estimates and exclude margin.}
   \label{tab:gpu-sweep}
   \begin{tabular}{@{}rrrrrr@{}}
     \toprule
-    Parameters & \(D\) (billions) & Non-private (h) & DP (h) & Total (h) & Cost (US\$) \\
+    Parameters & Positions (billions) & Non-private (h) & Private (h) & Total (h) & Cost (US\$) \\
     \midrule
     55,139,587 & 1.0 & 9.11 & 20.09 & 29.21 & 154.49 \\
     89,777,155 & 1.8 & 26.71 & 58.88 & 85.59 & 452.78 \\
@@ -124,19 +134,21 @@ cutoffs on the same 400,000 synthetic patients.
 
 \begin{table}[!ht]
   \centering\small
-  \caption{Synthetic CPU resource benchmark.
-    RSS is the peak resident set size of the Python process.}
+  \caption{Both completed Timestral 28M runs fit the central processing
+    unit (CPU) and memory limits on synthetic data. Lower elapsed time
+    and lower peak resident memory are better for resource use. Memory
+    is for the Python process and is measured in gibibytes (GiB).}
   \label{tab:cpu-benchmark}
   \begin{tabular}{@{}llrrl@{}}
     \toprule
-    Checkpoint & Pipeline & Wall time (s) & RSS (GiB) & Fit within limits \\
+    Checkpoint & Evaluation & Time (s) & Peak memory (GiB) & Within limits? \\
     \midrule
     Timestral 28M & Census & 28,329.50 & 2.06 & Yes \\
     Timestral 28M & Quarterly cohorts & 1,851.51 & 3.27 & Yes \\
-    Chronos-3 Small & Census & TODO & TODO & TODO \\
-    Chronos-3 Small & Quarterly cohorts & TODO & TODO & TODO \\
-    Timestral 209M & Census & TODO & TODO & TODO \\
-    Timestral 209M & Quarterly cohorts & TODO & TODO & TODO \\
+    Chronos-3 Small & Census & \multicolumn{3}{l}{Benchmark pending} \\
+    Chronos-3 Small & Quarterly cohorts & \multicolumn{3}{l}{Benchmark pending} \\
+    Timestral 209M & Census & \multicolumn{3}{l}{Benchmark pending} \\
+    Timestral 209M & Quarterly cohorts & \multicolumn{3}{l}{Benchmark pending} \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -230,20 +242,24 @@ satisfies disclosure rules.
 \label{sec:retrospective-results-display}
 
 The display accepts approved differentially private aggregates only.
-TODO denotes an estimate, interval, or count that is unavailable
-or has not been released.
 
 {\small
-\begin{longtable}{@{}p{.17\linewidth}p{.27\linewidth}p{.16\linewidth}p{.20\linewidth}r@{}}
-  \caption{Retrospective forecasts by model, target, and population.
-    Intervals and counts appear only where released.}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{.17\linewidth}
+  >{\raggedright\arraybackslash}p{.25\linewidth}
+  >{\raggedright\arraybackslash}p{.16\linewidth}
+  >{\raggedright\arraybackslash}p{.18\linewidth}
+  >{\raggedright\arraybackslash}p{.11\linewidth}@{}}
+  \caption{Forecasts scored against observed clinical outcomes, shown only
+    where approved for release. Lower Brier and weighted interval scores
+    are better; coverage should be near the nominal level. Estimates,
+    95\% confidence intervals, and counts may be omitted independently.}
   \label{tab:retrospective-scores}\\
   \toprule
-  Model & Target / population & Metric & Estimate [interval] & \(n\) \\
+  Model & Outcome / population & Score & Estimate [interval] & Count \\
   \midrule
   \endfirsthead
   \toprule
-  Model & Target / population & Metric & Estimate [interval] & \(n\) \\
+  Model & Outcome / population & Score & Estimate [interval] & Count \\
   \midrule
   \endhead
   \bottomrule
@@ -252,25 +268,26 @@ or has not been released.
 \end{longtable}
 }
 
-\subsection{Coverage by model}
+\subsection{Do 90\% forecast intervals cover 90\% of observed outcomes?}
 
-The plot shows empirical coverage of nominal 90\% intervals.
-Each panel fixes the target and population; the vertical marker
-shows nominal coverage. Intervals are listed in
-Table~\ref{tab:retrospective-scores} when released.
+Bars show the percentage of observed outcomes inside the forecast
+intervals for each model, outcome, and population. Closer to the dashed
+90\% target is better. See Table~\ref{tab:retrospective-scores} for approved
+confidence intervals.
 
 \newcommand{\RetrospectiveCoverageRow}[2]{%
   #1 &
   \begin{tikzpicture}[x=4cm,y=1ex,baseline=-.3ex]
     \fill[gymBlue] (0,0) rectangle (1,1);
     \fill[gymInk] (0,0) rectangle (#2,1);
-    \draw[gymInk] (.9,-.25) -- (.9,1.25);
+    \draw[white,line width=1.5pt] (.9,-.4) -- (.9,1.4);
+    \draw[gymInk,dashed] (.9,-.4) -- (.9,1.4);
   \end{tikzpicture}
   & \pgfmathparse{100*#2}\pgfmathprintnumber[fixed,precision=1]{\pgfmathresult}\% \\}
 \newcommand{\RetrospectiveCoveragePanel}[2]{%
   \par\smallskip\noindent
   \begin{tabularx}{\linewidth}{@{}Xlr@{}}
-    \bfseries #1 & & \\
+    \bfseries #1 & & Observed coverage \\
     #2
   \end{tabularx}\par}
 \RetrospectiveCoverage

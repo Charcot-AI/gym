@@ -45,7 +45,7 @@ def test_pending_retrospective_has_no_source_rows(tmp_path):
     assert data["rows"] == []
     output = tmp_path / "out"
     _run("retrospective_display.py", output, "--export", tmp_path / "missing.json")
-    assert "TODO & TODO & TODO & TODO & TODO" in output.read_text()
+    assert "Pending retrospective results" in output.read_text()
 
 
 def _released_example():
@@ -78,7 +78,7 @@ def test_retrospective_accepts_same_schema_as_synthetic():
     rendered = _render(data)
     assert (
         r"Mock\&example & Synthetic example / Practice population & Brier "
-        r"& 0.100 [0.050, 0.150] & TODO" in rendered
+        r"& 0.100 [0.050, 0.150] & Not released" in rendered
     )
     assert r"\RetrospectiveCoverageRow{Mock\&example}{0.900000}" in rendered
 

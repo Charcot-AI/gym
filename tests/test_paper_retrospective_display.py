@@ -24,11 +24,15 @@ def test_renders_public_estimates_and_preserves_missing_cells(tmp_path):
     result = _run(FIXTURE, output)
     assert result.returncode == 0, result.stderr
     rendered = output.read_text()
-    assert "External weighting & WIS & 0.125 [TODO] & 25" in rendered
-    assert r"90\% interval coverage & 0.875 [0.750, 0.950] & TODO" in rendered
+    assert "External weighting & Weighted interval score & 0.125 [not released] & 25" in rendered
+    assert r"90\% interval coverage & 0.875 [0.750, 0.950] & Not released" in rendered
     assert r"\RetrospectiveCoverageRow{Synthetic example}{0.875000}" in rendered
-    assert "Mock event / Practice population & Brier score & TODO & TODO" in rendered
-    assert "Mock event / External weighting & Brier score & TODO & TODO" in rendered
+    assert (
+        "Mock event / Practice population & Brier score & Not available & Not released" in rendered
+    )
+    assert (
+        "Mock event / External weighting & Brier score & Not available & Not released" in rendered
+    )
 
 
 def test_removing_export_replaces_populated_output_with_todos(tmp_path):
@@ -36,7 +40,8 @@ def test_removing_export_replaces_populated_output_with_todos(tmp_path):
     assert _run(FIXTURE, output).returncode == 0
     assert _run(None, output, None).returncode == 0
     rendered = output.read_text()
-    assert "TODO & TODO & TODO & TODO & TODO" in rendered
+    assert "Pending retrospective results" in rendered
+    assert "No retrospective coverage estimates available." in rendered
     assert "Synthetic example" not in rendered
 
 

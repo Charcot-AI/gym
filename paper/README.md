@@ -34,8 +34,10 @@ builds both and uploads them as the `gym-paper` artifact.
 
 The build converts the two synthetic sources into
 `paper/build/synthetic-forecasts.json` and `paper/build/synthetic-epicl.json`.
-The synthetic figure and tables read these files using the
+The synthetic results tables read these files using the
 [aggregate schema](aggregate-results.schema.json).
+The opening lab figure uses one committed synthetic task. It displays
+quantiles of the simulator's reference distribution, not a fitted model.
 
 A result row describes one model, target, and population. Each metric
 records an estimate, an optional released count, and an optional interval
@@ -44,7 +46,7 @@ interval definition per metric name; label different interval methods or
 levels explicitly when comparing them. The coverage plot reads the exact
 metric name `90% interval coverage` and expects proportions between zero
 and one. No retrospective data are needed to build; without a public export
-the retrospective display shows TODOs.
+the retrospective display says results are pending.
 
 After disclosure review, build with the approved public post-DP export
 and the digest from the approval record, not a digest copied from the export:

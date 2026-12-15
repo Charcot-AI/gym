@@ -1,4 +1,4 @@
-"""Render the archived R1-v2 summary as LaTeX figure and table data."""
+"""Render the archived simulation summary as a LaTeX table."""
 
 import json
 import sys
@@ -38,38 +38,18 @@ def _label(row):
 
 def _render(data):
     models = sorted(data["rows"], key=_label)
-    plot = []
     table = []
-    for index, model in enumerate(models, start=2):
+    for model in models:
         label = _label(model)
         metrics = model["metrics"]
-        plot.append(rf"\RoneModel{{{index}}}{{{label}}}")
-        for macro, metric in (
-            ("RoneBrier", metrics["Clinical Brier"]),
-            ("RoneCoverage", metrics["Clinical coverage"]),
-        ):
-            mean = metric["value"]
-            value = "" if mean is None else f"{mean:.6f}"
-            plot.append(rf"\{macro}{{{index}}}{{{value}}}")
         cells = [label]
         for name in _METRICS:
             metric = metrics[name]
             mean = metric["value"]
-            cells.append("--" if mean is None else f"{mean:.3f} ({metric['n']})")
+            cells.append("None" if mean is None else f"{mean:.3f} ({metric['n']})")
         cells.append(model["status"].capitalize())
         table.append(" & ".join(cells) + r" \\")
-    return "\n".join(
-        [
-            rf"\newcommand{{\RoneBottom}}{{{len(models) + 1.5}}}",
-            r"\newcommand{\RonePlot}{%",
-            *plot,
-            "}",
-            r"\newcommand{\RoneTable}{%",
-            *table,
-            "}",
-            "",
-        ]
-    )
+    return "\n".join([r"\newcommand{\RoneTable}{%", *table, "}", ""])
 
 
 if __name__ == "__main__":

@@ -56,17 +56,24 @@ def _normalize(source):
 
 def _render(data):
     rows = []
-    wis_by_context = [[], [], []]
+    wis_by_context = {
+        context: [row["metrics"][f"WIS change ({context} rows)"]["value"] for row in data["rows"]]
+        for context in _CONTEXTS
+    }
+    best = {context: min(scores) for context, scores in wis_by_context.items()}
     for row in data["rows"]:
         cells = [tex(row["model"]), tex(row["population"])]
-        for values, context in zip(wis_by_context, _CONTEXTS, strict=True):
+        for context in _CONTEXTS:
             wis = row["metrics"][f"WIS change ({context} rows)"]["value"]
             coverage = row["metrics"][f"Coverage change ({context} rows)"]["value"]
-            values.append(wis)
-            cells.append(rf"\({wis:+.1f}\%\) (\({coverage:+.1f}\) pp)")
+            score = rf"\({wis:+.1f}\%\)"
+            if wis == best[context]:
+                score = rf"{{\boldmath {score}}}"
+            cells.append(rf"{score} (\({coverage:+.1f}\) pp)")
         rows.append(" & ".join(cells) + r" \\")
     ranges = []
-    for name, values in zip(("Six", "Twelve"), wis_by_context[1:], strict=True):
+    for name, context in zip(("Six", "Twelve"), _CONTEXTS[1:], strict=True):
+        values = wis_by_context[context]
         bounds = rf"\({min(values):+.1f}\%\) to \({max(values):+.1f}\%\)"
         ranges.append(rf"\newcommand{{\EpICL{name}WIS}}{{{bounds}}}")
     return "\n".join([*ranges, r"\newcommand{\EpICLTable}{%", *rows, "}", ""])
