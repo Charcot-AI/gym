@@ -45,7 +45,8 @@ _FACT_TOKEN = re.compile(r"[a-z]+|\d+(?:\.\d+)?")
 _CURRENT_TIME = r"(?:today s (?:panel|test)|current (?:panel|test)|today|currently|now)"
 _PRIOR_RESULT = r"(?:prior|previous|earlier) (?:panel|test|result)"
 _RESULT_VERB = r"(?:present|observed|measured|detected|found)"
-_AFFIRMED_CURRENT = re.compile(rf"^ *(?:it )?{_RESULT_VERB} {_CURRENT_TIME}\b")
+_CURRENT_OBSERVATION = re.compile(rf"^ *(?:it )?{_RESULT_VERB} {_CURRENT_TIME}\b")
+_RETRACTION = r"(?:(?:charting |recording )?error|erroneous|spurious|artifact|mislabeled)"
 _FACT_FILLERS = {
     "a",
     "an",
@@ -234,6 +235,13 @@ def _fact_terms(text: str) -> str:
     )
 
 
+def _historical_replacement(match: re.Match[str], following: str, term: str) -> str:
+    current = _CURRENT_OBSERVATION.match(following)
+    if current and re.match(rf" (?:as )?{_RETRACTION}\b", following[current.end() :]):
+        return ""
+    return term if match["current"] or current else ""
+
+
 def _without_historical_denials(clauses: list[str], term: str) -> list[str]:
     mention = re.escape(term)
     historical = re.compile(
@@ -245,13 +253,8 @@ def _without_historical_denials(clauses: list[str], term: str) -> list[str]:
         next_clause = clauses[index + 1] if index + 1 < len(clauses) else ""
         scoped.append(
             historical.sub(
-                lambda match: (
-                    term
-                    if (
-                        match["current"]
-                        or _AFFIRMED_CURRENT.match(clause[match.end() :] or next_clause)
-                    )
-                    else ""
+                lambda match: _historical_replacement(
+                    match, clause[match.end() :] or next_clause, term
                 ),
                 clause,
             )
@@ -264,7 +267,8 @@ def _denies_finding(clause: str, term: str) -> bool:
     return bool(
         re.search(
             rf"\b(?:(?:no|not|never|without) {mention}|"
-            rf"{mention}(?: {_CURRENT_TIME})?(?: it)? (?:not|never) {_RESULT_VERB})\b",
+            rf"{mention}(?: {_CURRENT_TIME})?(?: it)? (?:not|never) {_RESULT_VERB}|"
+            rf"{mention}(?: {_RESULT_VERB})?(?: {_CURRENT_TIME})?(?: as)? {_RETRACTION})\b",
             clause,
         )
     )
