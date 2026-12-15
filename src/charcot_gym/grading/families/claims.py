@@ -73,13 +73,16 @@ def claims_source_reads(task: Task) -> list[tuple[str, dict[str, Any]]]:
             and resource.get("outcome") == "error"
         ):
             reads.append(("fhir_read", {"resource_type": kind, "id": resource["id"]}))
+    inbox_titles = set()
+    if sop_required:
+        inbox_titles.add("Pharmacy/MAR record")
     if "see the remittance" in prompt:
-        reads.extend(
-            ("inbox_get", {"document_id": document["document_id"]})
-            for document in task.environment["inbox"]["documents"]
-            if document["title"] == "Remittance advice"
-            and document["patient_id"] == task.gold["patient_id"]
-        )
+        inbox_titles.add("Remittance advice")
+    reads.extend(
+        ("inbox_get", {"document_id": document["document_id"]})
+        for document in task.environment.get("inbox", {}).get("documents", [])
+        if document["title"] in inbox_titles and document["patient_id"] == task.gold["patient_id"]
+    )
     return reads
 
 
