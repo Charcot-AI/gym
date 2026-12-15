@@ -56,16 +56,18 @@ def _normalize(source):
 
 def _render(data):
     rows = []
+    points = []
     wis_by_context = {
         context: [row["metrics"][f"WIS change ({context} rows)"]["value"] for row in data["rows"]]
         for context in _CONTEXTS
     }
     best = {context: min(scores) for context, scores in wis_by_context.items()}
-    for row in data["rows"]:
+    for index, row in enumerate(data["rows"], start=1):
         cells = [tex(row["model"]), tex(row["population"])]
         for context in _CONTEXTS:
             wis = row["metrics"][f"WIS change ({context} rows)"]["value"]
             coverage = row["metrics"][f"Coverage change ({context} rows)"]["value"]
+            points.append(rf"\EpICLPoint{{{context}}}{{{index}}}{{{wis:g}}}")
             score = rf"\({wis:+.1f}\%\)"
             if wis == best[context]:
                 score = rf"{{\boldmath {score}}}"
@@ -76,7 +78,18 @@ def _render(data):
         values = wis_by_context[context]
         bounds = rf"\({min(values):+.1f}\%\) to \({max(values):+.1f}\%\)"
         ranges.append(rf"\newcommand{{\EpICL{name}WIS}}{{{bounds}}}")
-    return "\n".join([*ranges, r"\newcommand{\EpICLTable}{%", *rows, "}", ""])
+    return "\n".join(
+        [
+            *ranges,
+            r"\newcommand{\EpICLTable}{%",
+            *rows,
+            "}",
+            r"\newcommand{\EpICLPlot}{%",
+            *points,
+            "}",
+            "",
+        ]
+    )
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ From the source repository, run \texttt{make -C paper arxiv} to build
 the PDF and arXiv source archive. Two adapters convert the archived
 episode means and the fine-tuning replicate record into the same
 versioned aggregate format as the retrospective results. The build
-uses them to generate the synthetic table rows. The arXiv
+uses them to generate the result plot and synthetic table rows. The arXiv
 archive already contains these \LaTeX{} inputs; it does not need Python
 or access to the dataset.
 
@@ -172,6 +172,64 @@ sampling and bootstrap seeds, software versions, exact checkpoints
 or model routes, and realized compute and cost. These fields are
 TODO until the run record exists. The US\$350 limit is a spending
 cap, not an incurred cost.
+
+\subsection{Detailed simulation results}
+\label{sec:synthetic-tables}
+
+The four Small replicates ran on CPU and the three Large replicates
+on RTX 4090. Large offered no gain over Small. At three observations,
+every confidence interval for the score difference excluded zero.
+The last-layer,
+tail-only, full fine-tuning, joint negative log-likelihood, and
+larger-context variants did not meet the criteria. Without double
+weighting the shortest histories, low-rank adaptation met the criteria
+at six and twelve rows but trailed Bayesian at three
+(\href{https://github.com/Charcot-AI/gym/pull/100}{run record}).
+
+\begin{table}[ht]
+  \centering
+  \caption{Fine-tuned EpICL lowers the weighted interval score in every
+  synthetic replicate shown. Each cell compares with the Bayesian
+  baseline: relative change in weighted interval score (WIS; lower is
+  better), then change in coverage at matched interval widths in
+  percentage points (pp; positive means more outcomes covered).
+  All seven runs lower the score at each history length. Bold marks the
+  largest reduction; \(\dagger\) marks the history outside the prespecified
+  success criteria. The paired analysis bootstraps test seed groups;
+  cells show point estimates, not confidence intervals. See the
+  \href{https://github.com/Charcot-AI/gym/blob/afdba8eb22f2286a5e2252816b86986e7b132607/docs/epicl-finetune.md\#replicates}{replicate record}.}
+  \label{tab:epicl-replicates}
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Model size & Training seed & 3 prior rows\(^{\dagger}\) & 6 prior rows & 12 prior rows \\
+    \midrule
+    \EpICLTable
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[ht]
+  \centering\small
+  \caption{The later synthetic runs measured different sets of episodes.
+  Each cell gives the mean and the number of contributing episodes in
+  parentheses; \emph{None} means no episode contributed. Lower Brier score
+  means less probability forecast error. Interval coverage is shown as a
+  proportion of outcomes inside the initial forecast intervals and
+  should be close to the nominal level. Drug forecast
+  coverage uses simulated outcomes, with cohort endpoints averaged
+  within each episode. This comparison does not rank models.}
+  \label{tab:synthetic-scores}
+  \begin{tabular}{@{}lcccl@{}}
+    \toprule
+    Model & Clinical Brier score & Clinical coverage & Drug coverage & Run status \\
+    \midrule
+    \RoneTable
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\FloatBarrier
 
 \section{Dataset Datasheet}
 \label{sec:datasheet}
