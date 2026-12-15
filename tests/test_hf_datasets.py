@@ -252,6 +252,19 @@ def test_merge_build_rejects_invalid_task_directories(
     assert not out.exists()
 
 
+def test_merge_build_rejects_held_out_only_directory(
+    build_input: tuple[Task, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    packaged, root, out = build_input
+    held_out = packaged.model_copy(
+        update={"id": "held-out-synthetic", "split": "private", "canary": None}
+    )
+    (root / packaged.family / "held-out.json").write_text(held_out.model_dump_json())
+    with pytest.raises(ValueError, match="--merge-tasks-dir found no public tasks"):
+        _build(monkeypatch, out, "--merge-tasks-dir", str(root))
+    assert not out.exists()
+
+
 def test_merge_build_rejects_duplicate_ids_and_conflicting_flags(
     build_input: tuple[Task, Path, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:

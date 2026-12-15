@@ -119,6 +119,10 @@ def main() -> int:
                     raise ValueError(f"duplicate task id: {task.id}")
                 staged_image_roots[task.id] = root
                 tasks.append(task)
+            if not staged_image_roots:
+                raise ValueError(
+                    f"--merge-tasks-dir found no public tasks in {root}; pass STAGE/public"
+                )
         write_dataset(
             tasks,
             args.out,
