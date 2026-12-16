@@ -49,7 +49,7 @@
       if (doc) add(run, { kind: "mail", docs: mail, pick, note });
       const scans = scansOf(result);
       if (scans.length) {
-        scans.slice(0, SHOWN).forEach((src, n) => add(run, { kind: "scan", head, src, page: n + 1, of: scans.length, note: `${head}, scanned page ${n + 1}.` }));
+        scans.slice(0, SHOWN).forEach((src, n) => add(run, { kind: "scan", hold: 8000, head, src, page: n + 1, of: scans.length, note: `${head}, scanned page ${n + 1}.` }));
         return;
       }
       const words = [result, result?.content, result?.text].find(v => typeof v === "string") ?? tell(result);
@@ -91,12 +91,13 @@
         letter(beat);
         if (beat.source) { const from = `From the ${beat.source}`; text(from, 228 - measure(from), 138, "blue"); }
       },
+      // The page stays up long enough for the lens to reach its last line.
       scan(beat) {
         const sheet = sheetOf(beat.src), t = elapsed() / 1000;
         g.fillStyle = "#806848"; g.fillRect(0, 0, W, H);
         // The lens reads the page line by line, and the paper slides up under it.
-        const tall = sheet.far ? sheet.far.height : 264, row = Math.floor(t / 4), down = Math.min(1, (row * 0.12 + 0.06));
-        const across = t / 4 - row, slide = Math.round(Math.max(0, Math.min(tall - 136, down * tall - 80)));
+        const tall = sheet.far ? sheet.far.height : 264, row = Math.floor(t / 1.5), down = Math.min(1, row * 0.2 + 0.1);
+        const across = Math.min(1, t / 1.5 - row), slide = Math.round(Math.max(0, Math.min(tall - 136, down * tall - 80)));
         g.fillStyle = "#504030"; g.fillRect(20, 20 - slide + 2, 204, tall);
         g.fillStyle = "#fff"; g.fillRect(18, 20 - slide, 204, tall);
         if (sheet.far) g.drawImage(sheet.far, 18, 20 - slide);

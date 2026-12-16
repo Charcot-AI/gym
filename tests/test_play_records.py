@@ -283,6 +283,7 @@ def test_scanned_pages_are_put_under_the_magnifier_one_by_one() -> None:
     )
 
     scans = [beat for beat in beats if beat["kind"] == "scan"]
+    assert all(beat["hold"] >= 7500 for beat in scans)
     assert [(beat["src"], beat["page"], beat["of"], beat["head"]) for beat in scans] == [
         (pages[0], 1, 2, "Scanned report"),
         (pages[1], 2, 2, "Scanned report"),

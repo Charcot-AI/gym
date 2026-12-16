@@ -216,6 +216,8 @@ function pushFrame(run, frame) {
     say(run, "", `${run.name} used ${tool} at the ${run.room.spots[place].name}. ${asked === "None." ? "" : asked}`);
     say(run, "", tell(result));
   }
+  // Any step can move the clock past a result that was due, so it still comes back through its own device.
+  for (const other of DEVICES) if (other !== device && other.arrives?.(frame)) other.arrive(run, frame);
 }
 function endRun(run, end) {
   run.end = end; run.thinking = false;
@@ -233,6 +235,7 @@ function listen(url) {
   const byKey = {}, source = new EventSource(url);
   source.onmessage = message => {
     const event = JSON.parse(message.data), run = byKey[event.run];
+    if (event.images) DATA.images = { ...DATA.images, ...event.images };
     if (event.type === "opened") { pushFrame(byKey[event.run] = openRun(event.run, event.player, event.task), event.frame); if (!current && !town.goal && !town.into) visit(RUNS[0]); }
     else if (event.type === "closed") source.close();
     else if (!run) return;
@@ -262,7 +265,7 @@ function length(beat) {
 function dwell(beat) {
   if (beat.kind === "walk") return 0;
   if (beat.kind === "say") return 900 + beat.lines.join("").length * 18;
-  return beat.page ? 3200 : 1500;
+  return beat.hold || (beat.page ? 3200 : 1500);
 }
 
 // ---------- drawing ----------
@@ -428,11 +431,19 @@ function townDraw() {
   if (!town.pick) return;
   const runs = town.pick.lot.runs, shown = Math.min(4, runs.length), top = Math.max(0, Math.min(town.pick.n - 1, runs.length - shown));
   box(4, 144 - shown * 16, 232, 14 + shown * 16);
+  // A longer list scrolls: the arrows at its edge move it for a pointer or a finger.
+  const first = 150 - shown * 16, edge = runs.length > shown ? 216 : 228;
+  // The font has no vertical arrow, so each one is drawn as a stack of shrinking bars.
+  const arrow = (y, up) => { g.fillStyle = INK.red[0]; for (let k = 0; k < 4; k++) g.fillRect(220 + k, y + 5 + (up ? 3 - k : k), 8 - k * 2, 1); };
+  if (top > 0) { rows.push([first, 216, 236, top, "scroll"]); arrow(first, true); }
+  if (top + shown < runs.length) { rows.push([first + (shown - 1) * 16, 216, 236, top + 2, "scroll"]); arrow(first + (shown - 1) * 16, false); }
   runs.slice(top, top + shown).forEach((run, k) => {
-    const who = fit(run.player.name, 64), row = 150 - shown * 16 + k * 16;
+    // The case keeps the room it needs, since cases in one building differ only at the end of their names.
+    const id = fit(run.task.id, 170), room = edge - 26 - measure(id), row = first + k * 16;
+    const who = room >= 24 ? fit(run.player.name, room) : "";
     rows.push([row, 4, 236, top + k]);
     if (top + k === town.pick.n) text("\u25b6", 11, row, "red");
-    text(fit(run.task.id, 140), 20, row); text(who, 228 - measure(who), row, "blue");
+    text(id, 20, row); text(who, edge - measure(who), row, "blue");
   });
 }
 
@@ -537,7 +548,7 @@ canvas.addEventListener("click", event => {
   const row = rows.find(([top, left, right]) => y >= top && y < top + 16 && x >= left && x < right);
   if (row && onMap() && town.pick) town.pick.n = row[3];
   else if (row && menu) menu.pick = row[3];
-  press("A");
+  if (row?.[4] !== "scroll") press("A");
 });
 details.addEventListener("click", () => press("B"));
 document.getElementById("hint").addEventListener("click", event => { const key = event.target.closest("[data-key]")?.dataset.key; if (key) press(key); });
