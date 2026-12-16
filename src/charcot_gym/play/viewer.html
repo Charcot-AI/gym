@@ -233,7 +233,7 @@ function listen(url) {
   const byKey = {}, source = new EventSource(url);
   source.onmessage = message => {
     const event = JSON.parse(message.data), run = byKey[event.run];
-    if (event.type === "opened") { pushFrame(byKey[event.run] = openRun(event.run, event.player, event.task), event.frame); if (!current) enter(RUNS[0]); }
+    if (event.type === "opened") { pushFrame(byKey[event.run] = openRun(event.run, event.player, event.task), event.frame); if (!current && !town.goal && !town.into) visit(RUNS[0]); }
     else if (event.type === "closed") source.close();
     else if (!run) return;
     else if (event.type === "thinking") run.thinking = true;
@@ -335,21 +335,109 @@ function popup() {
 }
 // The rows of the list on screen, so a click or tap can pick one: [top, left, right, pick].
 let rows = [];
-function title() {
-  g.fillStyle = "#283848"; g.fillRect(0, 0, W, H); box(2, 2, 236, 156);
-  text("CHARCOT GYM", 120 - measure("CHARCOT GYM") / 2, 10, "blue");
-  if (!RUNS.length) { text("Waiting for the first trainer\u2026", 14, 70, "faint"); return; }
-  const top = Math.max(0, Math.min(menu.pick - 3, RUNS.length - 7));
-  RUNS.slice(top, top + 7).forEach((run, k) => {
-    const n = top + k, who = fit(run.player.name, 84);
-    rows.push([34 + k * 16, 4, 236, n]);
-    if (n === menu.pick) text("\u25b6", 9, 34 + k * 16, "red");
-    text(fit(run.task.id, 120), 18, 34 + k * 16); text(who, 228 - measure(who), 34 + k * 16, "blue");
+// ---------- the town: one building for each family that has a case ----------
+const TOWN = DATA.scenes.campus, town = { at: [...TOWN.start], face: "up", path: null, started: 0, held: null, goal: null, pick: null, into: null };
+const onMap = () => !current || menu?.view === "MAP";
+const spare = {};
+let lotsFor = -1, lotList = [], lotGrid = [];
+function lots() {
+  if (lotsFor === RUNS.length) return lotList;
+  lotsFor = RUNS.length; lotList = [];
+  for (const run of RUNS) {
+    const family = run.task.family;
+    const plan = TOWN.buildings[family] || TOWN.spare[spare[family] ??= Math.min(Object.keys(spare).length, TOWN.spare.length - 1)];
+    let lot = lotList.find(l => l.plan === plan);
+    if (!lot) lotList.push(lot = { plan, family, runs: [], door: plan.door, x: plan.at[0], y: plan.at[1], image: IMG[plan.art] });
+    lot.runs.push(run);
+  }
+  lotGrid = TOWN.free.map((row, y) => [...row].map((c, x) => lotList.some(l =>
+    x >= Math.floor(l.x) && x < Math.ceil(l.x + l.image.width / T) && y >= l.y && y < l.y + l.image.height / T) ? " " : c).join(""));
+  // A building that has just appeared may stand where the trainer was.
+  if (lotGrid[town.at[1]][town.at[0]] === " ") { town.at = [...lotList[lotList.length - 1].door]; town.path = null; }
+  return lotList;
+}
+const doorAt = () => lots().find(l => l.door[0] === town.at[0] && l.door[1] === town.at[1]);
+function stroll(to, goal = null) {
+  lots(); town.goal = goal; town.pick = null;
+  const path = route({ free: lotGrid, leader: [-1, -1] }, town.at, to);
+  if (path.length > 1) { town.path = path; town.started = now; } else arrive();
+}
+function arrive() {
+  const goal = town.goal; town.path = null; town.goal = null;
+  if (doorAt()) town.face = "up";
+  if (goal) town.into = { run: goal, started: now };
+}
+function visit(run) { stroll(lots().find(l => l.runs.includes(run)).door, run); }
+function knock(lot) { town.face = "up"; if (lot.runs.length === 1) town.into = { run: lot.runs[0], started: now }; else town.pick = { lot, n: 0 }; }
+function showMap() {
+  const lot = lots().find(l => l.runs.includes(current));
+  if (lot) { town.at = [...lot.door]; town.face = "down"; }
+  Object.assign(town, { path: null, goal: null, pick: null, into: null, held: null }); menu = { view: "MAP", pick: 0 };
+}
+function townTick() {
+  if (town.into) { if (now - town.into.started > 450) { const run = town.into.run; town.into = null; enter(run); } return; }
+  if (town.path) {
+    if (now - town.started < (town.path.length - 1) * 170) return;
+    town.at = town.path[town.path.length - 1]; arrive();
+  }
+  if (!town.held || town.pick || town.into) return;
+  const [dx, dy] = { UP: [0, -1], DOWN: [0, 1], LEFT: [-1, 0], RIGHT: [1, 0] }[town.held], lot = doorAt();
+  town.face = town.held.toLowerCase();
+  if (town.once) town.held = town.once = null;
+  if (lot && dy < 0) { town.held = null; knock(lot); return; }
+  const next = [town.at[0] + dx, town.at[1] + dy];
+  if ((lots(), lotGrid[next[1]]?.[next[0]] || " ") !== " ") { town.path = [town.at, next]; town.started = now; }
+}
+function townKey(key) {
+  if (town.into) return;
+  const all = lots(), pick = town.pick;
+  if (pick) {
+    if (key === "UP") pick.n = Math.max(0, pick.n - 1);
+    if (key === "DOWN") pick.n = Math.min(pick.lot.runs.length - 1, pick.n + 1);
+    if (key === "A") { town.pick = null; town.into = { run: pick.lot.runs[pick.n], started: now }; }
+    if (key === "B" || key === "START") town.pick = null;
+    return;
+  }
+  if (key === "START") { if (current) menu = null; return; }
+  if (key in { UP: 1, DOWN: 1, LEFT: 1, RIGHT: 1 }) { town.held = key; town.once = false; town.goal = null; if (town.path?.length > 2) town.path = null; return; }
+  if (!all.length || town.path) return;
+  const here = doorAt(), far = l => Math.abs(l.door[0] - town.at[0]) + Math.abs(l.door[1] - town.at[1]);
+  if (key === "A") { if (here) knock(here); else stroll([...all].sort((a, b) => far(a) - far(b))[0].door); }
+  if (key === "B") stroll(all[(all.indexOf(here || [...all].sort((a, b) => far(a) - far(b))[0]) + (here ? 1 : 0)) % all.length].door);
+}
+function townDraw() {
+  const ground = IMG[TOWN.art], all = lots();
+  let [x, y] = town.at, face = town.face, step = 0;
+  if (town.path) {
+    const last = town.path.length - 1, t = Math.min((now - town.started) / 170, last), n = Math.min(Math.floor(t), last - 1), k = t - n;
+    const p = town.path[n], q = town.path[n + 1];
+    x = p[0] + (q[0] - p[0]) * k; y = p[1] + (q[1] - p[1]) * k;
+    face = q[0] > p[0] ? "right" : q[0] < p[0] ? "left" : q[1] > p[1] ? "down" : "up"; step = k < .5 ? 1 + n % 2 : 0;
+  }
+  const fade = town.into ? Math.min(1, (now - town.into.started) / 400) : 0;
+  if (fade) { y -= fade; step = 1 + Math.floor(fade * 4) % 2; }
+  const camera = (size, view, on) => Math.round(Math.max(0, Math.min(size - view, on * T + 8 - view / 2)));
+  const cx = camera(ground.width, W, x), cy = camera(ground.height, H, y);
+  g.drawImage(ground, -cx, -cy);
+  for (const lot of all) g.drawImage(lot.image, Math.round(lot.x * T) - cx, lot.y * T - cy);
+  person(IMG.hero, x * T - cx, y * T - cy, face, step);
+  if (fade) { g.globalAlpha = fade; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalAlpha = 1; return; }
+  const here = !town.path && doorAt();
+  if (here) { const name = label(here.family).toUpperCase(); box(2, 2, 20 + measure(name), 28); text(name, 12, 8); }
+  if (!RUNS.length) { box(4, 112, 232, 46); text("Waiting for the first trainer\u2026", 14, 120); }
+  if (!town.pick) return;
+  const runs = town.pick.lot.runs, shown = Math.min(4, runs.length), top = Math.max(0, Math.min(town.pick.n - 1, runs.length - shown));
+  box(4, 144 - shown * 16, 232, 14 + shown * 16);
+  runs.slice(top, top + shown).forEach((run, k) => {
+    const who = fit(run.player.name, 64), row = 150 - shown * 16 + k * 16;
+    rows.push([row, 4, 236, top + k]);
+    if (top + k === town.pick.n) text("\u25b6", 11, row, "red");
+    text(fit(run.task.id, 140), 20, row); text(who, 228 - measure(who), row, "blue");
   });
 }
 
 // ---------- pause menu ----------
-const items = () => ["JOURNAL", "TRAINER", "DETAILS", ...(RUNS.length > 1 ? ["CASES"] : []), "CLOSE"];
+const items = () => ["JOURNAL", "TRAINER", "DETAILS", "MAP", "CLOSE"];
 function menuDraw() {
   if (menu.view === "root") {
     const list = items(); box(160, 2, 78, 14 + list.length * 16);
@@ -383,13 +471,6 @@ function showDetails() {
 }
 function menuKey(key) {
   const list = items();
-  if (menu.view === "CASES") {
-    if (key === "UP") menu.pick = Math.max(0, menu.pick - 1);
-    if (key === "DOWN") menu.pick = Math.min(RUNS.length - 1, menu.pick + 1);
-    if (key === "A" && RUNS.length) enter(RUNS[menu.pick]);
-    if ((key === "B" || key === "START") && current) menu = null;
-    return;
-  }
   if (key === "START" || key === "B" && menu.view === "root") { menu = null; return; }
   if (key === "B") { menu = { view: "root", pick: list.indexOf(menu.view) }; return; }
   const last = menu.view === "root" ? list.length - 1 : menu.view === "JOURNAL" ? current.frames.length - 1 : Infinity;
@@ -400,14 +481,15 @@ function menuKey(key) {
   if (menu.view === "JOURNAL") { const pick = menu.pick; menu = null; go(current.beats.findIndex(beat => beat.frame >= pick)); }
   else if (menu.view === "root") {
     const view = list[menu.pick];
-    menu = view === "CLOSE" ? null : { view, pick: view === "JOURNAL" ? current.beats[current.beat].frame : view === "CASES" ? RUNS.indexOf(current) : 0 };
+    if (view === "MAP") showMap();
+    else menu = view === "CLOSE" ? null : { view, pick: view === "JOURNAL" ? current.beats[current.beat].frame : 0 };
   }
 }
 
 // ---------- loop and input ----------
 function draw() {
   rows = []; showDetails();
-  if (!current || menu?.view === "CASES") { title(); return; }
+  if (onMap()) { townDraw(); return; }
   const beat = current.beats[current.beat];
   if (SCREENS[beat.kind]) SCREENS[beat.kind](beat);
   else {
@@ -421,7 +503,9 @@ function draw() {
 }
 function tick(time) {
   now = time;
-  if (current && !menu) {
+  if (onMap() !== hinted) hint();
+  if (onMap()) townTick();
+  else if (!menu) {
     const beat = current.beats[current.beat], walking = beat.kind === "walk";
     if ((walking || auto) && elapsed() > length(beat) + dwell(beat) && current.beat < current.beats.length - 1) go(current.beat + 1);
   }
@@ -429,8 +513,10 @@ function tick(time) {
 }
 function press(key) {
   if (key === "AUTO") { auto = !auto; hint(); return; }
+  if (onMap()) { townKey(key); return; }
+  if (key === "RIGHT") key = "A";
+  if (key === "LEFT") key = "B";
   if (menu) { menuKey(key); return; }
-  if (!current) return;
   const beat = current.beats[current.beat];
   if (key === "START") menu = { view: "root", pick: 0 };
   else if (key === "A") { if (elapsed() < length(beat) && beat.kind !== "walk") current.started = now - length(beat); else go(current.beat + 1); }
@@ -439,22 +525,28 @@ function press(key) {
     go(n); current.started = now - length(current.beats[current.beat]);
   }
 }
-const KEYS = { z: "A", " ": "A", ArrowRight: "A", x: "B", Backspace: "B", ArrowLeft: "B", Enter: "START", ArrowUp: "UP", ArrowDown: "DOWN", p: "AUTO" };
+const KEYS = { z: "A", " ": "A", ArrowRight: "RIGHT", x: "B", Backspace: "B", ArrowLeft: "LEFT", Enter: "START", ArrowUp: "UP", ArrowDown: "DOWN", p: "AUTO" };
 addEventListener("keydown", event => {
   const key = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
   if (key && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); press(key); }
 });
+// A tap walks one tile; a key held down keeps the trainer walking.
+addEventListener("keyup", event => { if (KEYS[event.key]?.toUpperCase() === town.held) { if (town.path) town.held = null; else town.once = true; } });
 canvas.addEventListener("click", event => {
   const edge = canvas.getBoundingClientRect(), x = (event.clientX - edge.left) * W / edge.width, y = (event.clientY - edge.top) * H / edge.height;
   const row = rows.find(([top, left, right]) => y >= top && y < top + 16 && x >= left && x < right);
-  if (row) menu.pick = row[3];
+  if (row && onMap() && town.pick) town.pick.n = row[3];
+  else if (row && menu) menu.pick = row[3];
   press("A");
 });
 details.addEventListener("click", () => press("B"));
 document.getElementById("hint").addEventListener("click", event => { const key = event.target.closest("[data-key]")?.dataset.key; if (key) press(key); });
+let hinted = null;
 function hint() {
-  document.getElementById("hint").innerHTML = [["A", "Z", "next"], ["B", "X", "back"], ["START", "Enter", "menu"], ["AUTO", "P", `auto ${auto ? "on" : "off"}`]]
-    .map(([key, name, does]) => `<span data-key="${key}"><b>${name}</b> ${does}</span>`).join(" \u00b7 ");
+  hinted = onMap();
+  const keys = hinted ? [["", "Arrows", "walk"], ["A", "Z", "enter"], ["B", "X", "next door"]]
+    : [["A", "Z", "next"], ["B", "X", "back"], ["START", "Enter", "menu"], ["AUTO", "P", `auto ${auto ? "on" : "off"}`]];
+  document.getElementById("hint").innerHTML = keys.map(([key, name, does]) => `<span data-key="${key}"><b>${name}</b> ${does}</span>`).join(" \u00b7 ");
 }
 function resize() {
   const k = Math.max(1, Math.floor(Math.min(innerWidth / W, (innerHeight - 40) / H)));
@@ -470,7 +562,7 @@ loaded.then(() => {
     endRun(run, { status: "scored", score: played.score });
   }
   if (DATA.live) listen(DATA.live);
-  if (RUNS.length === 1) enter(RUNS[0]); else menu = { view: "CASES", pick: 0 };
+  if (RUNS.length === 1) enter(RUNS[0]);
   requestAnimationFrame(tick);
 });
 </script>
