@@ -132,7 +132,7 @@ def test_play_command_writes_the_page(tmp_path: Path, capsys: pytest.CaptureFixt
 def test_runs_without_a_scored_attempt_of_the_task_are_refused(tmp_path: Path) -> None:
     task = TASKS["claims-hard-public-001"]
 
-    with pytest.raises(ValueError, match="no attempt"):
+    with pytest.raises(ValueError, match="no scored attempt"):
         load_run(write_run(tmp_path / "other", task), TASKS["smoke-precision"])
-    with pytest.raises(ValueError, match="without a score"):
+    with pytest.raises(ValueError, match="no scored attempt"):
         load_run(write_run(tmp_path / "skipped", task, status="not_supported"), task)
