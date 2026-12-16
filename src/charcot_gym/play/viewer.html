@@ -238,6 +238,7 @@ function listen(url) {
     if (event.images) DATA.images = { ...DATA.images, ...event.images };
     if (event.type === "opened") { pushFrame(byKey[event.run] = openRun(event.run, event.player, event.task), event.frame); if (!current && !town.goal && !town.into) visit(RUNS[0]); }
     else if (event.type === "closed") source.close();
+    else if (event.type === "trainers") DATA.trainers = event.trainers;
     else if (!run) return;
     else if (event.type === "thinking") run.thinking = true;
     else if (event.type === "said") { run.thinking = false; if (String(event.text || "").trim()) say(run, run.name, event.text); }
@@ -546,7 +547,7 @@ loaded.then(() => {
   for (const item of DATA.cases) for (const played of item.runs) {
     const run = openRun(`${played.player.name}/${item.task.id}`, played.player, item.task);
     played.frames.forEach(frame => pushFrame(run, frame));
-    endRun(run, { status: "scored", score: played.score });
+    endRun(run, { status: "scored", score: played.score, cost_usd: played.cost_usd, usage: played.usage, wall_time_s: played.wall_time_s });
   }
   if (DATA.live) listen(DATA.live);
   if (RUNS.length === 1) enter(RUNS[0]);

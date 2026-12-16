@@ -12,7 +12,14 @@ from test_live import follow, oracle_model, public_task
 from charcot_gym import load_tasks
 from charcot_gym.env import INVALID_ACTION_LIMIT
 from charcot_gym.grading import Check, Score
-from charcot_gym.play import load_record, reference_playthrough, render_html
+from charcot_gym.play import (
+    Badge,
+    Stamp,
+    TrainerCard,
+    load_record,
+    reference_playthrough,
+    render_html,
+)
 
 TASKS = {task.id: task for task in load_tasks()}
 CLINICAL = "clinical-reasoning-hard-public-001"
@@ -223,4 +230,29 @@ def test_trainer_card_turns_its_pages(browser_page: Any, tmp_path: Path) -> None
     assert browser_page.evaluate("menu.pick") >= 2
     browser_page.keyboard.press("x")
     assert browser_page.evaluate("menu.view") == "root"
+    assert browser_page.errors == []
+
+
+def test_stamp_and_tier_progress_follow_what_the_runs_earned(
+    browser_page: Any, tmp_path: Path
+) -> None:
+    played = scored(CLAIMS)
+    card = TrainerCard(
+        name=played.player.name,
+        attempts=3,
+        cost_usd=0.0,
+        stamps=(Stamp(task_id=CLAIMS, attempts=3, passes=3),),
+        badges=(
+            Badge(family="claims", difficulty="standard", total=12, cleared=12, golden=12),
+            Badge(family="claims", difficulty="hard", total=4, cleared=1, golden=1),
+        ),
+    )
+    opened(browser_page, tmp_path, render_html([played], trainers=[card]))
+
+    assert "GOLD STAMP: passed 3 of 3 tries" in " ".join(told_after_result(browser_page))
+    for key in ("Enter", "ArrowDown", "z", "ArrowDown"):
+        browser_page.keyboard.press(key)
+        browser_page.wait_for_timeout(40)
+    assert browser_page.evaluate("menu.view") == "TRAINER"
+    assert browser_page.evaluate("menu.pick") == 1
     assert browser_page.errors == []

@@ -26,11 +26,10 @@ const SCORE = (() => {
   const failed = run => run.end.score.checks.filter(check => !check.passed);
   // Attempts of one model are told apart by a number after its name.
   const trainer = run => run.player.name.replace(/ #\d+$/, "");
-  // What the attempt spent comes with the end of a live match or with the recorded run.
-  function spent(run) {
-    const recorded = DATA.cases.find(item => item.task.id === run.task.id)?.runs.find(played => played.player.name === run.player.name);
-    return { ...record(recorded), ...run.end };
-  }
+  // What the trainer's public runs earned, worked out by the runner: a stamp for each case and a badge for each
+  // family and tier.
+  const earnings = run => (DATA.trainers || []).find(item => item.name === trainer(run));
+  const stamp = run => earnings(run)?.stamps?.find(item => item.task_id === run.task.id);
   const moves = run => `MOVES ${run.frames.length - 1}${run.task.max_steps ? `/${run.task.max_steps}` : ""}`;
 
   // ---------- during play: the counter window of the Safari Zone ----------
@@ -111,7 +110,13 @@ const SCORE = (() => {
     const usage = record(end.usage), tokens = [usage.prompt_tokens, usage.completion_tokens];
     return [...(typeof end.cost_usd === "number" ? [`Model cost: ${end.cost_usd.toFixed(2)} USD`] : []),
       ...(tokens.every(Number.isFinite) ? [`Tokens: ${tokens[0]} in, ${tokens[1]} out`] : []),
-      ...(typeof end.wall_time_s === "number" ? [`Time: ${Math.round(end.wall_time_s)} s`] : [])];
+      ...(typeof end.wall_time_s === "number" ? [`Time: ${Math.round(end.wall_time_s)} s`] : []),
+      ...([end.turns, end.tool_calls].every(Number.isInteger) ? [`Turns: ${end.turns}, tool calls: ${end.tool_calls}`] : [])];
+  }
+  function stamped(run) {
+    const own = stamp(run);
+    if (!own?.cleared) return [];
+    return [`${own.golden ? "GOLD STAMP" : "STAMP"}: passed ${own.passes} of ${own.attempts} ${own.attempts === 1 ? "try" : "tries"}`];
   }
   // What follows the verdict is added once, when the leader starts: the other pages of the board, each failed
   // check with the grader's own words, and how the episode ended.
@@ -127,8 +132,8 @@ const SCORE = (() => {
     }
     const ended = run.end.termination || run.frames.findLast(frame => frame.info?.termination)?.info.termination;
     const death = run.frames.findLast(frame => frame.info?.death)?.info.death;
-    const notes = [...(ended ? [`Ended by: ${label(ended).toLowerCase()}`] : []), ...(death ? wrap(tell(death), 220) : []),
-      ...spending(spent(run))];
+    const notes = [...stamped(run), ...(ended ? [`Ended by: ${label(ended).toLowerCase()}`] : []), ...(death ? wrap(tell(death), 220) : []),
+      ...spending(run.end)];
     if (notes.length) pagesOf(notes, 3).forEach((lines, n, all) =>
       add(run, { kind: "score_note", lines: [head(score), ...lines], more: n < all.length - 1 }));
   }
@@ -136,6 +141,8 @@ const SCORE = (() => {
   // ---------- the trainer card ----------
   // A case tried more than once turns the card gold when every try passed and silver when some did.
   function metal(run) {
+    const own = stamp(run);
+    if (own) return own.golden ? IMG.score_card_gold : own.cleared && own.attempts > 1 ? IMG.score_card_silver : IMG.score_card;
     const tries = RUNS.filter(other => other.task.id === run.task.id && trainer(other) === trainer(run) && other.end?.score);
     if (tries.length < 2) return IMG.score_card;
     const won = tries.filter(other => other.end.score.passed).length;
@@ -157,9 +164,16 @@ const SCORE = (() => {
     for (const [family, own] of Object.entries(record(summary.families))) row(label(family), share(own.pass_rate));
     return rows;
   }
+  // One row for each family the trainer played, with how many of its public cases are stamped in each tier.
+  function tiers(badges) {
+    const rows = {};
+    for (const badge of badges) (rows[badge.family] ||= []).push(badge);
+    return Object.entries(rows);
+  }
   function card(run, at) {
-    const summary = record(DATA.records)[trainer(run)];
-    const sheets = [["front"], ...(summary ? pagesOf(ledger(summary), 6).map(rows => ["RECORD", rows]) : []),
+    // A model played from several run folders keeps one record for each.
+    const summaries = record(DATA.records)[trainer(run)] || [], badges = earnings(run)?.badges || [];
+    const sheets = [["front"], ...pagesOf(tiers(badges), 3).map(rows => ["BADGES", rows]), ...summaries.flatMap(summary => pagesOf(ledger(summary), 6).map(rows => ["RECORD", rows])),
       ...pagesOf(wrap(run.task.prompt, 196), 6).map(lines => ["CASE", lines])];
     menu.pick = Math.min(menu.pick, sheets.length - 1);
     const [name, rows] = sheets[menu.pick], mark = `${menu.pick + 1}/${sheets.length}`;
@@ -173,18 +187,27 @@ const SCORE = (() => {
       });
       g.drawImage(IMG.hero, 0, 0, 16, 32, 176, 50, 32, 64);
       // The card has eight places, one for each gym in the order they stand in town.
-      const own = (DATA.trainers || []).find(item => item.name === trainer(run));
-      const earned = (own?.badges || []).filter(badge => badge.earned).map(badge => badge.family);
+      const earned = badges.filter(badge => badge.earned).map(badge => badge.family);
       Object.keys(DATA.scenes.campus.buildings).slice(0, 8).forEach((family, n) => {
         if (earned.includes(family)) g.drawImage(IMG.score_badges, n * 16, 0, 16, 16, 36 + n * 24, 122, 16, 16);
       });
       return;
     }
     g.drawImage(IMG.score_card_back, 0, 0);
-    text(name === "RECORD" ? fit(`${shortName(trainer(run))}'s RECORD`, 170) : "CASE", 20, 18, "light"); right(mark, 222, 18, "light");
+    text(name === "CASE" ? "CASE" : fit(`${shortName(trainer(run))}'s ${name}`, 170), 20, 18, "light"); right(mark, 222, 18, "light");
     rows.forEach((item, n) => {
       const y = 36 + n * 16;
       if (name === "CASE") { text(item, 24, y); return; }
+      if (name === "BADGES") {
+        // Each family takes two lines: its name, then the stamped cases of each tier. A tier turns green
+        // when the badge is earned and reads GOLD when every case in it has a golden stamp.
+        const top = 36 + n * 32, slot = Object.keys(DATA.scenes.campus.buildings).indexOf(item[0]);
+        text(fit(label(item[0]), 170), 24, top);
+        if (slot >= 0 && slot < 8 && item[1].some(badge => badge.earned)) g.drawImage(IMG.score_badges, slot * 16, 0, 16, 16, 204, top, 16, 16);
+        item[1].forEach((badge, k) => text(fit(`${badge.difficulty === "standard" ? "STD" : label(badge.difficulty).toUpperCase()} ${badge.cleared}/${badge.total}${badge.gilded ? " GOLD" : ""}`, 94),
+          32 + k * 98, top + 16, badge.earned ? "green" : "faint"));
+        return;
+      }
       text(fit(item[0], 120), 24, y); right(String(item[1]), 220, y);
     });
   }

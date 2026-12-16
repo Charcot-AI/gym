@@ -127,7 +127,9 @@ def render_html(
         case = cases.setdefault(task["id"], {"task": task_card(task), "runs": []})
         case["runs"].append(_run(played))
     listed = list(cases.values())
-    by_trainer = {record["trainer"]: record for record in records}
+    by_trainer: dict[str, list[dict[str, Any]]] = {}
+    for record in records:
+        by_trainer.setdefault(record["trainer"], []).append(record)
     images = task_images(listed, tasks_dir)
     cards = [card.model_dump(mode="json") for card in trainers]
     return _page({"cases": listed, "images": images, "records": by_trainer, "trainers": cards})
