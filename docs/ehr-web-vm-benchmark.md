@@ -28,9 +28,9 @@ The USD/1,000-episode estimate excludes the separate fork experiment; total run 
 
 The full E2B run used 2,232.89 measured VM-seconds: 1,533.84 for episodes and 699.04 for sequential forks. The parallel fork-only run used 576.24 VM-seconds. All 24 fork children matched their group's initial FHIR chart. The two runs cost an estimated $0.12922 and reserved $3.12984 total ($2.90628 for the full run and $0.22356 for fork-only).
 
-E2B `--fork-only` sets a 120 s TTL for each parent and child and reserves another 60 s per VM for teardown. The ledger also includes fork diagnosis, the live isolation test, and $4.00 for Daytona provisioning attempts; total reservations were $10.25968. Spend figures are estimates, not invoices. Billing settings were unchanged.
+E2B `--fork-only` sets a 120 s TTL for each parent and child and reserves another 60 s per VM for teardown. The ledger also includes fork diagnosis, the live isolation test, and $4.00 for Daytona provisioning attempts; total reservations were $10.25968. Spend figures are estimates from list prices; no invoice was checked.
 
-Local throughput was higher even though E2B provisioned a VM in under a second at p50. E2B reset and browser actions took longer than local. Measurements include the client/provider network path from this host, not a GPU training host. The local and E2B runs were sequential.
+Local throughput was higher even though E2B provisioned a VM in under a second at p50. E2B reset and browser actions took longer than local. E2B timings include the network path from this host to the provider. The local and E2B runs did not overlap. Each row is one batch of 18 episodes, so the table carries no run-to-run variance.
 
 Daytona could not provision a comparator. Its API rejected the Dockerfile build:
 
@@ -38,9 +38,7 @@ Daytona could not provision a comparator. Its API rejected the Dockerfile build:
 > sandbox class; create the snapshot from an image reference (imageName) or
 > from a sandbox instead.
 
-The EHR image built from the same Dockerfile and pinned base digest through the Google public mirror after Docker Hub returned HTTP 429. The available GitHub token lacked `write:packages`, accessible project secrets had no alternate token, and the organization secret listing returned HTTP 403. No image was pushed to GHCR. An upload to Daytona's private registry authenticated but timed out on a layer.
-
-The base-VM fallback also failed. Daytona rejected launches from `daytona-vm-medium` in both regions. A snapshot request with a public digest-pinned Ubuntu base returned `No runners are configured in region 'us' for sandbox class 'linux-vm'`. Snapshot creation in `eu` returned `Region eu is not available to the organization`; the organization listed only `us`. This is a provider availability blocker, not a verified credit or free-tier limit. The setup VM sweep found no VMs, and the attempted snapshots were absent. No public EHR image was published or container substituted; Daytona timings and parity remain unmeasured.
+The base-VM fallback also failed. Daytona rejected launches from `daytona-vm-medium`, and a snapshot request with a digest-pinned Ubuntu base returned `No runners are configured in region 'us' for sandbox class 'linux-vm'`. The `eu` region was not available to the account. This is a provider availability limit; no credit or free-tier limit was verified. No container was substituted, so Daytona timings and parity remain unmeasured.
 
 ### Pricing and budget
 
@@ -49,7 +47,7 @@ Rates were checked on 2026-12-01:
 - [E2B pricing](https://e2b.dev/pricing): 2 vCPU at $0.000028/s and 4 GiB at $0.000018/s, totaling $0.000046/s ($0.1656/h); disk is included.
 - [Daytona pricing](https://www.daytona.io/pricing): $0.0504 per vCPU-hour and $0.0162 per GiB-hour, totaling $0.1656/h for 2 vCPU and 4 GiB. Storage is $0.000108/GiB-hour. The script uses the selected snapshot's vCPU, memory, and disk for reservations and cost estimates before storage credits.
 
-Use one persistent JSONL ledger for the session. Each paid run reserves a conservative estimate based on episode and fork counts, provider TTL, and one minute of margin per VM. Reservations are not refunded, and the script rejects a run before cumulative reservations reach $45. Include out-of-band image registration and storage in that budget. Do not retry a run stopped by a free-tier or credit limit or add billing.
+Use one persistent JSONL ledger for the session. Each paid run reserves a conservative estimate based on episode and fork counts, provider TTL, and one minute of margin per VM. Reservations are not refunded, and the script rejects a run before cumulative reservations reach $45. Count image registration and storage against the same budget.
 
 ## Run local measurements
 
@@ -63,11 +61,11 @@ uv run --extra ehr-web-vm --extra ehr-web-daytona python scripts/throughput_ehr_
   --output "$HOME/ehr-vm-local.json"
 ```
 
-The local run measures cold startup, reset, step, score, and end-to-end throughput. Oracle scores must pass for the measured episodes.
+The run stops if an oracle episode scores below 1.0.
 
 ## Run a paid backend
 
-The script reads resource sizes from the E2B template or Daytona snapshot and estimates usage from its configured provider rates. Paid runs reserve an estimate in `BENCHMARK_LEDGER` before provisioning and stop when the cumulative reservation reaches $45. Keep the ledger at the same path across runs and use a different file for each benchmark output. A run stopped by a provider credit limit or the budget cap must not be retried by adding billing.
+The script reads resource sizes from the E2B template or Daytona snapshot and applies the rates above. Keep `BENCHMARK_LEDGER` at the same path across runs and use a different file for each benchmark output. Do not add billing to retry a run stopped by a provider credit limit or the budget cap.
 
 For E2B, build a template from the checkout and set the printed template reference:
 
@@ -137,7 +135,7 @@ uv run --extra ehr-web-daytona python scripts/build_ehr_web_daytona.py \
   --delete "$CHARCOT_EHR_DAYTONA_SNAPSHOT"
 ```
 
-The benchmark measures typed and pixel episodes, cold startup, reset, step, score, throughput, VM-seconds, and estimated cost. E2B fork measurements create isolated children from a reset FHIR snapshot. Daytona uses the provider snapshot API for fork measurements; this benchmark backend is separate from the `EhrWebEnv` `backend` options.
+The benchmark measures typed and pixel episodes, cold startup, reset, step, score, throughput, VM-seconds, and estimated cost. E2B fork measurements create isolated children from a reset FHIR snapshot. Daytona forks clone the live VM through the provider API; this benchmark backend is separate from the `EhrWebEnv` `backend` options.
 
 ## Sweep resources after an interrupted run
 
