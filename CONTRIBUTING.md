@@ -206,7 +206,7 @@ The export contains Parquet rows with the same PNG bytes the runner opens. Keep 
 set -e
 : "${HF_TOKEN:?Set HF_TOKEN}"
 uv run --group hf python scripts/hf_datasets.py push --public
-uv run --group hf python scripts/hf_datasets.py verify --repo charcot-ai/gym --revision v2.1.0
+uv run --group hf python scripts/hf_datasets.py verify --repo charcot-ai/gym --revision v2.2.0
 ```
 
 Set `HF_TOKEN` before publishing. The push uploads the generated dataset card, Parquet data, and image assets. `verify` checks the selected published revision against packaged tasks and their oracle scores.
