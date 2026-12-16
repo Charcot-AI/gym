@@ -24,12 +24,7 @@ from charcot_gym.play.viewer import scenes
 PLAYER = Player(kind="agent", name="reference")
 TASKS = {task.id: task for task in load_tasks()}
 PLAYED = ("claims-hard-public-001", "clinical-reasoning-public-001", "smoke-precision")
-ART = Path(charcot_gym.play.__file__).parent
-# Pixel size of each tile sheet and the distance between two tiles on it.
-SHEETS = {
-    key: (struct.unpack(">II", (ART / name).read_bytes()[16:24]), cell)
-    for key, name, cell in (("i", "indoor.png", 17), ("u", "urban.png", 16))
-}
+ART = Path(charcot_gym.play.__file__).parent / "art"
 
 
 def reference_episode(task: Task) -> ClinicalEnv:
@@ -120,7 +115,6 @@ def test_run_attempts_play_side_by_side_with_the_reference(tmp_path: Path) -> No
     assert all(item.score.passed for item in played)
 
     case = page_data(render_html([*played, reference_playthrough(task)]))["cases"][0]
-    assert case["stations"] == ["chart", "inbox", "payer"]
     assert [run["player"]["name"] for run in case["runs"]][2] == "Reference solution"
     assert case["runs"][0]["frames"][1]["place"] == "inbox"
     assert "gold" not in case["task"]
@@ -129,43 +123,27 @@ def test_run_attempts_play_side_by_side_with_the_reference(tmp_path: Path) -> No
 def test_one_page_holds_the_cases_of_several_tasks() -> None:
     played = [reference_playthrough(TASKS[task_id]) for task_id in PLAYED]
 
-    data = page_data(render_html([*played, played[0]], family_sizes={"claims": 300}))
+    data = page_data(render_html([*played, played[0]]))
 
     assert [case["task"]["id"] for case in data["cases"]] == list(PLAYED)
     assert [len(case["runs"]) for case in data["cases"]] == [2, 1, 1]
-    assert data["counts"] == {"claims": 300}
 
 
-def tile_exists(reference: str, width: int = 1, height: int = 1) -> bool:
-    sheet, cell = SHEETS[reference[0]]
-    column, row = (int(part) for part in reference[1:].split(","))
-    return (column + width) * cell <= sheet[0] + 1 and (row + height) * cell <= sheet[1] + 1
+def test_page_is_self_contained_and_rooms_are_walkable() -> None:
+    page = render_html([reference_playthrough(TASKS["smoke-precision"])])
 
-
-def test_every_public_family_has_a_building_and_scenes_fit_the_room() -> None:
-    declared = scenes()
-    campus = declared.pop("campus")
-    housed = [family for scene in declared.values() for family in scene["families"]]
-
-    assert sorted(housed) == sorted({task.family for task in TASKS.values()})
-    assert set(campus["buildings"]) == {
-        name for name, scene in declared.items() if scene["families"]
-    }
-    for scene in declared.values():
-        blocks = [
-            *scene["props"],
-            *(tile for place in scene["places"].values() for tile in place["tiles"]),
-        ]
-        assert tile_exists(scene["floor"])
-        assert set(scene["places"]) <= {*PLACES, "terminal"}
-        for reference, x, y, *size in blocks:
-            width, height = size or (1, 1)
-            assert tile_exists(reference, width, height), reference
-            # The text box covers the rows below the door.
-            assert x >= 0 and x + width <= 22 and y >= 0 and y + height <= 12
-        spots = [place["stand"] for place in scene["places"].values()]
-        spots += [person["at"] for person in scene["people"]]
-        assert all(0 <= x < 22 and 2 <= y < 12 for x, y in spots)
+    assert "__ART__" not in page and "__DATA__" not in page
+    assert 'src="' not in page and "href=" not in page
+    for room in scenes().values():
+        assert (ART / f"{room['art']}.png").is_file()
+        # The art is a grid of 16 pixel tiles, and "free" marks the ones a trainer can step on.
+        width, height = struct.unpack(">II", (ART / f"{room['art']}.png").read_bytes()[16:24])
+        assert len(room["free"]) * 16 == height
+        assert {len(row) * 16 for row in room["free"]} == {width}
+        assert {"verifier", "terminal"} <= set(room["spots"]) <= {*PLACES, "verifier", "terminal"}
+        stops = [room["door"], *(spot["at"] for spot in room["spots"].values())]
+        assert all(room["free"][y][x] != " " for x, y in stops)
+        assert room["leader"] not in stops
 
 
 def test_page_cannot_be_broken_by_recorded_text() -> None:

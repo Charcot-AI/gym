@@ -26,7 +26,7 @@ For another LangChain provider or an OpenAI-compatible endpoint, pass `--provide
 
 ## Watch runs being played
 
-Export public runs as one HTML page that replays them as a small game. The page opens on a map of the gym with one building per kind of work. Inside a building, each tool is a station in the room, each recorded action is a trainer walking to a station, and the verifier inspects the result at the end:
+Export public runs as one HTML page that replays them as a handheld-style game. A trainer walks the room of the case, and each recorded action is played at the thing it uses: documents are read from the mail tray, the chart is a shelf of records, a question to the health plan is a phone call, and at the end the leader inspects the work check by check:
 
 ```bash
 charcot-gym play --task claims-hard-public-001 --reference --out claims.html
@@ -34,9 +34,9 @@ charcot-gym play results/model-a results/model-b --out play.html
 charcot-gym play results/model-a results/model-b --task claims-hard-public-001 --out claims.html
 ```
 
-![A public claims task played in the billing office](assets/play.png)
+![A public claims task played in the game page](assets/play.png)
 
-Each run directory adds one trainer per scored attempt, so several models or attempts play the same task side by side. Without `--task`, the page holds every task with a scored attempt in the given runs. `--reference` adds the reference solution of each task. A text box tells each move in plain words, the side panel shows what came back and a journal of the selected trainer, and `Details` shows the recorded action and result as they are. Step through with the arrow keys, play with the space bar, and select a trainer with the number keys. The page works offline, needs no extra dependency, and supports public data only. Art and font credits, and how a room is declared, are in [`play/ASSETS.md`](../src/charcot_gym/play/ASSETS.md).
+Each run directory adds one trainer per scored attempt. Without `--task`, the page holds every task with a scored attempt in the given runs, and `--reference` adds the reference solution of each task. With more than one trainer the page opens on a list to choose from. `Z` or a click goes to the next beat, `X` goes back, `P` turns automatic play on and off, and `Enter` opens a menu with the journal of moves, the trainer card, and the recorded action and result of the current move as they are. The page works offline, needs no extra dependency, and supports public data only. Art credits, and how a room is declared, are in [`play/ASSETS.md`](../src/charcot_gym/play/ASSETS.md).
 
 ### Follow a model while it plays
 

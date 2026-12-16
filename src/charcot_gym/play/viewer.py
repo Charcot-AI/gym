@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from base64 import b64encode
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -18,12 +18,6 @@ from charcot_gym.viz.trace import read_trajectory
 
 _ASSETS = Path(__file__).parent
 _TASK_KEYS = ("id", "family", "difficulty", "prompt", "max_steps")
-_EMBEDDED = {
-    "__INDOOR__": "indoor.png",
-    "__URBAN__": "urban.png",
-    "__TITLE_FONT__": "kenpixel.ttf",
-    "__TEXT_FONT__": "m5x7.ttf",
-}
 
 
 def load_run(run_dir: Path, task: Task, *, tasks_dir: Path | None = None) -> list[Playthrough]:
@@ -65,7 +59,8 @@ def scored_task_ids(run_dir: Path) -> list[str]:
         raise ValueError("only public runs can be played back")
     lines = (root / "episodes.jsonl").read_text(encoding="utf-8").splitlines()
     episodes = (json.loads(line) for line in lines if line.strip())
-    return _unique(str(item["task_id"]) for item in episodes if item.get("status") == "scored")
+    scored = (str(item["task_id"]) for item in episodes if item.get("status") == "scored")
+    return list(dict.fromkeys(scored))
 
 
 def reference_playthrough(task: Task, *, tasks_dir: Path | None = None) -> Playthrough:
@@ -82,52 +77,38 @@ def reference_playthrough(task: Task, *, tasks_dir: Path | None = None) -> Playt
     return playthrough(task, environment.trajectory, player, tasks_dir=tasks_dir)
 
 
-def render_html(
-    playthroughs: Sequence[Playthrough], *, family_sizes: Mapping[str, int] | None = None
-) -> str:
-    """Return one HTML page that plays the given attempts, side by side within each task.
-
-    ``family_sizes`` is the number of public tasks of each family, shown on the gym map.
-    """
+def render_html(playthroughs: Sequence[Playthrough]) -> str:
+    """Return one HTML page that plays the given attempts as a game, one trainer per attempt."""
     if not playthroughs:
         raise ValueError("nothing to play")
     cases: dict[str, dict[str, Any]] = {}
     for played in playthroughs:
         task = played.task
         case = cases.setdefault(
-            task["id"],
-            {
-                "task": {key: task[key] for key in _TASK_KEYS},
-                "stations": [place(tool) for tool in task["tools"]],
-                "runs": [],
-            },
+            task["id"], {"task": {key: task[key] for key in _TASK_KEYS}, "runs": []}
         )
-        run = _run(played)
-        case["runs"].append(run)
-        case["stations"] += [frame["place"] for frame in run["frames"] if frame["place"]]
-    for case in cases.values():
-        case["stations"] = _unique(case["stations"])
-    return _page({"counts": dict(family_sizes or {}), "cases": list(cases.values())})
+        case["runs"].append(_run(played))
+    return _page({"cases": list(cases.values())})
 
 
-def render_live_html(
-    events_url: str = "/events", *, family_sizes: Mapping[str, int] | None = None
-) -> str:
+def render_live_html(events_url: str = "/events") -> str:
     """Return the page with no recorded attempt, to be filled from a live event stream."""
-    return _page({"counts": dict(family_sizes or {}), "cases": [], "live": events_url})
+    return _page({"cases": [], "live": events_url})
 
 
 def _page(data: dict[str, Any]) -> str:
     html = (_ASSETS / "viewer.html").read_text(encoding="utf-8")
+    art = {
+        path.stem: "data:image/png;base64," + b64encode(path.read_bytes()).decode("ascii")
+        for path in sorted((_ASSETS / "art").glob("*.png"))
+    }
     # "</" inside JSON would close the script element that carries it.
     payload = json.dumps({"scenes": scenes(), **data}, ensure_ascii=False).replace("</", "<\\/")
-    for mark, name in _EMBEDDED.items():
-        html = html.replace(mark, _base64(name))
-    return html.replace("__DATA__", payload)
+    return html.replace("__ART__", json.dumps(art)).replace("__DATA__", payload)
 
 
 def scenes() -> dict[str, Any]:
-    """Return every declared scene by name, the gym map included."""
+    """Return every declared room by name."""
     return {
         path.stem: json.loads(path.read_text(encoding="utf-8"))
         for path in sorted((_ASSETS / "scenes").glob("*.json"))
@@ -150,11 +131,3 @@ def _run(played: Playthrough) -> dict[str, Any]:
         "frames": frames,
         "score": played.score.model_dump(mode="json"),
     }
-
-
-def _unique(items: Iterable[str]) -> list[str]:
-    return list(dict.fromkeys(items))
-
-
-def _base64(name: str) -> str:
-    return b64encode((_ASSETS / name).read_bytes()).decode("ascii")

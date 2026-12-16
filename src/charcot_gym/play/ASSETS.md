@@ -1,23 +1,29 @@
-# Art and font credits
+# Art credits
 
-Everything here is released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The game page uses art from Pokémon Emerald, taken from the
+[pret/pokeemerald](https://github.com/pret/pokeemerald) decompilation, and from the fan game
+[Pokémon Helix](https://github.com/solanovisitor/pokemon-helix), which is built on it. Pokémon and
+its art belong to Nintendo, Creatures and GAME FREAK. This art is not covered by the license of
+this repository and is included for research and teaching, by decision of the project owner.
 
-| File | What it is | Author |
-| --- | --- | --- |
-| `indoor.png` | Roguelike Indoor pack, full tile sheet (16 px tiles, 1 px apart) | Kenney (www.kenney.nl) |
-| `urban.png` | RPG Urban Pack, packed tile sheet (16 px tiles) | Kenney (www.kenney.nl) |
-| `kenpixel.ttf` | KenPixel font, used for the logo | Kenney (www.kenney.nl) |
-| `m5x7.ttf` | m5x7 font, used for all other text | Daniel Linssen (managore.itch.io/m5x7) |
+| File in `art/` | Source |
+| --- | --- |
+| `room.png` | Pokémon Helix, `rom-source/native-assets-batch1/HelixLaboratory-after.png` |
+| `hero.png` | pokeemerald, `graphics/object_events/pics/people/brendan/walking.png` |
+| `leader.png` | pokeemerald, `graphics/object_events/pics/people/scientist_1.png` |
+| `font.png` | pokeemerald, `graphics/fonts/latin_normal.png`, recoloured: letters red, shadow blue, glyph width green |
+| `frame.png` | pokeemerald, `graphics/text_window/1.png` |
+| `bag.png`, `pack.png` | pokeemerald, `graphics/bag/` (`menu.png` laid out by `menu.bin`, and `bag_male.png`) |
+| `chart_list.png`, `chart_entry.png` | pokeemerald, `graphics/pokedex/menu.png` laid out by `list.bin` and `info_screen.bin` |
 
-## Scenes
+## Rooms
 
-Each file in `scenes/` is one room, and `scenes/campus.json` is the gym map. A tile is written
-`i<column>,<row>` on `indoor.png` or `u<column>,<row>` on `urban.png`, and a block is
-`[tile, x, y, width, height]` in room tiles (the room is 22 by 15; the text box covers rows 12 to 14).
+Each file in `scenes/` is one room, and a task plays in the room named after its family, or in
+`office.json` when there is none.
 
-- `families`: the task families played in this room. A family with no room plays in `general.json`.
-- `floor`, `wall`: the floor tile and the two wall colours.
-- `fills`: blocks that repeat one tile; `props`: blocks copied from the sheet as they are.
-- `people`: characters that stand in the room, such as a patient.
-- `places`: for each station of `stage.py`, the blocks that draw it and the tile where a trainer
-  stands to use it. A station the room does not declare is drawn as a terminal on a free spot.
+- `art`: the picture of the room in `art/`, a grid of 16 pixel tiles.
+- `free`: one string per row of tiles; a space is a tile a trainer cannot step on.
+- `door`, `leader`: the tile where a trainer enters and the tile where the leader stands.
+- `spots`: for each station of `stage.py`, the tile where a trainer stands to use it, the way the
+  trainer faces and the name of the thing used. `verifier` is where the case is handed in, and
+  a station the room does not declare is used at `terminal`.

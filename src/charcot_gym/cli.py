@@ -7,7 +7,6 @@ import json
 import os
 import sys
 import threading
-from collections import Counter
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -357,8 +356,7 @@ def _play(args: argparse.Namespace, tasks: Sequence[Task], tasks_dir: Path | Non
             played += load_run(run_dir, task, tasks_dir=tasks_dir)
         if args.reference:
             played.append(reference_playthrough(task, tasks_dir=tasks_dir))
-    sizes = Counter(item.family for item in tasks if item.split == "public")
-    args.out.write_text(render_html(played, family_sizes=sizes), encoding="utf-8")
+    args.out.write_text(render_html(played), encoding="utf-8")
     sys.stdout.write(f"{args.out}\n")
 
 
@@ -394,8 +392,7 @@ def _play_live(args: argparse.Namespace, tasks: Sequence[Task], tasks_dir: Path 
         raise ValueError(f"{args.live} already holds runs; give --live a new directory")
     args.live.mkdir(parents=True, exist_ok=True)
     log = LiveLog(args.live / "events.jsonl")
-    sizes = Counter(item.family for item in public.values())
-    server = serve(log, render_live_html(family_sizes=sizes), port=args.port)
+    server = serve(log, render_live_html(), port=args.port)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     sys.stdout.write(f"http://127.0.0.1:{server.server_address[1]}\n")
     sys.stdout.flush()

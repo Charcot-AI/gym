@@ -71,8 +71,7 @@ include = [
     "src/charcot_gym/tasks/**/*.png",
     "src/charcot_gym/assets/fonts/*",
     "src/charcot_gym/play/ASSETS.md",
-    "src/charcot_gym/play/*.png",
-    "src/charcot_gym/play/*.ttf",
+    "src/charcot_gym/play/art/*.png",
     "src/charcot_gym/play/scenes/*.json",
     "src/charcot_gym/play/viewer.html",
 ]

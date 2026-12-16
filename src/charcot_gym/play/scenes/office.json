@@ -1,0 +1,30 @@
+{
+  "art": "room",
+  "free": [
+    "             ",
+    "             ",
+    " #.########  ",
+    " ###.####  # ",
+    "#########  ##",
+    "    #########",
+    "    ######   ",
+    "    ######   ",
+    "#############",
+    "# #########  ",
+    "   #######   ",
+    "  #########  ",
+    "### #########"
+  ],
+  "door": [6, 12],
+  "leader": [6, 6],
+  "spots": {
+    "verifier": {"at": [6, 7], "face": "up", "name": "leader"},
+    "inbox": {"at": [7, 2], "face": "up", "name": "mail tray"},
+    "chart": {"at": [1, 2], "face": "up", "name": "chart shelf"},
+    "payer": {"at": [3, 2], "face": "up", "name": "telephone"},
+    "library": {"at": [4, 6], "face": "left", "name": "library"},
+    "notes": {"at": [2, 11], "face": "left", "name": "notebook"},
+    "desk": {"at": [10, 11], "face": "right", "name": "front desk"},
+    "terminal": {"at": [9, 6], "face": "right", "name": "machine"}
+  }
+}
