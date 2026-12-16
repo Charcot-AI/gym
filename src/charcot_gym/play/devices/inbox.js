@@ -1,26 +1,120 @@
-// The mail tray: documents that arrive for the trainer, listed like a bag and read as letters.
-device({
-  name: "inbox",
-  handles: frame => frame.place === "inbox",
-  play(run, frame, { args, asked, tool, result }) {
-    if (Array.isArray(result)) {
-      run.memo.mail = result.filter(doc => doc && typeof doc === "object");
-      const count = `${result.length} document${result.length === 1 ? "" : "s"} in the tray.`;
-      add(run, { kind: "mail", docs: run.memo.mail, pick: -1, note: count });
-      return;
-    }
-    const mail = run.memo.mail || [], pick = mail.findIndex(doc => doc.document_id === args.document_id), doc = mail[pick];
-    if (doc) add(run, { kind: "mail", docs: mail, pick, note: `${label(doc.source ?? "")}, received ${doc.received_at ?? "?"}.` });
-    read(run, "letter", doc?.title || asked || tool, tell(result));
-  },
-  screens: {
-    mail(beat) {
-      g.drawImage(IMG.bag, 0, 0); g.drawImage(IMG.pack, 22, 30); text("MAIL TRAY", 30, 8);
-      beat.docs.slice(0, 8).forEach((doc, n) => {
-        if (n === beat.pick) text("\u25b6", 113, 10 + n * 16, "red");
-        text(fit(doc.title ?? doc.document_id ?? "Document", 108), 122, 10 + n * 16);
-      });
-      wrap(beat.note, 96).slice(0, 3).forEach((line, n) => text(line, 6, 106 + n * 16));
+// The mail tray: documents that arrive for the trainer, listed like a bag. A scanned page is studied under a
+// magnifier; words come on the paper of their sender: a fax roll, a lab printout or a letter.
+{
+  const is = v => !!v && typeof v === "object" && !Array.isArray(v);
+  const listOf = result => Array.isArray(result) ? result : Array.isArray(result?.items) ? result.items : null;
+  const paperOf = source => /fax/i.test(source) ? "fax" : /lab|interface/i.test(source) ? "printout" : "mailed";
+  const PER = { fax: 7, printout: 8, mailed: 7 }, WIDE = { fax: 184, printout: 196, mailed: 216 };
+  // The scanned pages of an answer: paths or pictures, under "pages" or as the answer itself.
+  const scansOf = result => {
+    const picture = v => typeof v === "string" ? /\.(png|jpe?g|gif|webp)$/i.test(v) || v.startsWith("data:image/")
+      : is(v) && /^image\//.test(v.content_type || v.contentType || "") && typeof v.data === "string";
+    const all = Array.isArray(result?.pages) ? result.pages : Array.isArray(result) ? result : [result];
+    return all.length && all.every(picture) ? all : [];
+  };
+  const sheets = {};
+  // A page is drawn twice: small as the paper on the desk and larger inside the lens.
+  const sheetOf = src => {
+    const key = typeof src === "string" ? src : src.data.slice(0, 64) + src.data.length;
+    if (sheets[key]) return sheets[key];
+    const sheet = sheets[key] = { image: new Image() };
+    sheet.image.onload = () => {
+      const scaled = width => {
+        const c = document.createElement("canvas"); c.width = width; c.height = Math.round(width * sheet.image.height / sheet.image.width);
+        const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+        x.imageSmoothingQuality = "high"; x.drawImage(sheet.image, 0, 0, c.width, c.height); return c;
+      };
+      sheet.near = scaled(600); sheet.far = scaled(204);
+    };
+    sheet.image.src = typeof src !== "string" ? `data:${src.content_type || src.contentType};base64,${src.data}`
+      : src.startsWith("data:") ? src : DATA.pages?.[src] || src;
+    return sheet;
+  };
+
+  device({
+    name: "inbox",
+    handles: frame => frame.place === "inbox",
+    play(run, frame, { args, asked, tool, result }) {
+      const docs = listOf(result);
+      if (docs && frame.action.name === "inbox_list") {
+        run.memo.mail = docs.filter(is);
+        add(run, { kind: "mail", docs: run.memo.mail, pick: -1, note: `${docs.length} document${docs.length === 1 ? "" : "s"} in the tray.` });
+        return;
+      }
+      const mail = run.memo.mail || [], pick = mail.findIndex(doc => doc.document_id === args.document_id), doc = mail[pick];
+      const source = doc && doc.source != null ? String(doc.source) : "", head = doc?.title || args.document_id || asked || tool;
+      const clipped = frame.action.name === "inbox_attachment_get" && args.attachment_id != null;
+      const note = clipped ? `Attachment ${tell(args.attachment_id)}.`
+        : [source && `By ${source}.`, doc?.received_at && `Received ${doc.received_at}.`].filter(Boolean).join(" ");
+      if (doc) add(run, { kind: "mail", docs: mail, pick, note });
+      const scans = scansOf(result);
+      if (scans.length) {
+        scans.slice(0, SHOWN).forEach((src, n) => add(run, { kind: "scan", head, src, page: n + 1, of: scans.length, note: `${head}, scanned page ${n + 1}.` }));
+        return;
+      }
+      const words = [result, result?.content, result?.text].find(v => typeof v === "string") ?? tell(result);
+      const kind = paperOf(source), all = pagesOf(wrap(words, WIDE[kind]), PER[kind]);
+      all.slice(0, SHOWN).forEach((lines, n) => add(run, { kind, head, lines, source, page: n + 1, of: all.length }));
+      const more = Array.isArray(result?.attachments) ? result.attachments.length : 0;
+      if (more) say(run, "", `${more} attachment${more === 1 ? " is" : "s are"} clipped to it.`);
     },
-  },
-});
+    screens: {
+      mail(beat) {
+        g.drawImage(IMG.bag, 0, 0); g.drawImage(IMG.pack, 22, 30); text("MAIL TRAY", 30, 8);
+        beat.docs.slice(0, 8).forEach((doc, n) => {
+          if (n === beat.pick) text("\u25b6", 113, 10 + n * 16, "red");
+          text(fit(doc.title || doc.document_id || "Document", 108), 122, 10 + n * 16);
+        });
+        wrap(beat.note, 96).slice(0, 3).forEach((line, n) => text(line, 6, 106 + n * 16));
+      },
+      // A sheet of thermal paper still hanging from the fax machine, torn at the bottom.
+      fax(beat) {
+        g.fillStyle = "#484858"; g.fillRect(0, 0, W, H);
+        g.fillStyle = "#282830"; g.fillRect(12, 0, 216, 12); g.fillStyle = "#787888"; g.fillRect(16, 9, 208, 2);
+        g.fillStyle = "#f0f0e4"; g.fillRect(22, 10, 196, 142);
+        g.fillStyle = "#d0d0c4"; g.fillRect(22, 10, 196, 3); g.fillRect(22, 28, 196, 1);
+        for (let x = 22; x < 218; x += 8) { g.fillStyle = "#f0f0e4"; g.beginPath(); g.moveTo(x, 152); g.lineTo(x + 4, 156); g.lineTo(x + 8, 152); g.fill(); }
+        text("FAX", 28, 13, "blue"); text(fit(beat.head, 120), 52, 13, "faint"); pageMark(beat, 212, 13);
+        beat.lines.forEach((line, n) => text(line, 28, 31 + n * 17));
+      },
+      // Continuous green-bar paper from the laboratory's printer, with its feed holes.
+      printout(beat) {
+        g.fillStyle = "#586068"; g.fillRect(0, 0, W, H); g.fillStyle = "#f8f8f0"; g.fillRect(8, 0, 224, H);
+        g.fillStyle = "#d8ecd8"; for (let y = 22; y < H; y += 34) g.fillRect(20, y, 200, 17);
+        g.fillStyle = "#a8b0a8"; for (let y = 4; y < H; y += 10) { g.fillRect(12, y, 3, 3); g.fillRect(225, y, 3, 3); }
+        g.fillStyle = "#c8d0c8"; g.fillRect(19, 0, 1, H); g.fillRect(220, 0, 1, H);
+        text(fit(beat.head, 150), 24, 5, "green"); pageMark(beat, 216, 5);
+        beat.lines.forEach((line, n) => text(line, 24, 22 + n * 17));
+      },
+      // A letter, signed off with who sent it.
+      mailed(beat) {
+        letter(beat);
+        if (beat.source) { const from = `From the ${beat.source}`; text(from, 228 - measure(from), 138, "blue"); }
+      },
+      scan(beat) {
+        const sheet = sheetOf(beat.src), t = elapsed() / 1000;
+        g.fillStyle = "#806848"; g.fillRect(0, 0, W, H);
+        // The lens reads the page line by line, and the paper slides up under it.
+        const tall = sheet.far ? sheet.far.height : 264, row = Math.floor(t / 4), down = Math.min(1, (row * 0.12 + 0.06));
+        const across = t / 4 - row, slide = Math.round(Math.max(0, Math.min(tall - 136, down * tall - 80)));
+        g.fillStyle = "#504030"; g.fillRect(20, 20 - slide + 2, 204, tall);
+        g.fillStyle = "#fff"; g.fillRect(18, 20 - slide, 204, tall);
+        if (sheet.far) g.drawImage(sheet.far, 18, 20 - slide);
+        else text("The scan is not in this replay.", 30, 70, "faint");
+        g.fillStyle = "#283848"; g.fillRect(0, 0, W, 15); text(fit(beat.head, 190), 6, -1, "light");
+        const mark = `${beat.page}/${beat.of}`; text(mark, 234 - measure(mark), -1, "light");
+        const r = 44, cx = Math.round(18 + r * 0.5 + across * (204 - r)), cy = Math.round(20 - slide + down * tall);
+        g.fillStyle = "#383840"; g.fillRect(cx + r - 14, cy + r - 14, 30, 8); g.fillRect(cx + r - 6, cy + r - 6, 30, 8); g.fillRect(cx + r + 2, cy + r + 2, 30, 8);
+        g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
+        g.fillStyle = "#fff"; g.fillRect(cx - r, cy - r, r * 2, r * 2);
+        if (sheet.near) {
+          const k = sheet.near.width / 204;
+          g.drawImage(sheet.near, Math.round((cx - 18) * k - r), Math.round((cy - 20 + slide) * k - r), r * 2, r * 2, cx - r, cy - r, r * 2, r * 2);
+        }
+        g.restore();
+        g.strokeStyle = "#383840"; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = "#c8d0d8"; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, r - 2, 0, Math.PI * 2); g.stroke();
+      },
+    },
+  });
+}
