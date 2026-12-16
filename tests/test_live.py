@@ -155,7 +155,15 @@ def test_models_that_share_a_run_directory_are_refused(tmp_path: Path) -> None:
     configs = {"lab/model": model_config("fake"), "lab_model": model_config("fake")}
 
     with pytest.raises(ValueError, match="same directory"):
-        play([public_task("claims")], configs, tmp_path, LiveLog(), model=ErrorModel())
+        play(
+            [public_task("claims")],
+            configs,
+            tmp_path,
+            LiveLog(tmp_path / "events.jsonl"),
+            model=ErrorModel(),
+        )
+
+    assert not (tmp_path / "events.jsonl").exists()
 
 
 def test_failed_model_stops_the_others_before_their_next_task(tmp_path: Path) -> None:

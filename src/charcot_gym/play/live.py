@@ -9,7 +9,7 @@ from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TextIO
 
 from charcot_gym.play.frames import Frame, Player
 from charcot_gym.play.stage import place, verb
@@ -29,13 +29,18 @@ class LiveLog:
     def __init__(self, path: Path | None = None) -> None:
         self._events: list[dict[str, Any]] = []
         self._changed = threading.Condition()
-        self._file = path.open("w", encoding="utf-8") if path is not None else None
+        self._path = path
+        self._file: TextIO | None = None
 
     def append(self, event: dict[str, Any]) -> None:
         """Number an event and wake every reader waiting for it."""
         with self._changed:
             numbered = {"seq": len(self._events) + 1, **event}
             self._events.append(numbered)
+            # A session that fails before its first event leaves no file behind.
+            if self._file is None and self._path is not None:
+                self._file = self._path.open("w", encoding="utf-8")
+                self._path = None
             if self._file is not None:
                 self._file.write(json.dumps(numbered, ensure_ascii=False) + "\n")
                 self._file.flush()
