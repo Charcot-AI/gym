@@ -215,6 +215,10 @@ def serve(
             return
 
     server = ThreadingHTTPServer((host, port), Handler)
-    hosts = {f"{name}:{server.server_address[1]}" for name in (host, "127.0.0.1", "localhost")}
+    names = (host, "127.0.0.1", "localhost")
+    hosts = {f"{name}:{server.server_address[1]}" for name in names}
+    if server.server_address[1] == 80:  # noqa: PLR2004
+        # Browsers leave the default port out of the Host header.
+        hosts.update(names)
     server.daemon_threads = True
     return server
