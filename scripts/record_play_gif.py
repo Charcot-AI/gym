@@ -28,7 +28,15 @@ CUTS: list[tuple[str, list[tuple[int, int]]]] = [
 ]
 FRAME_MS = 50
 # Milliseconds a beat stays on screen once it has finished drawing, by kind.
-HOLD = {"enter": 200, "say": 700, "bedside": 700, "scan": 2400, "inspect": 600, "result": 1200}
+HOLD = {
+    "enter": 200,
+    "say": 700,
+    "bedside": 700,
+    "film": 2600,
+    "scan": 2400,
+    "inspect": 2000,
+    "result": 2000,
+}
 DEFAULT_HOLD = 1300
 END_HOLD = 1500
 
