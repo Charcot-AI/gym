@@ -2,7 +2,7 @@
 
 The throughput runner replays public task actions through local, HTTP, OpenEnv, and browser environments. It uses deterministic oracle actions, checks each episode score, and makes no model calls.
 
-Measured on 2026-12-01 on one Ubuntu VM with an Intel Xeon Processor, 8 logical cores available to the process, and 31.34 GiB RAM. Docker ran on the same VM using the stock non-root image targets. These loopback replay measurements exclude model inference, external network latency, TLS, and deployment overhead.
+Measured on 2026-12-01 with package version `1.1.0` on one Ubuntu VM: Intel Xeon Processor, 8 logical cores available to the process, 31.34 GiB RAM. The VM ran Python 3.12.13 from the repository lock file. Docker ran on the same VM with the stock non-root image targets and Python 3.12.16. These loopback replay measurements exclude model inference, external network latency, TLS, and deployment overhead.
 
 ## Results
 
@@ -17,7 +17,7 @@ Latencies are p50 / p95 in milliseconds. HTTP and OpenEnv each use one Uvicorn p
 | OpenEnv WebSocket | 8 | 18.54 / 61.71 | 12.35 / 53.05 | 20.33 / 74.35 | 168.9 | 13.78 / 30.89 | 9.07 / 30.69 | 14.84 / 40.16 | 261.5 |
 | EhrWebEnv | 1 | 782.48 / 855.22 | 221.20 / 287.72 | 75.34 / 99.58 | 25.9 | 752.31 / 888.11 | 226.51 / 281.69 | 69.50 / 95.05 | 26.0 |
 
-The [JSON output](throughput-results.json) includes workload IDs, dependency versions, sample counts, and elapsed wall time. The VM uses the repository lock file; Docker uses dependencies resolved by the stock Dockerfile. Each row is one batch on this host.
+Each row is one batch on this host, so the table carries no run-to-run variance. The tool rows replay 100 episodes per worker over 10 public tasks; the browser row replays 27 episodes over 9 tasks. The [saved record](throughput-results.json) lists task IDs, action counts, dependency versions, sample counts, and wall time. Compare it only with runs of the same package version and workload: the public task set has grown since `1.1.0`.
 
 ## OpenEnv scaling
 
@@ -25,7 +25,7 @@ OpenEnv 0.3.0 runs synchronous resets and steps in one executor thread per WebSo
 
 The optimized reset relies on the store constructor to isolate seed resources and serializes the initialized store directly for the unchanged-state check. It reuses validated tool schemas for the initial observation. Verifiers still receive detached final-state bundles. All measured oracle rewards were 1.0 before and after.
 
-Eight sessions replayed the same 640 episodes in each VM run. The throughput columns show aggregate episodes per minute.
+Eight sessions replayed the same 640 episodes in each VM run. `Before` and `After` are aggregate episodes per minute.
 
 | Uvicorn processes | Sessions/process | Before | After | After ep/min/worker | After reset p50 / p95 (ms) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -43,7 +43,7 @@ Install the optional services and Chromium before measuring:
 set -e
 EPISODES=100
 BROWSER_EPISODES=27
-OPENENV_WORKERS="1 2 4 8"
+OPENENV_WORKERS="1 4 8"
 uv run --extra openenv --extra ehr-web playwright install chromium
 uv run --extra openenv --extra ehr-web python scripts/throughput.py \
   --modes clinical http --episodes "$EPISODES" > "$HOME/throughput-http.json"
@@ -70,10 +70,6 @@ docker run --rm --init --network none \
   --modes browser --browser-episodes "$BROWSER_EPISODES" > "$HOME/throughput-docker-ehr-web.json"
 ```
 
-The `--modes` choices are `clinical`, `http`, `openenv`, and `browser`. `--episodes` controls tool episodes per worker; `--browser-episodes` controls browser episodes. OpenEnv workers are concurrent WebSocket sessions, and `--openenv-processes` sets the number of Uvicorn processes that share them.
+`--episodes` sets tool episodes per worker; `--browser-episodes` sets browser episodes. `--openenv-workers` accepts 1, 4, and 8 concurrent WebSocket sessions. `--openenv-processes` sets the number of Uvicorn processes that share them. Each scaling row used `--modes openenv --episodes 80 --openenv-workers 8` with `--openenv-processes` set to 1, 4, or 8.
 
-## Read the measurements
-
-The JSON record includes Python and package versions, task IDs, action counts, hardware details, throughput, and latency summaries. The saved sample is [throughput-results.json](throughput-results.json); it records package version `1.1.0`. Compare it only with runs using the same package version and workload. The runner checks oracle scores before including an episode in the measurements.
-
-Task membership comes from each task's `split` field. A task ID containing `heldout` can still belong to the public split; the benchmark selects public tasks by split and does not load private task data.
+Each run prints one JSON record with hardware, versions, workload, throughput, and p50 / p95 latency. The runner stops if an oracle episode scores below 1.0. It selects tasks by their `split` field and loads no private task data; a task ID containing `heldout` can still belong to the public split.
