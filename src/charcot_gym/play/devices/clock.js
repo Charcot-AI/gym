@@ -60,7 +60,10 @@
         const due = pending(run, clock);
         add(run, { kind: "clock_dial", from: before, to, lines: [to?.day ?? "", to ? hhmm(to) : "", spent, ...due.map(d => `Due ${d.at} ${d.what}`)], due });
         add(run, { kind: "clock_fade", note: to ? hhmm(to) : "" });
-        if (result == null || typeof result !== "object" || Array.isArray(result)) arrivals(run, result, () => null);
+        // Lab results come back through the lab's own tube, as printed sheets and films.
+        const lab = DEVICES.find(d => d.arrives?.(frame));
+        if (lab) lab.arrive(run, frame);
+        else if (result == null || typeof result !== "object" || Array.isArray(result)) arrivals(run, result, () => null);
         else arrivals(run, "updates" in out ? out.updates : [], it => instant(it.at));
         return;
       }

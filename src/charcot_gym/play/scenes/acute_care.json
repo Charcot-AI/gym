@@ -15,6 +15,8 @@
   "spots": {
     "verifier": {"at": [6, 5], "face": "up", "name": "leader"},
     "bedside": {"at": [3, 3], "face": "left", "name": "bed"},
+    "lab": {"at": [4, 2], "face": "up", "name": "lab door"},
+    "notes": {"at": [7, 6], "face": "left", "name": "notebook"},
     "terminal": {"at": [4, 6], "face": "right", "name": "table"}
   }
 }

@@ -75,14 +75,21 @@ def test_a_case_with_a_large_attachment_opens_at_once(browser_page: Any, tmp_pat
 
 
 def test_a_click_picks_the_trainer_under_the_pointer(browser_page: Any, tmp_path: Path) -> None:
-    open_page(browser_page, tmp_path, "smoke-precision", "claims-hard-public-001")
+    open_page(browser_page, tmp_path, "claims-public-001", "claims-hard-public-001")
     screen = browser_page.locator("#screen").bounding_box()
     scale = screen["width"] / 240
+    # Walk to the building both cases share and knock, which lists them.
+    browser_page.keyboard.press("z")
+    browser_page.wait_for_function("!town.path && doorAt()", timeout=OPENS_WITHIN)
+    browser_page.keyboard.press("z")
+    browser_page.wait_for_function("town.pick && rows.length", timeout=OPENS_WITHIN)
+    second = browser_page.evaluate("town.pick.lot.runs[1].task.id")
 
-    # The second row of the list starts 50 game pixels from the top.
-    browser_page.mouse.click(screen["x"] + 100 * scale, screen["y"] + 58 * scale)
+    # The second of two rows starts 134 game pixels from the top.
+    browser_page.mouse.click(screen["x"] + 100 * scale, screen["y"] + 140 * scale)
+    browser_page.wait_for_function("current", timeout=OPENS_WITHIN)
 
-    assert told(browser_page) == "Claims: claims-hard-public-001"
+    assert browser_page.evaluate("current.task.id") == second
 
 
 def test_details_show_the_move_as_recorded(browser_page: Any, tmp_path: Path) -> None:

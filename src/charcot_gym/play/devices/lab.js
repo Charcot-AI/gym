@@ -39,13 +39,12 @@
 
   device({
     name: "lab",
-    handles: frame => frame.action.name === "order_test" || frame.place === "clock" && results(frame).length > 0,
+    handles: frame => frame.action.name === "order_test",
+    arrives: frame => results(frame).length > 0,
     arrive,
     play(run, frame, { args, asked, result }) {
       const lab = stateOf(run);
-      if (frame.action.name !== "order_test") {
-        say(run, "", "clock" in result ? `${run.name} waits. The clock reads ${hour(result.clock)}.` : `${run.name} waits.`);
-      } else if (!result || typeof result !== "object" || Array.isArray(result)) {
+      if (!result || typeof result !== "object" || Array.isArray(result)) {
         say(run, "", `${run.name} asks the LAB for ${asked}`); say(run, "LAB", tell(result));
       } else {
         const code = words(args.code ?? "?"), sent = hour(result.clock), stat = rush(result.clock, result.result_due);

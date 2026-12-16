@@ -19,6 +19,9 @@
     "bedside": {"at": [2, 4], "face": "up", "name": "patient seat"},
     "notes": {"at": [11, 5], "face": "down", "name": "notebook"},
     "desk": {"at": [7, 4], "face": "up", "name": "front desk"},
+    "lab": {"at": [8, 4], "face": "up", "name": "lab hatch"},
+    "library": {"at": [11, 3], "face": "up", "name": "reference chart"},
+    "clock": {"at": [1, 4], "face": "up", "name": "waiting seat"},
     "terminal": {"at": [10, 3], "face": "up", "name": "computer"}
   }
 }
