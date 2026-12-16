@@ -224,6 +224,9 @@ def evaluate(  # noqa: PLR0913
                                 "status": result.status,
                                 "termination": result.termination,
                                 "error": result.error,
+                                "cost_usd": result.cost_usd,
+                                "usage": result.usage,
+                                "wall_time_s": result.wall_time_s,
                                 "score": result.score.model_dump(mode="json")
                                 if result.score
                                 else None,

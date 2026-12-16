@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 
 from charcot_gym.play.frames import Frame, Player
 from charcot_gym.play.stage import place, verb
-from charcot_gym.play.viewer import task_images
+from charcot_gym.play.viewer import task_card, task_images
 from charcot_gym.runner.evaluation import evaluate
 from charcot_gym.runner.model import ModelConfig
 from charcot_gym.task import Task
@@ -79,7 +79,7 @@ def recorder(
                 "type": "opened",
                 "player": player.model_dump(mode="json"),
                 "attempt": attempt,
-                "task": {k: view[k] for k in ("id", "family", "difficulty", "prompt", "max_steps")},
+                "task": task_card(view),
                 "stations": list(dict.fromkeys(place(tool) for tool in view["tools"])),
                 **_pictured(_frame(None, result, {}, done=False), tasks_dir),
             }

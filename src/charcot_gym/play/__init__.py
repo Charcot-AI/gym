@@ -2,6 +2,7 @@
 
 from charcot_gym.play.frames import Frame, Player, Playthrough, playthrough
 from charcot_gym.play.viewer import (
+    load_record,
     load_run,
     reference_playthrough,
     render_html,
@@ -13,6 +14,7 @@ __all__ = [
     "Frame",
     "Player",
     "Playthrough",
+    "load_record",
     "load_run",
     "playthrough",
     "reference_playthrough",
