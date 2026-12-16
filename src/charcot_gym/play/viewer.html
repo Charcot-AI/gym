@@ -308,30 +308,9 @@ function letter(beat) {
   text(fit(beat.head, 180), 12, 5, "red"); pageMark(beat, 228, 5);
   beat.lines.forEach((line, n) => text(line, 12, 24 + n * 16));
 }
-function inspect() {
-  const checks = current.end.score.checks, shown = checks.slice(0, Math.floor(elapsed() / 45));
-  g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(0, 0, W, H); box(12, 12, 216, 136);
-  text("LEADER's inspection", 22, 18, "blue");
-  shown.slice(0, 96).forEach((check, n) => { g.fillStyle = check.passed ? "#30a048" : "#e03828"; g.fillRect(24 + (n % 16) * 12, 40 + Math.floor(n / 16) * 12, 9, 9); });
-  text(`${shown.filter(check => check.passed).length} of ${shown.length} checks passed`, 22, 124);
-}
-function result() {
-  const score = current.end.score, failed = score.checks.filter(check => !check.passed);
-  g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(0, 0, W, H); box(12, 20, 216, 120);
-  const head = score.passed ? "CASE CLEARED!" : "CASE NOT CLEARED", moves = `Moves ${current.frames.length - 1}`;
-  const value = typeof score.value === "number" ? `Score ${score.value.toFixed(2)}` : "";
-  text(head, 120 - measure(head) / 2, 28, score.passed ? "green" : "red");
-  const checks = `Checks ${score.checks.length - failed.length}/${score.checks.length}`;
-  const from = 24 + measure(checks), to = 216 - measure(moves);
-  text(checks, 24, 46); text(value, Math.round((from + to - measure(value)) / 2), 46); text(moves, to, 46);
-  if (score.passed) { wrap(`${current.name} cleared ${current.task.id}`, 190).slice(0, 3).forEach((line, n) => text(line, 24, 70 + n * 16, "blue")); return; }
-  // Why the episode stopped, when the environment said so.
-  const ended = current.end.termination || current.frames.findLast(frame => frame.info?.termination)?.info.termination;
-  if (ended) text(fit(`Ended by: ${label(ended).toLowerCase()}`, 190), 24, 62);
-  text("Failed checks", 24, 80, "blue");
-  const lines = failed.length > 2 ? [failed[0].name, `and ${failed.length - 1} more`] : failed.map(check => check.name);
-  lines.forEach((line, n) => text(fit(`\u00d7 ${label(line).toLowerCase()}`, 190), 24, 96 + n * 16, "red"));
-}
+// The leader's inspection and the result are drawn by devices/score.js.
+function inspect() { SCORE.inspect(); }
+function result() { SCORE.result(); }
 function popup() {
   const name = label(current.task.family).toUpperCase(), k = Math.min(1, elapsed() / 250);
   box(2, -30 + 32 * k, 20 + measure(name), 28); text(name, 12, -24 + 32 * k);
@@ -467,10 +446,7 @@ function menuDraw() {
       text(where, 228 - measure(where), 8 + k * 16, "blue");
     });
   } else if (menu.view === "TRAINER") {
-    person(IMG.hero, 20, 40, "down");
-    [["NAME", run.player.name], ["KIND", run.player.kind], ["CASE", run.task.id], ["GYM", label(run.task.family)],
-      ["MOVES", `${at} of ${run.frames.length - 1}`]].forEach(([k, v], n) => { text(k, 48, 12 + n * 16, "blue"); text(fit(v, 136), 92, 12 + n * 16); });
-    wrap(run.task.prompt, 216).slice(0, 4).forEach((line, n) => text(line, 12, 92 + n * 16, "faint"));
+    SCORE.card(run, at);
   }
 }
 // The recorded action and result of the current move, as they are: plain text, not the game font.

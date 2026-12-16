@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from base64 import b64encode
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,32 @@ from charcot_gym.viz.trace import read_trajectory
 
 _ASSETS = Path(__file__).parent
 _TASK_KEYS = ("id", "family", "difficulty", "prompt", "max_steps")
+_SPENT_KEYS = ("cost_usd", "usage", "wall_time_s")
+_RECORD_KEYS = ("mean_score", "pass_rate", "pass_at_k", "pass_power_k", "ci_95", "task_count")
+
+
+def task_card(view: dict[str, Any]) -> dict[str, Any]:
+    """Return what the page shows of a task, with the limits the environment enforces."""
+    return {**{key: view[key] for key in _TASK_KEYS}, "invalid_action_limit": INVALID_ACTION_LIMIT}
+
+
+def load_record(run_dir: Path) -> dict[str, Any]:
+    """Return what a public run summed up for its model, for the trainer card."""
+    root = run_dir.resolve()
+    summary = json.loads((root / "summary.json").read_text(encoding="utf-8"))
+    if summary.get("split") != "public":
+        raise ValueError("only public runs can be played back")
+    families = {
+        family: {key: own.get(key) for key in _RECORD_KEYS}
+        for family, own in summary.get("families", {}).items()
+    }
+    overall = summary.get("overall", {})
+    return {
+        "trainer": str(summary.get("model") or root.name),
+        "attempts": summary.get("attempts"),
+        "overall": {key: overall.get(key) for key in (*_RECORD_KEYS, "total_cost_usd")},
+        "families": families,
+    }
 
 
 def load_run(run_dir: Path, task: Task, *, tasks_dir: Path | None = None) -> list[Playthrough]:
@@ -42,14 +68,14 @@ def load_run(run_dir: Path, task: Task, *, tasks_dir: Path | None = None) -> lis
     for episode in sorted(episodes, key=lambda item: int(item["attempt"])):
         entries, _ = read_trajectory(root, episode["trajectory_path"])
         name = model if len(episodes) == 1 else f"{model} #{episode['attempt']}"
-        played.append(
-            playthrough(
-                task,
-                Trajectory(TrajectoryEntry.model_validate(entry) for entry in entries),
-                Player(kind="agent", name=name),
-                tasks_dir=tasks_dir,
-            ).model_copy(update={"cost_usd": episode.get("cost_usd")})
+        replayed = playthrough(
+            task,
+            Trajectory(TrajectoryEntry.model_validate(entry) for entry in entries),
+            Player(kind="agent", name=name),
+            tasks_dir=tasks_dir,
         )
+        spent = {key: episode[key] for key in _SPENT_KEYS if episode.get(key) is not None}
+        played.append(replayed.model_copy(update=spent))
     return played
 
 
@@ -83,13 +109,15 @@ def render_html(
     playthroughs: Sequence[Playthrough],
     *,
     tasks_dir: Path | None = None,
+    records: Sequence[dict[str, Any]] = (),
     trainers: Sequence[TrainerCard] = (),
 ) -> str:
     """Return one HTML page that plays the given attempts as a game, one trainer per attempt.
 
     Pictures the frames refer to (an ECG, a scanned page) are read like the runner reads them,
-    from ``tasks_dir`` first when it is given, and carried in the page. ``trainers`` are the
-    cards of the models that played, with their stamps and badges.
+    from ``tasks_dir`` first when it is given, and carried in the page. ``records`` are the
+    run summaries of ``load_record``, shown on the trainer card of their model, and ``trainers``
+    are the cards of ``trainer_cards``, with the stamps and badges each model earned.
     """
     if not playthroughs:
         raise ValueError("nothing to play")
@@ -99,21 +127,10 @@ def render_html(
         case = cases.setdefault(task["id"], {"task": task_card(task), "runs": []})
         case["runs"].append(_run(played))
     listed = list(cases.values())
-    return _page(
-        {
-            "cases": listed,
-            "images": task_images(listed, tasks_dir),
-            "trainers": [card.model_dump(mode="json") for card in trainers],
-        }
-    )
-
-
-def task_card(view: Mapping[str, Any]) -> dict[str, Any]:
-    """Return what the page shows of a task's public view, with the limits a player works under."""
-    return {
-        **{key: view[key] for key in _TASK_KEYS},
-        "invalid_action_limit": INVALID_ACTION_LIMIT,
-    }
+    by_trainer = {record["trainer"]: record for record in records}
+    images = task_images(listed, tasks_dir)
+    cards = [card.model_dump(mode="json") for card in trainers]
+    return _page({"cases": listed, "images": images, "records": by_trainer, "trainers": cards})
 
 
 def render_live_html(events_url: str = "/events") -> str:
@@ -178,5 +195,5 @@ def _run(played: Playthrough) -> dict[str, Any]:
         "player": played.player.model_dump(mode="json"),
         "frames": frames,
         "score": played.score.model_dump(mode="json"),
-        "cost_usd": played.cost_usd,
+        **{key: value for key in _SPENT_KEYS if (value := getattr(played, key)) is not None},
     }

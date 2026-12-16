@@ -14,6 +14,7 @@ from pathlib import Path
 from charcot_gym.domain.access import AccessPolicies
 from charcot_gym.manifest import read_manifest
 from charcot_gym.play import (
+    load_record,
     load_run,
     reference_playthrough,
     render_html,
@@ -357,9 +358,10 @@ def _play(args: argparse.Namespace, tasks: Sequence[Task], tasks_dir: Path | Non
             played += load_run(run_dir, task, tasks_dir=tasks_dir)
         if args.reference:
             played.append(reference_playthrough(task, tasks_dir=tasks_dir))
+    records = [load_record(run_dir) for run_dir in args.run_dirs]
     cards = trainer_cards(args.run_dirs, tasks)
-    page = render_html(played, tasks_dir=tasks_dir, trainers=cards)
-    args.out.write_text(page, encoding="utf-8")
+    html = render_html(played, tasks_dir=tasks_dir, records=records, trainers=cards)
+    args.out.write_text(html, encoding="utf-8")
     sys.stdout.write(f"{args.out}\n")
 
 

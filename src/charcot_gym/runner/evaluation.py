@@ -229,6 +229,7 @@ def evaluate(  # noqa: PLR0913
                                 else None,
                                 "cost_usd": result.cost_usd,
                                 "usage": result.usage,
+                                "wall_time_s": result.wall_time_s,
                                 "turns": result.turns,
                                 "tool_calls": result.tool_calls,
                             },

@@ -3,6 +3,7 @@
 from charcot_gym.play.badges import Badge, Stamp, TrainerCard, trainer_cards
 from charcot_gym.play.frames import Frame, Player, Playthrough, playthrough
 from charcot_gym.play.viewer import (
+    load_record,
     load_run,
     reference_playthrough,
     render_html,
@@ -17,6 +18,7 @@ __all__ = [
     "Playthrough",
     "Stamp",
     "TrainerCard",
+    "load_record",
     "load_run",
     "playthrough",
     "reference_playthrough",
