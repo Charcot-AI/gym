@@ -92,8 +92,6 @@ TASKS_ROOT = ROOT / "src" / "charcot_gym" / "tasks"
 BANDS_FILENAME = "bands.json"
 BAND_LABELS = ("d0", "d1", "d2", "d3", None)
 SOURCE_LEVEL_LABELS = ("f0", "f1", "f2", "f3", "f4", None)
-TASKS_START_MARKER = "<!-- tasks:start -->"
-TASKS_END_MARKER = "<!-- tasks:end -->"
 GUID_PATTERN = re.compile(
     r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
     re.IGNORECASE,
@@ -1074,14 +1072,6 @@ def _task_count_table(
     return lines
 
 
-def _replace_readme_task_table(readme: str, task_table: str) -> str:
-    if readme.count(TASKS_START_MARKER) != 1 or readme.count(TASKS_END_MARKER) != 1:
-        raise ValueError("README task markers must appear exactly once")
-    start = readme.index(TASKS_START_MARKER) + len(TASKS_START_MARKER)
-    end = readme.index(TASKS_END_MARKER, start)
-    return readme[:start] + "\n" + task_table + "\n" + readme[end:]
-
-
 def _load_quality() -> Any:
     quality_path = ROOT / "tests" / "quality.py"
     if str(quality_path.parent) not in sys.path:
@@ -1252,7 +1242,7 @@ def _calibration_lines() -> Sequence[str]:
     ]
 
 
-def _quality_report_artifacts() -> tuple[str, str]:
+def _quality_report_content() -> str:
     from scripts.validation_report import gate_lines, model_lines, outcome_lines, verifier_controls
 
     quality = _load_quality()
@@ -1395,16 +1385,12 @@ def _quality_report_artifacts() -> tuple[str, str]:
             "",
         ]
     )
-    return "\n".join(lines), "\n".join(task_table_lines)
-
-
-def _quality_report_content() -> str:
-    return _quality_report_artifacts()[0]
+    return "\n".join(lines)
 
 
 def quality_report(*, check: bool = False, report_only: bool = False) -> int:
     try:
-        rendered, task_table = _quality_report_artifacts()
+        rendered = _quality_report_content()
     except (OSError, ValueError) as error:
         print(f"Cannot generate quality report: {error}")
         return 1
@@ -1420,16 +1406,6 @@ def quality_report(*, check: bool = False, report_only: bool = False) -> int:
             print(f"Wrote {report_path.relative_to(ROOT)}.")
         return 0
     dataset_card_path = ROOT / "docs" / "datasets" / "gym" / "README.md"
-    readme_path = ROOT / "README.md"
-    if not readme_path.is_file():
-        print("README is missing.")
-        return 1
-    readme = readme_path.read_text(encoding="utf-8")
-    try:
-        rendered_readme = _replace_readme_task_table(readme, task_table)
-    except ValueError:
-        print("README task markers are missing or invalid.")
-        return 1
     tasks = [task for task in load_tasks() if task.split == "public"]
     dataset_card = render_card(
         tasks,
@@ -1446,17 +1422,13 @@ def quality_report(*, check: bool = False, report_only: bool = False) -> int:
         ):
             print("Dataset card differs from deterministic output.")
             return 1
-        if readme != rendered_readme:
-            print("README task table differs from deterministic output.")
-            return 1
-        print("Quality report, dataset card, and README task table are current.")
+        print("Quality report and dataset card are current.")
         return 0
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(rendered, encoding="utf-8")
     dataset_card_path.parent.mkdir(parents=True, exist_ok=True)
     dataset_card_path.write_text(dataset_card, encoding="utf-8")
-    readme_path.write_text(rendered_readme, encoding="utf-8")
-    print(f"Wrote {report_path.relative_to(ROOT)} and README task table.")
+    print(f"Wrote {report_path.relative_to(ROOT)} and the dataset card.")
     return 0
 
 
