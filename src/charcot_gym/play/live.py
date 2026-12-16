@@ -165,8 +165,15 @@ def play(  # noqa: PLR0913
                 # An interrupt must not let the models start another task.
                 stopped.set()
         if catalog:
-            runs = sorted(path.parent for path in out_dir.glob("*/*/summary.json"))
-            cards = trainer_cards(runs, catalog)
+            # A card goes by the name its player was shown under, like the attempts it sums up.
+            cards = [
+                card.model_copy(update={"name": name})
+                for name, folder in folders.items()
+                for card in trainer_cards(
+                    sorted(path.parent for path in (out_dir / folder).glob("*/summary.json")),
+                    catalog,
+                )
+            ]
             log.append({"type": "trainers", "trainers": [c.model_dump(mode="json") for c in cards]})
     finally:
         log.close()

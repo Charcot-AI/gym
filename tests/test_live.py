@@ -148,7 +148,7 @@ def test_models_play_at_the_same_time_into_their_own_public_runs(tmp_path: Path)
     runs = {event["run"] for event in events[:-2]}
     assert runs == {f"lab/model-a/{task.id}#1", f"lab/model-b/{task.id}#1"}
     assert [event["type"] for event in events[-2:]] == ["trainers", "closed"]
-    assert {card["name"] for card in events[-2]["trainers"]} == {"fake"}
+    assert {card["name"] for card in events[-2]["trainers"]} == {"lab/model-a", "lab/model-b"}
     for name in ("lab_model-a", "lab_model-b"):
         assert (tmp_path / name / task.id / "summary.json").is_file()
 
