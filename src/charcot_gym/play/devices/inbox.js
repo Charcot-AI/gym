@@ -27,7 +27,7 @@
       sheet.near = scaled(600); sheet.far = scaled(204);
     };
     sheet.image.src = typeof src !== "string" ? `data:${src.content_type || src.contentType};base64,${src.data}`
-      : src.startsWith("data:") ? src : DATA.pages?.[src] || src;
+      : src.startsWith("data:") ? src : DATA.images?.[src] || src;
     return sheet;
   };
 
