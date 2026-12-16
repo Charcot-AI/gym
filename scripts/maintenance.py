@@ -207,9 +207,9 @@ def main() -> int:
                 )
             except (OSError, KeyError, ValueError) as error:
                 report_parser.error(str(error))
-        return simulation_basis(check=args.check) or quality_report(
-            check=args.check, report_only=args.report_only
-        )
+        if not args.report_only and simulation_basis(check=args.check):
+            return 1
+        return quality_report(check=args.check, report_only=args.report_only)
     if args.command == "calibrate":
         print(json.dumps(_measure_calibration(), indent=2, sort_keys=True))
         return 0
