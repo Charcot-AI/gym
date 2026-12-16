@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 from base64 import b64encode
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from charcot_gym.env import ClinicalEnv, Submit
+from charcot_gym.env import INVALID_ACTION_LIMIT, ClinicalEnv, Submit
 from charcot_gym.images import IMAGE_REFERENCE, image_data_uri
+from charcot_gym.play.badges import TrainerCard
 from charcot_gym.play.frames import Player, Playthrough, playthrough
 from charcot_gym.play.stage import place, verb
 from charcot_gym.task import Task
@@ -47,7 +48,7 @@ def load_run(run_dir: Path, task: Task, *, tasks_dir: Path | None = None) -> lis
                 Trajectory(TrajectoryEntry.model_validate(entry) for entry in entries),
                 Player(kind="agent", name=name),
                 tasks_dir=tasks_dir,
-            )
+            ).model_copy(update={"cost_usd": episode.get("cost_usd")})
         )
     return played
 
@@ -78,23 +79,41 @@ def reference_playthrough(task: Task, *, tasks_dir: Path | None = None) -> Playt
     return playthrough(task, environment.trajectory, player, tasks_dir=tasks_dir)
 
 
-def render_html(playthroughs: Sequence[Playthrough], *, tasks_dir: Path | None = None) -> str:
+def render_html(
+    playthroughs: Sequence[Playthrough],
+    *,
+    tasks_dir: Path | None = None,
+    trainers: Sequence[TrainerCard] = (),
+) -> str:
     """Return one HTML page that plays the given attempts as a game, one trainer per attempt.
 
     Pictures the frames refer to (an ECG, a scanned page) are read like the runner reads them,
-    from ``tasks_dir`` first when it is given, and carried in the page.
+    from ``tasks_dir`` first when it is given, and carried in the page. ``trainers`` are the
+    cards of the models that played, with their stamps and badges.
     """
     if not playthroughs:
         raise ValueError("nothing to play")
     cases: dict[str, dict[str, Any]] = {}
     for played in playthroughs:
         task = played.task
-        case = cases.setdefault(
-            task["id"], {"task": {key: task[key] for key in _TASK_KEYS}, "runs": []}
-        )
+        case = cases.setdefault(task["id"], {"task": task_card(task), "runs": []})
         case["runs"].append(_run(played))
     listed = list(cases.values())
-    return _page({"cases": listed, "images": task_images(listed, tasks_dir)})
+    return _page(
+        {
+            "cases": listed,
+            "images": task_images(listed, tasks_dir),
+            "trainers": [card.model_dump(mode="json") for card in trainers],
+        }
+    )
+
+
+def task_card(view: Mapping[str, Any]) -> dict[str, Any]:
+    """Return what the page shows of a task's public view, with the limits a player works under."""
+    return {
+        **{key: view[key] for key in _TASK_KEYS},
+        "invalid_action_limit": INVALID_ACTION_LIMIT,
+    }
 
 
 def render_live_html(events_url: str = "/events") -> str:
@@ -159,4 +178,5 @@ def _run(played: Playthrough) -> dict[str, Any]:
         "player": played.player.model_dump(mode="json"),
         "frames": frames,
         "score": played.score.model_dump(mode="json"),
+        "cost_usd": played.cost_usd,
     }

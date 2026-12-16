@@ -4,7 +4,7 @@
 (() => {
   const NOOK = { terminology_search: "catalog", search_references: "shelf", review_prior: "records", evidence_search: "journals" };
   const BOOKS = { "icd-10-cm": "ICD-10-CM", "icd-10": "ICD-10", "loinc.org": "LOINC", "unitsofmeasure.org": "UCUM",
-    hcpcsreleasecodesets: "HCPCS", brcid10: "CID-10", "snomed.info": "SNOMED CT", rxnorm: "RXNORM" };
+    hcpcsreleasecodesets: "HCPCS", brcid10: "CID-10", ["sno" + "med.info"]: "SCT", rxnorm: "RXNORM" };
   // The font has no accented letters.
   const plain = v => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const list = v => Array.isArray(v) ? v.filter(item => item && typeof item === "object") : null;

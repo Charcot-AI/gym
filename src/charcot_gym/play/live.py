@@ -11,9 +11,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 
+from charcot_gym.play.badges import trainer_cards
 from charcot_gym.play.frames import Frame, Player
 from charcot_gym.play.stage import place, verb
-from charcot_gym.play.viewer import task_images
+from charcot_gym.play.viewer import task_card, task_images
 from charcot_gym.runner.evaluation import evaluate
 from charcot_gym.runner.model import ModelConfig
 from charcot_gym.task import Task
@@ -79,7 +80,7 @@ def recorder(
                 "type": "opened",
                 "player": player.model_dump(mode="json"),
                 "attempt": attempt,
-                "task": {k: view[k] for k in ("id", "family", "difficulty", "prompt", "max_steps")},
+                "task": task_card(view),
                 "stations": list(dict.fromkeys(place(tool) for tool in view["tools"])),
                 **_pictured(_frame(None, result, {}, done=False), tasks_dir),
             }
@@ -115,10 +116,12 @@ def play(  # noqa: PLR0913
     attempts: int = 1,
     max_cost_usd: float | None = None,
     model: BaseChatModel | None = None,
+    catalog: Sequence[Task] = (),
 ) -> None:
     """Let every model play the tasks at the same time, then close the log.
 
     Each model and task gets its own public run directory under `out_dir`, capped on its own.
+    With the `catalog` of all tasks, the session ends with each model's trainer card.
     """
     folders = {name: re.sub(r"[^A-Za-z0-9._-]+", "_", name) for name in configs}
     if len(set(folders.values())) < len(folders):
@@ -161,6 +164,10 @@ def play(  # noqa: PLR0913
             finally:
                 # An interrupt must not let the models start another task.
                 stopped.set()
+        if catalog:
+            runs = sorted(path.parent for path in out_dir.glob("*/*/summary.json"))
+            cards = trainer_cards(runs, catalog)
+            log.append({"type": "trainers", "trainers": [c.model_dump(mode="json") for c in cards]})
     finally:
         log.close()
 

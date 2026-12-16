@@ -43,6 +43,7 @@ class Playthrough(BaseModel):
     player: Player
     frames: tuple[Frame, ...]
     score: Score
+    cost_usd: float | None = None
 
 
 def playthrough(
