@@ -47,7 +47,13 @@ const CH = { " ": 0, "!": 0xAB, "?": 0xAC, ".": 0xAD, "-": 0xAE, "\u2026": 0xB0,
   "\u2013": 0xAE, "$": 0xB7, "|": 0xBA, "\u25b6": 0xEF, "\u00d7": 0xB9, "\u00b7": 0xAF };
 for (let i = 0; i < 10; i++) CH[String(i)] = 0xA1 + i;
 for (let i = 0; i < 26; i++) { CH[String.fromCharCode(65 + i)] = 0xBB + i; CH[String.fromCharCode(97 + i)] = 0xD5 + i; }
-const code = c => CH[c] ?? CH["?"];
+"\u00c0\u00c1\u00c2\u00c7\u00c8\u00c9\u00ca\u00cb\u00cc".split("").forEach((c, i) => { CH[c] = 0x01 + i; });
+"\u00ce\u00cf\u00d2\u00d3\u00d4\u0152\u00d9\u00da\u00db\u00d1\u00df\u00e0\u00e1".split("").forEach((c, i) => { CH[c] = 0x0B + i; });
+"\u00e7\u00e8\u00e9\u00ea\u00eb\u00ec".split("").forEach((c, i) => { CH[c] = 0x19 + i; });
+"\u00ee\u00ef\u00f2\u00f3\u00f4\u0153\u00f9\u00fa\u00fb\u00f1\u00ba\u00aa".split("").forEach((c, i) => { CH[c] = 0x20 + i; });
+Object.assign(CH, { "\u00e2": 0x68, "\u00ed": 0x6F, "\u00cd": 0x5A });
+// A letter the font lacks is drawn without its accent, and anything else as a question mark.
+const code = c => CH[c] ?? CH[c.normalize("NFD")[0]] ?? CH["?"];
 const clean = s => String(s).replace(/#/g, "No.").replace(/@/g, " at ").replace(/[\t ]+/g, " ");
 const INK = { dark: ["#383838", "#d8d8d0"], light: ["#f8f8f8", "#606068"], red: ["#e03828", "#f8c0b0"],
   blue: ["#3050c8", "#b0c8f0"], green: ["#208038", "#b0e0b8"], faint: ["#909090", "#e0e0e0"] };
@@ -158,10 +164,15 @@ function device(d) {
 }
 // Pages shown of one long answer; the rest stays in the journal's details.
 const SHOWN = 3;
+// What a trainer is called in dialog: the model without its provider, or the first word of a long name.
+function shortName(name) {
+  const last = String(name).split("/").pop().trim();
+  return (last.length > 12 && last.includes(" ") ? last.split(" ")[0] : last).toUpperCase();
+}
 function openRun(key, player, task) {
   const room = roomOf(task.family);
-  const run = { key, player, task, room, name: player.name.toUpperCase(), frames: [], beats: [], end: null, thinking: false,
-    at: room.door, face: "up", memo: {}, beat: 0, started: now };
+  const run = { key, player, task, room, name: shortName(player.name), frames: [], beats: [], end: null, thinking: false,
+    at: room.door, face: "up", memo: {}, used: [], beat: 0, started: now };
   RUNS.push(run);
   return run;
 }
@@ -190,13 +201,13 @@ function pushFrame(run, frame) {
     if (result != null && !DEVICES.some(d => d.opens?.(run, frame))) say(run, "LEADER", tell(result), {}, 8);
     return;
   }
-  if (action.type === "submit") { walk(run, "verifier"); say(run, "", `${run.name} hands the case to the LEADER.`); return; }
+  if (action.type === "submit") { walk(run, "verifier"); run.used[run.frames.length - 1] = "verifier"; say(run, "", `${run.name} hands the case to the LEADER.`); return; }
   // A refused call can carry arguments of any shape.
   const args = action.arguments && typeof action.arguments === "object" ? action.arguments : {};
   const asked = tell(Object.values(args)), tool = label(action.name);
   const device = DEVICES.find(d => d.handles(frame));
   const place = device && run.room.spots[device.name] ? device.name : "terminal";
-  walk(run, place);
+  walk(run, place); run.used[run.frames.length - 1] = place;
   if (result && typeof result === "object" && !Array.isArray(result) && result.error) {
     say(run, "", `${run.name} tried ${tool}\u2026`); say(run, "", `It was refused: ${tell(result.error)}`);
   } else if (device) {
@@ -310,7 +321,7 @@ function result() {
   const checks = `Checks ${score.checks.length - failed.length}/${score.checks.length}`;
   const from = 24 + measure(checks), to = 216 - measure(moves);
   text(checks, 24, 46); text(value, Math.round((from + to - measure(value)) / 2), 46); text(moves, to, 46);
-  if (score.passed) { wrap(`${current.name} cleared ${current.task.id}.`, 190).slice(0, 3).forEach((line, n) => text(line, 24, 70 + n * 16, "blue")); return; }
+  if (score.passed) { wrap(`${current.name} cleared ${current.task.id}`, 190).slice(0, 3).forEach((line, n) => text(line, 24, 70 + n * 16, "blue")); return; }
   // Why the episode stopped, when the environment said so.
   const ended = current.end.termination || current.frames.findLast(frame => frame.info?.termination)?.info.termination;
   if (ended) text(fit(`Ended by: ${label(ended).toLowerCase()}`, 190), 24, 62);
@@ -350,7 +361,7 @@ function menuDraw() {
   if (menu.view === "JOURNAL") {
     const top = Math.max(0, Math.min(menu.pick - 4, run.frames.length - 9));
     run.frames.slice(top, top + 9).forEach((frame, k) => {
-      const n = top + k, where = run.room.spots[frame.place]?.name || "";
+      const n = top + k, where = run.room.spots[run.used[n]]?.name || "";
       rows.push([8 + k * 16, 4, 236, n]);
       if (n === menu.pick) text("\u25b6", 9, 8 + k * 16, "red");
       text(String(n).padStart(2, "0"), 18, 8 + k * 16, "faint"); text(fit(titleOf(run, n), 130), 36, 8 + k * 16, n <= at ? "dark" : "faint");

@@ -356,7 +356,7 @@ def _play(args: argparse.Namespace, tasks: Sequence[Task], tasks_dir: Path | Non
             played += load_run(run_dir, task, tasks_dir=tasks_dir)
         if args.reference:
             played.append(reference_playthrough(task, tasks_dir=tasks_dir))
-    args.out.write_text(render_html(played), encoding="utf-8")
+    args.out.write_text(render_html(played, tasks_dir=tasks_dir), encoding="utf-8")
     sys.stdout.write(f"{args.out}\n")
 
 

@@ -18,7 +18,7 @@ from charcot_gym.play import (
     render_html,
     scored_task_ids,
 )
-from charcot_gym.play.stage import PLACES, place
+from charcot_gym.play.stage import place
 from charcot_gym.play.viewer import scenes
 
 PLAYER = Player(kind="agent", name="reference")
@@ -134,16 +134,33 @@ def test_page_is_self_contained_and_rooms_are_walkable() -> None:
 
     assert "__ART__" not in page and "__DATA__" not in page
     assert 'src="' not in page and "href=" not in page
+    devices = {path.stem for path in (ART.parent / "devices").glob("*.js")}
     for room in scenes().values():
         assert (ART / f"{room['art']}.png").is_file()
         # The art is a grid of 16 pixel tiles, and "free" marks the ones a trainer can step on.
         width, height = struct.unpack(">II", (ART / f"{room['art']}.png").read_bytes()[16:24])
         assert len(room["free"]) * 16 == height
         assert {len(row) * 16 for row in room["free"]} == {width}
-        assert {"verifier", "terminal"} <= set(room["spots"]) <= {*PLACES, "verifier", "terminal"}
+        assert {"verifier", "terminal"} <= set(room["spots"]) <= {*devices, "verifier", "terminal"}
         stops = [room["door"], *(spot["at"] for spot in room["spots"].values())]
         assert all(room["free"][y][x] != " " for x, y in stops)
         assert room["leader"] not in stops
+
+
+def test_page_carries_the_pictures_its_frames_refer_to() -> None:
+    played = reference_playthrough(TASKS["acute_care-hard-public-001"])
+
+    data = page_data(render_html([played]))
+
+    named = [
+        update["image_ref"]
+        for frame in data["cases"][0]["runs"][0]["frames"]
+        if isinstance(frame["result"], dict)
+        for update in frame["result"].get("updates", [])
+        if "image_ref" in update
+    ]
+    assert named and set(data["images"]) == set(named)
+    assert all(picture.startswith("data:image/png;base64,") for picture in data["images"].values())
 
 
 def test_page_cannot_be_broken_by_recorded_text() -> None:
