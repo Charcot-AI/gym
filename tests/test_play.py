@@ -63,7 +63,9 @@ def test_playthrough_refuses_private_tasks() -> None:
         playthrough(private, reference_episode(public).trajectory, PLAYER)
 
 
-def write_run(root: Path, task: Task, *, split: str = "public", attempts: int = 1) -> Path:
+def write_run(
+    root: Path, task: Task, *, split: str = "public", attempts: int = 1, status: str = "scored"
+) -> Path:
     entries = [
         entry.model_dump(mode="json") for entry in reference_episode(task).trajectory.entries
     ]
@@ -73,7 +75,9 @@ def write_run(root: Path, task: Task, *, split: str = "public", attempts: int = 
     for attempt in range(1, attempts + 1):
         path = f"trajectories/{task.id}-attempt-{attempt}.json"
         (root / path).write_text(json.dumps({"trajectory": entries}))
-        episodes.append({"task_id": task.id, "attempt": attempt, "trajectory_path": path})
+        episodes.append(
+            {"task_id": task.id, "attempt": attempt, "status": status, "trajectory_path": path}
+        )
     (root / "episodes.jsonl").write_text("".join(json.dumps(item) + "\n" for item in episodes))
     return root
 
@@ -123,3 +127,12 @@ def test_play_command_writes_the_page(tmp_path: Path, capsys: pytest.CaptureFixt
 
     assert capsys.readouterr().out.strip() == str(out)
     assert "Reference solution" in out.read_text(encoding="utf-8")
+
+
+def test_runs_without_a_scored_attempt_of_the_task_are_refused(tmp_path: Path) -> None:
+    task = TASKS["claims-hard-public-001"]
+
+    with pytest.raises(ValueError, match="no attempt"):
+        load_run(write_run(tmp_path / "other", task), TASKS["smoke-precision"])
+    with pytest.raises(ValueError, match="without a score"):
+        load_run(write_run(tmp_path / "skipped", task, status="not_supported"), task)

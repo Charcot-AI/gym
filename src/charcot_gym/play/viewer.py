@@ -30,8 +30,14 @@ def load_run(run_dir: Path, task: Task, *, tasks_dir: Path | None = None) -> lis
     episodes = [
         episode
         for episode in (json.loads(line) for line in lines if line.strip())
-        if episode.get("task_id") == task.id and episode.get("trajectory_path") is not None
+        if episode.get("task_id") == task.id
     ]
+    if not episodes:
+        raise ValueError(f"{run_dir} has no attempt of {task.id}")
+    # An attempt that errored or was not supported has no score to show.
+    unscored = [str(item["attempt"]) for item in episodes if item.get("status") != "scored"]
+    if unscored:
+        raise ValueError(f"{run_dir} has attempts of {task.id} without a score: {unscored}")
     played = []
     for episode in sorted(episodes, key=lambda item: int(item["attempt"])):
         entries, _ = read_trajectory(root, episode["trajectory_path"])
