@@ -5,6 +5,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import pytest
@@ -120,6 +121,9 @@ def test_event_stream_resumes_after_the_last_event_seen() -> None:
         log.close()
         request = Request(f"{url}/events", headers={"Last-Event-ID": "2"})
         body = urlopen(request, timeout=5).read().decode()
+
+        with pytest.raises(HTTPError, match="403"):
+            urlopen(Request(f"{url}/events", headers={"Host": "rebound.example"}), timeout=5)
     finally:
         server.shutdown()
         server.server_close()
@@ -188,10 +192,10 @@ def test_failed_model_stops_the_others_before_their_next_task(tmp_path: Path) ->
 
 
 def test_live_session_directory_is_not_reused(tmp_path: Path) -> None:
-    (tmp_path / "events.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "summary.json").write_text("{}", encoding="utf-8")
     command = ["play", "--live", str(tmp_path), "--task", public_task("claims").id, "--model", "m"]
 
     with pytest.raises(SystemExit):
         cli.main(command)
 
-    assert (tmp_path / "events.jsonl").read_text(encoding="utf-8") == ""
+    assert [path.name for path in tmp_path.iterdir()] == ["summary.json"]
