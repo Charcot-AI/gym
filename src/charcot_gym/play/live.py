@@ -1,0 +1,146 @@
+"""Follow public episodes while a model plays them."""
+
+from __future__ import annotations
+
+import json
+import threading
+from collections.abc import Callable
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+from charcot_gym.play.frames import Frame, Player
+from charcot_gym.play.stage import place, verb
+from charcot_gym.task import Task
+
+KEEP_ALIVE_S = 15.0
+
+
+class LiveLog:
+    """Numbered events of live episodes; reading it from the start replays the session."""
+
+    def __init__(self, path: Path | None = None) -> None:
+        self._events: list[dict[str, Any]] = []
+        self._changed = threading.Condition()
+        self._file = path.open("w", encoding="utf-8") if path is not None else None
+
+    def append(self, event: dict[str, Any]) -> None:
+        """Number an event and wake every reader waiting for it."""
+        with self._changed:
+            numbered = {"seq": len(self._events) + 1, **event}
+            self._events.append(numbered)
+            if self._file is not None:
+                self._file.write(json.dumps(numbered, ensure_ascii=False) + "\n")
+                self._file.flush()
+            self._changed.notify_all()
+
+    def close(self) -> None:
+        """Mark the session as finished so readers stop waiting."""
+        self.append({"type": "closed"})
+        if self._file is not None:
+            self._file.close()
+            self._file = None
+
+    def after(self, seq: int, timeout: float | None = None) -> list[dict[str, Any]]:
+        """Return the events numbered above `seq`, waiting for the first one to arrive."""
+        with self._changed:
+            self._changed.wait_for(lambda: len(self._events) > seq, timeout)
+            return self._events[seq:]
+
+
+def recorder(log: LiveLog, player: Player) -> Callable[[Task, int, str, dict[str, Any]], None]:
+    """Return the `on_event` hook that writes one player's attempts into the log."""
+    opened: set[str] = set()
+    lock = threading.Lock()
+
+    def open_run(run: str, task: Task, attempt: int, result: Any) -> None:
+        view = task.public_view()
+        log.append(
+            {
+                "run": run,
+                "type": "opened",
+                "player": player.model_dump(mode="json"),
+                "attempt": attempt,
+                "task": {k: view[k] for k in ("id", "family", "difficulty", "prompt", "max_steps")},
+                "stations": list(dict.fromkeys(place(tool) for tool in view["tools"])),
+                "frame": _frame(None, result, {}, done=False),
+            }
+        )
+
+    def record(task: Task, attempt: int, kind: str, data: dict[str, Any]) -> None:
+        if task.split != "public":
+            raise ValueError("only public tasks can be followed live")
+        run = f"{player.name}/{task.id}#{attempt}"
+        with lock:
+            first = run not in opened
+            opened.add(run)
+        if kind == "opened":
+            open_run(run, task, attempt, data["result"])
+        elif first:
+            # An attempt the runner refused never starts, yet the page still needs its seat.
+            open_run(run, task, attempt, None)
+        if kind == "step":
+            frame = _frame(data["action"], data["result"], data["info"], done=data["done"])
+            log.append({"run": run, "type": "step", "frame": frame})
+        elif kind != "opened":
+            log.append({"run": run, "type": kind, **data})
+
+    return record
+
+
+def _frame(action: dict[str, Any] | None, result: Any, info: dict[str, Any], *, done: bool) -> Any:
+    tool = action.get("name") if action and action["type"] == "tool" else None
+    return {
+        **Frame(action=action, result=result, info=info, done=done).model_dump(mode="json"),
+        "place": place(tool) if tool else None,
+        "verb": verb(tool) if tool else None,
+    }
+
+
+def serve(
+    log: LiveLog, page: str, *, host: str = "127.0.0.1", port: int = 0
+) -> ThreadingHTTPServer:
+    """Serve the game page at `/` and the log as server-sent events at `/events`."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            if self.path == "/":
+                body = page.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            elif self.path == "/events":
+                self._events()
+            else:
+                self.send_error(404)
+
+        def _events(self) -> None:
+            last = self.headers.get("Last-Event-ID", "")
+            seq = int(last) if last.isdigit() else 0
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            try:
+                while True:
+                    events = log.after(seq, KEEP_ALIVE_S)
+                    if not events:
+                        self.wfile.write(b": waiting\n\n")
+                    for event in events:
+                        seq = event["seq"]
+                        data = json.dumps(event, ensure_ascii=False)
+                        self.wfile.write(f"id: {seq}\ndata: {data}\n\n".encode())
+                    self.wfile.flush()
+                    if events and events[-1]["type"] == "closed":
+                        return
+            except (BrokenPipeError, ConnectionResetError):
+                return
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+    server = ThreadingHTTPServer((host, port), Handler)
+    server.daemon_threads = True
+    return server
