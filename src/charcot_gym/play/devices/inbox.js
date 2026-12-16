@@ -103,6 +103,7 @@
         else text("The scan is not in this replay.", 30, 70, "faint");
         g.fillStyle = "#283848"; g.fillRect(0, 0, W, 15); text(fit(beat.head, 190), 6, -1, "light");
         const mark = `${beat.page}/${beat.of}`; text(mark, 234 - measure(mark), -1, "light");
+        if (!sheet.far) return;
         const r = 44, cx = Math.round(18 + r * 0.5 + across * (204 - r)), cy = Math.round(20 - slide + down * tall);
         g.fillStyle = "#383840"; g.fillRect(cx + r - 14, cy + r - 14, 30, 8); g.fillRect(cx + r - 6, cy + r - 6, 30, 8); g.fillRect(cx + r + 2, cy + r + 2, 30, 8);
         g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
