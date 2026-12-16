@@ -107,14 +107,20 @@ def render_html(
         case["stations"] += [frame["place"] for frame in run["frames"] if frame["place"]]
     for case in cases.values():
         case["stations"] = _unique(case["stations"])
-    data = {
-        "scenes": scenes(),
-        "counts": dict(family_sizes or {}),
-        "cases": list(cases.values()),
-    }
+    return _page({"counts": dict(family_sizes or {}), "cases": list(cases.values())})
+
+
+def render_live_html(
+    events_url: str = "/events", *, family_sizes: Mapping[str, int] | None = None
+) -> str:
+    """Return the page with no recorded attempt, to be filled from a live event stream."""
+    return _page({"counts": dict(family_sizes or {}), "cases": [], "live": events_url})
+
+
+def _page(data: dict[str, Any]) -> str:
     html = (_ASSETS / "viewer.html").read_text(encoding="utf-8")
     # "</" inside JSON would close the script element that carries it.
-    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    payload = json.dumps({"scenes": scenes(), **data}, ensure_ascii=False).replace("</", "<\\/")
     for mark, name in _EMBEDDED.items():
         html = html.replace(mark, _base64(name))
     return html.replace("__DATA__", payload)

@@ -5,6 +5,7 @@ from charcot_gym.play.viewer import (
     load_run,
     reference_playthrough,
     render_html,
+    render_live_html,
     scored_task_ids,
 )
 
@@ -16,5 +17,6 @@ __all__ = [
     "playthrough",
     "reference_playthrough",
     "render_html",
+    "render_live_html",
     "scored_task_ids",
 ]

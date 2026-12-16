@@ -60,6 +60,26 @@ charcot-gym play results/model-a results/model-b --task claims-hard-public-001 -
 
 Each run directory adds one trainer per scored attempt, so several models or attempts play the same task side by side. Without `--task`, the page holds every task with a scored attempt in the given runs. `--reference` adds the reference solution of each task. A text box tells each move in plain words, the side panel shows what came back and a journal of the selected trainer, and `Details` shows the recorded action and result as they are. Step through with the arrow keys, play with the space bar, and select a trainer with the number keys. The page works offline, needs no extra dependency, and supports public data only. Art and font credits, and how a room is declared, are in [`play/ASSETS.md`](../src/charcot_gym/play/ASSETS.md).
 
+### Follow a model while it plays
+
+`--live` runs each `--model` on each `--task` now and serves the page on a local port. The
+runner reports every moment of the episode as it happens: the model starts thinking, what it
+answered, each action with the result the environment returned, and the final score. Models
+play at the same time, each in its own episode.
+
+```sh
+uv run --extra langchain charcot-gym play --live runs/live \
+  --task claims-public-001 \
+  --model openai/gpt-4.1-mini --model anthropic/claude-sonnet-4.5 \
+  --max-cost-usd 1
+```
+
+The session is saved in the directory given to `--live`: `events.jsonl` holds the numbered
+events the page received, and each model and task gets a regular public run directory that
+`charcot-gym play` can replay later. The page reads the events from `/events` as server-sent
+events and resumes after the last one it saw, so reloading it replays the session so far.
+Only public tasks can be followed.
+
 ## Read the run output
 
 For a public run, the output directory contains `summary.json`, `submission.json`, `episodes.jsonl`, and per-episode trajectory files under `trajectories/`. The summary records task-level success rates and efficiency metrics. Each JSONL row records the attempt and score and links to its trajectory file, which contains actions, model messages, and usage. Latency, turn, and tool-call percentiles use scored episodes.

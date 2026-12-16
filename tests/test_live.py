@@ -9,8 +9,8 @@ from urllib.request import Request, urlopen
 import pytest
 from test_runner import ErrorModel, MultiTurnModel, model_config
 
-from charcot_gym.play import Player, playthrough
-from charcot_gym.play.live import LiveLog, recorder, serve
+from charcot_gym.play import Player, playthrough, render_live_html
+from charcot_gym.play.live import LiveLog, play, recorder, serve
 from charcot_gym.runner.evaluation import evaluate
 from charcot_gym.task import Task, load_tasks
 from charcot_gym.tasks.reference import oracle_turns
@@ -126,3 +126,24 @@ def test_event_stream_resumes_after_the_last_event_seen() -> None:
     assert [event["seq"] for event in events] == [3, 4]
     assert events[-1] == {"seq": 4, "type": "closed"}
     assert "id: 3\n" in body
+
+
+def test_models_play_at_the_same_time_into_their_own_public_runs(tmp_path: Path) -> None:
+    task = public_task("claims")
+    log = LiveLog(tmp_path / "events.jsonl")
+    configs = {"lab/model-a": model_config("fake"), "lab/model-b": model_config("fake")}
+
+    play([task], configs, tmp_path, log, model=ErrorModel())
+
+    events = log.after(0)
+    runs = {event["run"] for event in events[:-1]}
+    assert runs == {f"lab/model-a/{task.id}#1", f"lab/model-b/{task.id}#1"}
+    assert events[-1]["type"] == "closed"
+    for name in ("lab_model-a", "lab_model-b"):
+        assert (tmp_path / name / task.id / "summary.json").is_file()
+
+
+def test_live_page_carries_the_stream_address_and_no_attempt() -> None:
+    html = render_live_html("/events")
+
+    assert '"live": "/events"' in html and '"cases": []' in html
