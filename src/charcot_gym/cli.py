@@ -387,6 +387,8 @@ def _play_live(args: argparse.Namespace, tasks: Sequence[Task], tasks_dir: Path 
         )
         for name in args.models
     }
+    if (args.live / "events.jsonl").exists():
+        raise ValueError(f"{args.live} already holds a live session")
     args.live.mkdir(parents=True, exist_ok=True)
     log = LiveLog(args.live / "events.jsonl")
     sizes = Counter(item.family for item in public.values())

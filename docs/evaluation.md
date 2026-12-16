@@ -74,7 +74,7 @@ uv run --extra langchain charcot-gym play --live runs/live \
   --max-cost-usd 1
 ```
 
-The session is saved in the directory given to `--live`: `events.jsonl` holds the numbered
+The session is saved in the new directory given to `--live`: `events.jsonl` holds the numbered
 events the page received, and each model and task gets a regular public run directory that
 `charcot-gym play` can replay later. The page reads the events from `/events` as server-sent
 events and resumes after the last one it saw, so reloading it replays the session so far.

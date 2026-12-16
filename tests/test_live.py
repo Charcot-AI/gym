@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from pathlib import Path
 from typing import Any
 from urllib.request import Request, urlopen
@@ -9,6 +10,7 @@ from urllib.request import Request, urlopen
 import pytest
 from test_runner import ErrorModel, MultiTurnModel, model_config
 
+from charcot_gym import cli
 from charcot_gym.play import Player, playthrough, render_live_html
 from charcot_gym.play.live import LiveLog, play, recorder, serve
 from charcot_gym.runner.evaluation import evaluate
@@ -147,3 +149,41 @@ def test_live_page_carries_the_stream_address_and_no_attempt() -> None:
     html = render_live_html("/events")
 
     assert '"live": "/events"' in html and '"cases": []' in html
+
+
+def test_models_that_share_a_run_directory_are_refused(tmp_path: Path) -> None:
+    configs = {"lab/model": model_config("fake"), "lab_model": model_config("fake")}
+
+    with pytest.raises(ValueError, match="same directory"):
+        play([public_task("claims")], configs, tmp_path, LiveLog(), model=ErrorModel())
+
+
+def test_failed_model_stops_the_others_before_their_next_task(tmp_path: Path) -> None:
+    task = public_task("claims")
+    log = LiveLog()
+    configs = {
+        "good": model_config("fake"),
+        "bad": model_config("fake", native_template_parity=True),
+    }
+
+    class SlowErrorModel(ErrorModel):
+        def respond(self, messages: list[Any]) -> Any:
+            time.sleep(0.5)
+            return super().respond(messages)
+
+    with pytest.raises(ValueError):
+        play([task, task], configs, tmp_path, log, model=SlowErrorModel())
+
+    events = log.after(0)
+    assert events[-1]["type"] == "closed"
+    assert len([event for event in events if event["type"] == "ended"]) <= 1
+
+
+def test_live_session_directory_is_not_reused(tmp_path: Path) -> None:
+    (tmp_path / "events.jsonl").write_text("", encoding="utf-8")
+    command = ["play", "--live", str(tmp_path), "--task", public_task("claims").id, "--model", "m"]
+
+    with pytest.raises(SystemExit):
+        cli.main(command)
+
+    assert (tmp_path / "events.jsonl").read_text(encoding="utf-8") == ""
