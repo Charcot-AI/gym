@@ -51,7 +51,7 @@
         const code = words(args.code ?? "?"), sent = hour(result.clock), stat = rush(result.clock, result.result_due);
         lab.out.push({ code, sent });
         say(run, "", `${run.name} fills in a LAB request slip.`);
-        add(run, { kind: "slip", code, sent, stat, why: wrap(words(args.reason ?? ""), 164).slice(0, 3),
+        add(run, { kind: "request", code, sent, stat, why: wrap(words(args.reason ?? ""), 164).slice(0, 3),
           number: String(result.service_request ?? "").split("/").pop(), note: `Lab request for ${code}.` });
         say(run, "", stat ? `${run.name} rings the LAB: stat, please!` : "The slip shoots up the tube to the LAB.", tray(lab));
         say(run, "LAB", "result_due" in result ? `Got it. Result ready at ${hour(result.result_due)}.` : tell(result), tray(lab));
@@ -59,7 +59,7 @@
       arrive(run, frame);
     },
     screens: {
-      slip(beat) {
+      request(beat) {
         g.drawImage(IMG.lab_slip, 0, 0);
         text("LAB REQUEST", 16, 8);
         if (beat.stat) text("STAT", 222 - measure("STAT"), 8, "red");

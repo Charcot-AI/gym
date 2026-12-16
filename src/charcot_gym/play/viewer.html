@@ -150,7 +150,12 @@ const RUNS = [];
 // (an overlay is named by the "over" of a say beat). An optional "opens(run, frame)" plays what the case
 // starts with, the result of the first frame, and returns true when it did.
 const DEVICES = [], SCREENS = { letter: beat => letter(beat) }, OVERLAYS = {};
-function device(d) { DEVICES.push(d); Object.assign(SCREENS, d.screens); Object.assign(OVERLAYS, d.overlays); }
+function device(d) {
+  // Beat kinds are shared by all devices, so two devices cannot draw the same one.
+  for (const [drawn, own] of [[SCREENS, d.screens], [OVERLAYS, d.overlays]])
+    for (const kind of Object.keys(own || {})) { if (drawn[kind]) throw new Error(`${d.name}: "${kind}" is already drawn`); drawn[kind] = own[kind]; }
+  DEVICES.push(d);
+}
 // Pages shown of one long answer; the rest stays in the journal's details.
 const SHOWN = 3;
 function openRun(key, player, task) {

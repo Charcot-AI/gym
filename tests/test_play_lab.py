@@ -102,7 +102,7 @@ def test_orders_go_out_on_slips_and_come_back_as_sheets(browser: Any, tmp_path: 
         ],
     )
 
-    slips = [beat for beat in built if beat["kind"] == "slip"]
+    slips = [beat for beat in built if beat["kind"] == "request"]
     assert [(slip["code"], slip["sent"], slip["stat"]) for slip in slips] == [
         ("A-1", "10:00", False),
         ("B-2", "10:01", False),
@@ -127,7 +127,7 @@ def test_pictures_come_back_as_film_and_rush_orders_are_phoned(
         ],
     )
 
-    assert next(beat for beat in built if beat["kind"] == "slip")["stat"] is True
+    assert next(beat for beat in built if beat["kind"] == "request")["stat"] is True
     assert "stat, please!" in spoken(built)
     (film,) = [beat for beat in built if beat["kind"] == "film"]
     assert (film["ref"], film["fact"], film["lines"]) == (
@@ -156,5 +156,5 @@ def test_odd_shapes_never_crash_or_invent_fields(browser: Any, tmp_path: Path) -
     assert "It was refused: Unknown test." in said
     assert "queued" in said
     assert "undefined" not in said and "NaN" not in said
-    assert [beat["kind"] for beat in built].count("slip") == 1
+    assert [beat["kind"] for beat in built].count("request") == 1
     assert [beat["kind"] for beat in built].count("report") == 2
