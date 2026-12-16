@@ -12,6 +12,7 @@ from pathlib import Path
 
 from charcot_gym.domain.access import AccessPolicies
 from charcot_gym.manifest import read_manifest
+from charcot_gym.play import load_run, reference_playthrough, render_html
 from charcot_gym.runner.defaults import EPISODE_TIMEOUT, REQUEST_TIMEOUT, resolve_max_tokens
 from charcot_gym.runner.evaluation import evaluate, write_submission
 from charcot_gym.runner.leaderboard import build_leaderboard
@@ -125,6 +126,14 @@ def main(
     timeline_parser = plots.add_parser("timeline", help="FHIR timeline of public tasks")
     timeline_parser.add_argument("--task", action="append", required=True, dest="task_ids")
     timeline_parser.add_argument("--out", type=Path, default=Path("timeline.png"))
+    play_parser = commands.add_parser("play", help="export a public task as a playable HTML page")
+    play_parser.add_argument("task_id")
+    play_parser.add_argument("run_dirs", type=Path, nargs="*", help="public runs to play together")
+    play_parser.add_argument(
+        "--reference", action="store_true", help="also play the reference solution"
+    )
+    play_parser.add_argument("--tasks-dir", type=Path)
+    play_parser.add_argument("--out", type=Path, default=Path("play.html"))
     args = parser.parse_args(argv)
     if args.command == "manifest":
         sys.stdout.write(read_manifest(args.tasks_dir))
@@ -265,7 +274,7 @@ def main(
         except ValueError as error:
             parser.error(str(error))
         return 0
-    tasks_dir = args.tasks_dir if args.command == "replay" else None
+    tasks_dir = args.tasks_dir if args.command in {"replay", "play"} else None
     tasks = load_tasks(tasks_dir) if tasks_dir is not None else load_tasks()
     if args.command == "plot":
         try:
@@ -282,6 +291,12 @@ def main(
     if task is None or (task.split != "public" and tasks_dir is None):
         parser.error(f"public task not found: {args.task_id}")
         raise AssertionError("unreachable")
+    if args.command == "play":
+        try:
+            _play(args, task, tasks_dir)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+        return 0
     if args.command == "show":
         sys.stdout.write(json.dumps(task.public_view(), indent=2, sort_keys=True) + "\n")
         return 0
@@ -294,6 +309,16 @@ def main(
     )
     sys.stdout.write(json.dumps(score.model_dump(mode="json"), indent=2, sort_keys=True) + "\n")
     return 0
+
+
+def _play(args: argparse.Namespace, task: Task, tasks_dir: Path | None) -> None:
+    played = [
+        item for run_dir in args.run_dirs for item in load_run(run_dir, task, tasks_dir=tasks_dir)
+    ]
+    if args.reference:
+        played.append(reference_playthrough(task, tasks_dir=tasks_dir))
+    args.out.write_text(render_html(played), encoding="utf-8")
+    sys.stdout.write(f"{args.out}\n")
 
 
 def _plot(args: argparse.Namespace, tasks: list[Task]) -> None:
