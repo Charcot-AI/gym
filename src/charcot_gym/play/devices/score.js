@@ -173,7 +173,7 @@ const SCORE = (() => {
   function card(run, at) {
     // A model played from several run folders keeps one record for each.
     const summaries = record(DATA.records)[trainer(run)] || [], badges = earnings(run)?.badges || [];
-    const sheets = [["front"], ...pagesOf(tiers(badges), 3).map(rows => ["BADGES", rows]), ...summaries.flatMap(summary => pagesOf(ledger(summary), 6).map(rows => ["RECORD", rows])),
+    const sheets = [["front"], ...(badges.length ? pagesOf(tiers(badges), 3) : []).map(rows => ["BADGES", rows]), ...summaries.flatMap(summary => pagesOf(ledger(summary), 6).map(rows => ["RECORD", rows])),
       ...pagesOf(wrap(run.task.prompt, 196), 6).map(lines => ["CASE", lines])];
     menu.pick = Math.min(menu.pick, sheets.length - 1);
     const [name, rows] = sheets[menu.pick], mark = `${menu.pick + 1}/${sheets.length}`;
