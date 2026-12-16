@@ -44,7 +44,7 @@ const loaded = Promise.all(Object.entries(ART).map(([name, src]) => new Promise(
 const CH = { " ": 0, "!": 0xAB, "?": 0xAC, ".": 0xAD, "-": 0xAE, "\u2026": 0xB0, ",": 0xB8, "/": 0xBA, ":": 0xF0,
   "%": 0x5B, "(": 0x5C, ")": 0x5D, "&": 0x2D, "+": 0x2E, "=": 0x35, ";": 0x36, "\u00e9": 0x1B, "<": 0x85, ">": 0x86,
   '"': 0xB2, "'": 0xB4, "[": 0x5C, "]": 0x5D, "{": 0x5C, "}": 0x5D, "_": 0x1D0, "*": 0xAF, "\u2014": 0xAE,
-  "\u2013": 0xAE, "$": 0xB7, "|": 0xBA, "\u25b6": 0xEF, "\u00d7": 0xB9, "\u00b7": 0xAF };
+  "\u2013": 0xAE, "`": 0xB4, "$": 0xB7, "|": 0xBA, "\u25b6": 0xEF, "\u00d7": 0xB9, "\u00b7": 0xAF };
 for (let i = 0; i < 10; i++) CH[String(i)] = 0xA1 + i;
 for (let i = 0; i < 26; i++) { CH[String.fromCharCode(65 + i)] = 0xBB + i; CH[String.fromCharCode(97 + i)] = 0xD5 + i; }
 "\u00c0\u00c1\u00c2\u00c7\u00c8\u00c9\u00ca\u00cb\u00cc".split("").forEach((c, i) => { CH[c] = 0x01 + i; });
