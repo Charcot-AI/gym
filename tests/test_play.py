@@ -134,7 +134,8 @@ def test_page_is_self_contained_and_rooms_are_walkable() -> None:
 
     assert "__ART__" not in page and "__DATA__" not in page
     assert 'src="' not in page and "href=" not in page
-    for room in scenes().values():
+    # The town map has its own format, checked in test_play_map.py.
+    for room in (room for name, room in scenes().items() if name != "campus"):
         assert (ART / f"{room['art']}.png").is_file()
         # The art is a grid of 16 pixel tiles, and "free" marks the ones a trainer can step on.
         width, height = struct.unpack(">II", (ART / f"{room['art']}.png").read_bytes()[16:24])
