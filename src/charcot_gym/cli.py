@@ -6,13 +6,14 @@ import argparse
 import json
 import os
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
 from charcot_gym.domain.access import AccessPolicies
 from charcot_gym.manifest import read_manifest
-from charcot_gym.play import load_run, reference_playthrough, render_html
+from charcot_gym.play import load_run, reference_playthrough, render_html, scored_task_ids
 from charcot_gym.runner.defaults import EPISODE_TIMEOUT, REQUEST_TIMEOUT, resolve_max_tokens
 from charcot_gym.runner.evaluation import evaluate, write_submission
 from charcot_gym.runner.leaderboard import build_leaderboard
@@ -126,9 +127,14 @@ def main(
     timeline_parser = plots.add_parser("timeline", help="FHIR timeline of public tasks")
     timeline_parser.add_argument("--task", action="append", required=True, dest="task_ids")
     timeline_parser.add_argument("--out", type=Path, default=Path("timeline.png"))
-    play_parser = commands.add_parser("play", help="export a public task as a playable HTML page")
-    play_parser.add_argument("task_id")
+    play_parser = commands.add_parser("play", help="export public runs as a playable HTML page")
     play_parser.add_argument("run_dirs", type=Path, nargs="*", help="public runs to play together")
+    play_parser.add_argument(
+        "--task",
+        action="append",
+        dest="task_ids",
+        help="public task to play; repeatable (default: every scored task of the runs)",
+    )
     play_parser.add_argument(
         "--reference", action="store_true", help="also play the reference solution"
     )
@@ -287,16 +293,16 @@ def main(
             if item.split == "public":
                 sys.stdout.write(f"{item.id}\t{item.family}\t{item.split}\n")
         return 0
+    if args.command == "play":
+        try:
+            _play(args, tasks, tasks_dir)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+        return 0
     task = next((item for item in tasks if item.id == args.task_id), None)
     if task is None or (task.split != "public" and tasks_dir is None):
         parser.error(f"public task not found: {args.task_id}")
         raise AssertionError("unreachable")
-    if args.command == "play":
-        try:
-            _play(args, task, tasks_dir)
-        except (ValueError, OSError) as error:
-            parser.error(str(error))
-        return 0
     if args.command == "show":
         sys.stdout.write(json.dumps(task.public_view(), indent=2, sort_keys=True) + "\n")
         return 0
@@ -311,13 +317,26 @@ def main(
     return 0
 
 
-def _play(args: argparse.Namespace, task: Task, tasks_dir: Path | None) -> None:
-    played = [
-        item for run_dir in args.run_dirs for item in load_run(run_dir, task, tasks_dir=tasks_dir)
-    ]
-    if args.reference:
-        played.append(reference_playthrough(task, tasks_dir=tasks_dir))
-    args.out.write_text(render_html(played), encoding="utf-8")
+def _play(args: argparse.Namespace, tasks: Sequence[Task], tasks_dir: Path | None) -> None:
+    recorded = {run_dir: scored_task_ids(run_dir) for run_dir in args.run_dirs}
+    wanted = args.task_ids or list(dict.fromkeys(i for ids in recorded.values() for i in ids))
+    if not wanted:
+        raise ValueError("name a task with --task or give a public run directory")
+    playable = {item.id: item for item in tasks if item.split == "public" or tasks_dir is not None}
+    played = []
+    for task_id in wanted:
+        task = playable.get(task_id)
+        if task is None:
+            raise ValueError(f"public task not found: {task_id}")
+        runs = [run_dir for run_dir, ids in recorded.items() if task_id in ids]
+        if not runs and not args.reference:
+            raise ValueError(f"no run has a scored attempt of {task_id}")
+        for run_dir in runs:
+            played += load_run(run_dir, task, tasks_dir=tasks_dir)
+        if args.reference:
+            played.append(reference_playthrough(task, tasks_dir=tasks_dir))
+    sizes = Counter(item.family for item in tasks if item.split == "public")
+    args.out.write_text(render_html(played, family_sizes=sizes), encoding="utf-8")
     sys.stdout.write(f"{args.out}\n")
 
 

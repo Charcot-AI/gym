@@ -46,18 +46,19 @@ Each trace row is one attempt. Follow event delivery, actions, and response dead
 
 See the [care-panel guide](care-panel.md#follow-each-episode-on-the-simulated-clock) for a walkthrough and an example FHIR timeline.
 
-## Watch a task being played
+## Watch runs being played
 
-Export a public task as one HTML page that replays it as a small game. Each tool is a station in the room, each recorded action is a trainer walking to a station, and the verifier inspects the result check by check at the end:
+Export public runs as one HTML page that replays them as a small game. The page opens on a map of the gym with one building per kind of work. Inside a building, each tool is a station in the room, each recorded action is a trainer walking to a station, and the verifier inspects the result at the end:
 
-```sh
-charcot-gym play claims-hard-public-001 --reference --out claims.html
-charcot-gym play claims-hard-public-001 results/model-a results/model-b --out claims.html
+```bash
+charcot-gym play --task claims-hard-public-001 --reference --out claims.html
+charcot-gym play results/model-a results/model-b --out play.html
+charcot-gym play results/model-a results/model-b --task claims-hard-public-001 --out claims.html
 ```
 
-![Three runs of a public claims task played side by side](assets/play.png)
+![A public claims task played in the billing office](assets/play.png)
 
-`--reference` plays the reference solution. Each run directory adds one trainer per recorded attempt, so several models or attempts play the same task side by side. Step through with the arrow keys and select a trainer to read its full action and result. The page works offline, needs no extra dependency, and supports public data only. Art and font credits are in [`play/ASSETS.md`](../src/charcot_gym/play/ASSETS.md).
+Each run directory adds one trainer per scored attempt, so several models or attempts play the same task side by side. Without `--task`, the page holds every task with a scored attempt in the given runs. `--reference` adds the reference solution of each task. A text box tells each move in plain words, the side panel shows what came back and a journal of the selected trainer, and `Details` shows the recorded action and result as they are. Step through with the arrow keys, play with the space bar, and select a trainer with the number keys. The page works offline, needs no extra dependency, and supports public data only. Art and font credits, and how a room is declared, are in [`play/ASSETS.md`](../src/charcot_gym/play/ASSETS.md).
 
 ## Read the run output
 

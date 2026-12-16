@@ -1,7 +1,12 @@
 """Game view of public episodes: who played, what they did, and how it was scored."""
 
 from charcot_gym.play.frames import Frame, Player, Playthrough, playthrough
-from charcot_gym.play.viewer import load_run, reference_playthrough, render_html
+from charcot_gym.play.viewer import (
+    load_run,
+    reference_playthrough,
+    render_html,
+    scored_task_ids,
+)
 
 __all__ = [
     "Frame",
@@ -11,4 +16,5 @@ __all__ = [
     "playthrough",
     "reference_playthrough",
     "render_html",
+    "scored_task_ids",
 ]

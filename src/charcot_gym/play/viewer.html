@@ -2,282 +2,485 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Charcot Gym</title>
+<title>Charcot Gym play</title>
 <style>
-@font-face { font-family: pixel; src: url(data:font/ttf;base64,__FONT__); }
+@font-face { font-family: m5; src: url(data:font/ttf;base64,__TEXT_FONT__); }
+@font-face { font-family: pixel; src: url(data:font/ttf;base64,__TITLE_FONT__); }
 * { box-sizing: border-box; }
-body { margin: 0; background: #14182b; color: #e8ecf8; font: 16px pixel, monospace; display: flex;
-  gap: 16px; padding: 16px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
-#screen { position: relative; width: 720px; height: 480px; border: 6px solid #2a3154;
-  border-radius: 10px; overflow: hidden; background: #000; flex: none; }
-canvas { display: block; }
-#hud { position: absolute; top: 6px; left: 8px; right: 8px; display: flex;
-  justify-content: space-between; text-shadow: 2px 2px #14182b; pointer-events: none; }
-#dialog { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 100px; padding: 8px 14px;
-  background: #f8f8f0; color: #283048; border: 4px solid #4868b0; border-radius: 8px;
-  box-shadow: inset 0 0 0 3px #a8c0f0; line-height: 22px; overflow: hidden;
-  white-space: pre-wrap; overflow-wrap: anywhere; }
-#side { width: 420px; display: flex; flex-direction: column; gap: 10px; }
-#controls { display: flex; gap: 6px; align-items: center; }
-button { font: inherit; color: inherit; background: #2a3154; border: 2px solid #4868b0;
-  border-radius: 6px; padding: 4px 10px; cursor: pointer; }
-input[type=range] { flex: 1; }
-.card { display: flex; gap: 10px; align-items: center; padding: 6px 10px; background: #1d2340;
-  border: 2px solid #2a3154; border-radius: 8px; cursor: pointer; }
-.card.selected { border-color: #f0c040; }
-.card canvas { flex: none; }
-.card .name { flex: 1; overflow-wrap: anywhere; }
-.card small { color: #a8b0d0; display: block; }
-.pass { color: #60d890; } .fail { color: #f07070; }
-pre { margin: 0; padding: 10px; background: #0c0f1e; border-radius: 8px; max-height: 300px;
-  overflow: auto; font: 12px ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+:root { --bg:#14182b; --panel:#1d2340; --line:#2a3154; --edge:#4868b0; --ink:#e8ecf8; --dim:#a8b0d0;
+  --gold:#f0c040; --ok:#60d890; --bad:#f07070; --paper:#f8f8f0; --paperink:#283048; }
+body { margin:0; background:var(--bg); color:var(--ink); font:24px/1.05 m5,monospace; }
+button { font:inherit; color:inherit; background:var(--line); border:2px solid var(--edge); border-radius:6px;
+  padding:4px 10px; cursor:pointer; }
+button:focus-visible, .card:focus-visible, .dot:focus-visible { outline:3px solid var(--gold); outline-offset:1px; }
+button.on { background:var(--gold); color:#14182b; border-color:var(--gold); }
+h1,h2,h3 { margin:0; font-weight:400; } b { font-weight:400; color:#fff; } .dialog b { color:#1c3a8a; }
+.px { font-family:pixel,monospace; letter-spacing:.5px; }
+#top { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:10px 16px; background:#0c0f1e;
+  border-bottom:2px solid var(--line); position:sticky; top:0; z-index:5; }
+#app { padding:0 16px 24px; max-width:1280px; margin:0 auto; }
+.mission { display:flex; gap:12px; align-items:flex-start; background:var(--panel); border:2px solid var(--gold);
+  border-radius:10px; padding:10px 14px; margin-bottom:12px; }
+.mission .tag { color:var(--gold); font-size:18px; white-space:nowrap; padding-top:3px; }
+.mission .goal { flex:1; font-size:28px; }
+.mission details { color:var(--dim); font-size:20px; margin-top:4px; white-space:pre-wrap; }
+.mission .meta { text-align:right; color:var(--dim); font-size:20px; white-space:nowrap; }
+.cols { display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap; }
+.screen { position:relative; width:716px; border:6px solid var(--line); border-radius:10px; overflow:hidden;
+  background:#000; flex:none; }
+.screen canvas { display:block; image-rendering:pixelated; }
+.dialog { background:var(--paper); color:var(--paperink); border:4px solid var(--edge); border-radius:8px;
+  box-shadow:inset 0 0 0 3px #a8c0f0; padding:10px 14px; min-height:84px; font-size:26px; }
+.screen .dialog { position:absolute; left:8px; right:8px; bottom:8px; }
+.dialog b { color:#1c3a8a; } .dialog .out { display:block; margin-top:2px; color:#4a5270; }
+.dialog .out.err, .err { color:#b02828; } .dialog .more { float:right; color:#8890b0; font-size:18px; }
+.side { flex:1; min-width:340px; display:flex; flex-direction:column; gap:10px; }
+.controls { display:flex; gap:6px; align-items:center; }
+.controls input { flex:1; } .controls .count { color:var(--dim); font-size:20px; min-width:74px; text-align:right; }
+.card { display:flex; gap:10px; align-items:center; padding:8px 10px; background:var(--panel); color:inherit;
+  border:2px solid var(--line); border-radius:8px; cursor:pointer; text-align:left; width:100%; font:inherit; }
+.card.sel { border-color:var(--gold); }
+.card canvas { flex:none; image-rendering:pixelated; }
+.card .body { flex:1; min-width:0; }
+.card .who { display:flex; gap:6px; align-items:baseline; }
+.card .who span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chip { font-size:16px; padding:1px 6px; border-radius:99px; background:var(--line); color:var(--dim); white-space:nowrap; }
+.chip.ok { background:#1c5a3a; color:#c8ffe0; } .chip.bad { background:#6a2020; color:#ffd8d8; } .chip.gold { background:#5a4a10; color:#ffe9a0; }
+.bar { height:8px; background:#0c0f1e; border-radius:99px; overflow:hidden; margin:4px 0; }
+.bar i { display:block; height:100%; background:var(--edge); } .bar.ok i { background:var(--ok); } .bar.bad i { background:var(--bad); }
+.card small { color:var(--dim); display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.box { background:var(--panel); border:2px solid var(--line); border-radius:8px; padding:8px 10px; }
+.box h3 { font-size:18px; color:var(--dim); text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; }
+.journal { max-height:200px; overflow:auto; }
+.journal ol { margin:0; padding:0; list-style:none; }
+.journal li button { display:flex; gap:8px; padding:3px 4px; border:0; border-radius:4px; background:none; width:100%; text-align:left; }
+.journal li button:hover { background:var(--line); } .journal li button.now { background:#2c3a70; }
+.journal li button.later { opacity:.35; } .journal .n { color:var(--dim); width:22px; text-align:right; flex:none; }
+.seen { max-height:330px; overflow:auto; }
+.paper { background:var(--paper); color:var(--paperink); border-radius:6px; padding:10px 12px; white-space:pre-wrap;
+  font:22px/1.05 m5,monospace; overflow-wrap:anywhere; margin:4px 0; }
+.kv { display:grid; grid-template-columns:max-content 1fr; gap:2px 12px; font-size:22px; }
+.kv dt { color:var(--dim); } .kv dd { margin:0; overflow-wrap:anywhere; }
+.items { margin:0; padding:0; list-style:none; } .items li { padding:5px 8px; background:#141a34; border-radius:6px; margin:4px 0; }
+.items small { color:var(--dim); display:block; }
+pre.raw { margin:6px 0 0; padding:8px; background:#0c0f1e; border-radius:6px; font:16px/1 m5,monospace;
+  white-space:pre-wrap; overflow-wrap:anywhere; max-height:260px; overflow:auto; }
+.checks { display:flex; flex-wrap:wrap; gap:4px; }
+.checks span { width:16px; height:16px; border-radius:4px; background:var(--ok); } .checks span.f { background:var(--bad); }
+.faillist { margin:8px 0 0; padding:0; list-style:none; } .faillist li { margin:4px 0; }
+.result { text-align:center; padding:8px; } .result .big { font-size:26px; }
+.pass { color:var(--ok); } .fail { color:var(--bad); }
+#raw { float:right; font-size:16px; padding:0 6px; }
+#where { color:var(--dim); }
+.under { margin-top:8px; width:716px; }
+.cases { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:-4px 0 12px; color:var(--dim); }
+.lot .who { display:flex; gap:8px; align-items:baseline; } .lot small { color:var(--dim); display:block; }
+.lot button { display:block; width:100%; text-align:left; margin-top:6px; } .lot.closed { opacity:.55; }
+#map { cursor:pointer; }
 </style>
 </head>
 <body>
-<div id="screen">
-  <canvas id="world" width="720" height="480"></canvas>
-  <div id="hud"><span id="title"></span><span id="status"></span></div>
-  <div id="dialog"></div>
+<div id="top">
+  <b class="px">CHARCOT GYM</b>
+  <button id="home">Gym map</button>
+  <span id="where"></span>
 </div>
-<div id="side">
-  <div id="controls">
-    <button id="back" title="Previous step">&lt;</button>
-    <button id="toggle" title="Play or pause">Play</button>
-    <button id="next" title="Next step">&gt;</button>
-    <input id="scrub" type="range" min="0" value="0" step="1">
-    <button id="speed" title="Speed">1x</button>
-  </div>
-  <div id="cards"></div>
-  <pre id="detail"></pre>
-</div>
+<div id="app"></div>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 "use strict";
 const DATA = JSON.parse(document.getElementById("data").textContent);
-const S = 3, T = 16, COLS = 15, ROWS = 10;
-const PROPS = ["floor", "chart", "inbox", "payer", "library", "bedside", "clock", "notes", "desk",
-  "terminal", "door", "plant", "table_l", "table_m", "table_r"];
-const LABELS = { chart: "CHART", inbox: "INBOX", payer: "PAYER", library: "LIBRARY",
-  bedside: "BEDSIDE", clock: "CLOCK", notes: "NOTES", desk: "DESK", terminal: "TERMINAL" };
-const EMOTES = { read: "?", write: "+", message: "..", clinical: "*", clock: "z", other: "!" };
-const DOOR = [7, 6], REVIEW = [7, 3], REVIEWER = 5;
-// Station tile, and the tile a trainer stands on to use it.
-const SLOTS = [[1, 1, 1, 2], [13, 1, 13, 2], [3, 1, 3, 2], [11, 1, 11, 2], [0, 4, 1, 4],
-  [14, 4, 13, 4], [5, 1, 5, 2], [9, 1, 9, 2], [0, 6, 1, 6], [14, 6, 13, 6]];
-const STATIONS = Object.fromEntries(DATA.stations.slice(0, SLOTS.length).map((name, i) => [name, SLOTS[i]]));
+const T = 16, COLS = 22, ROWS = 15, S = 2;
+const INDOOR = new Image(), URBAN = new Image();
+INDOOR.src = "data:image/png;base64,__INDOOR__";
+URBAN.src = "data:image/png;base64,__URBAN__";
+const { campus: CAMPUS, general: GENERAL, ...ROOMS } = DATA.scenes;
+const PLACE = { chart: "Chart", inbox: "Inbox", payer: "Payer portal", library: "Library", bedside: "Bedside",
+  clock: "Clock", notes: "Notebook", desk: "Front desk", terminal: "Terminal" };
+const SPARE = [[5, 2], [16, 2], [1, 6], [20, 6], [1, 9], [20, 9], [7, 2], [14, 2]];
+const DOOR = [10, 10], REVIEW = [10, 6], VERIFIER = 2, TRAINERS = [0, 1, 3, 4, 5];
 
-// Each run plays its recorded frames, then the verifier's checks, then the outcome.
-const RUNS = DATA.runs.map((run, index) => ({
-  ...run,
-  sprite: index % 5,
-  beats: [
-    ...run.frames,
-    ...run.score.checks.map(check => ({ check })),
-    { outcome: run.score },
-  ],
-}));
-const LAST = Math.max(...RUNS.map(run => run.beats.length)) - 1;
-
-const sprites = new Image();
-sprites.src = "data:image/png;base64,__SPRITES__";
-const ctx = document.getElementById("world").getContext("2d");
-ctx.imageSmoothingEnabled = false;
 const $ = id => document.getElementById(id);
-let time = 0, playing = false, speed = 1, selected = 0, shown = null;
+const esc = v => String(v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const words = v => String(v).replace(/[_:\-]+/g, " ").trim();
+const title = v => { const w = words(v); return w.charAt(0).toUpperCase() + w.slice(1); };
+const clean = v => String(v).replace(/\[fact:[^\]]+\]\s*/g, "");
+const cut = (v, n) => { v = clean(v).replace(/\s+/g, " ").trim(); if (v.length <= n) return v;
+  const at = v.lastIndexOf(" ", n); return v.slice(0, at > n * .6 ? at : n) + "…"; };
+const scalar = v => v === null || typeof v !== "object";
+const label = o => scalar(o) ? String(o) : o.title || o.text || o.display || o.answer || o.finding || o.name || o.description || o.id || "";
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const placeName = name => PLACE[name] || title(name);
+const sceneKey = family => Object.keys(ROOMS).find(key => ROOMS[key].families.includes(family)) || "general";
+const sceneOf = family => ROOMS[sceneKey(family)] || GENERAL;
 
-function beatAt(run, step) { return run.beats[Math.min(step, run.beats.length - 1)]; }
+// What is on screen is a fold of each run's events, so the events may later arrive one at a time.
+const START = { at: "door", place: null, moves: 0, last: null };
+function apply(state, event) {
+  if (event.type === "review" || event.type === "scored") return { ...state, at: "verifier", place: null, last: event };
+  const frame = event.frame, action = frame.action;
+  if (!action) return { ...state, last: event };
+  if (action.type === "submit") return { ...state, at: "verifier", place: null, moves: state.moves + 1, last: event };
+  return { ...state, at: frame.place || state.at, place: frame.place, moves: state.moves + 1, last: event };
+}
+function eventsOf(run) {
+  return [...run.frames.map(frame => ({ type: "frame", frame })),
+    { type: "review", score: run.score }, { type: "scored", score: run.score }];
+}
 
-function spotOf(run, step) {
-  for (let i = Math.min(step, run.beats.length - 1); i > 0; i--) {
-    const beat = run.beats[i];
-    if (beat.check || beat.outcome || (beat.action && beat.action.type === "submit")) return REVIEW;
-    if (beat.place && STATIONS[beat.place]) return STATIONS[beat.place].slice(2);
+let view = "map", CASE = null, RUNS = [], LAST = 0, step = 0, sel = 0, playing = false, raw = false, shownAt = 0, anim = 1;
+
+function open(index) {
+  CASE = DATA.cases[index];
+  RUNS = CASE.runs.map((run, i) => {
+    const events = eventsOf(run), states = [];
+    events.reduce((state, event) => (states.push(apply(state, event)), states[states.length - 1]), START);
+    return { ...run, events, states, sprite: TRAINERS[i % TRAINERS.length] };
+  });
+  LAST = Math.max(...RUNS.map(run => run.events.length)) - 1;
+  view = "room"; step = 0; sel = 0; playing = false; raw = false; anim = 1;
+}
+const stateAt = (run, i) => run.states[Math.max(0, Math.min(i, run.states.length - 1))];
+const eventAt = (run, i) => stateAt(run, i).last;
+const frameOf = event => event.type === "frame" ? event.frame : null;
+
+// One phrase per tool; a tool that is not listed still reads as a sentence.
+const PHRASE = {
+  inbox_list: () => "opens the inbox",
+  inbox_get: (a, run, i) => `reads "${docTitle(run, i, a.document_id)}"`,
+  inbox_attachment_get: (a, run, i) => `opens the attachment of "${docTitle(run, i, a.document_id)}"`,
+  fhir_search: a => `searches the chart for ${words(a.resource_type || "records")}`,
+  fhir_read: a => `opens ${a.resource_type || "a record"} ${a.id || a.resource_id || ""} in the chart`,
+  fhir_create: a => `files a new ${(a.resource || {}).resourceType || "record"} in the chart`,
+  fhir_update: a => `updates a ${(a.resource || {}).resourceType || "record"} in the chart`,
+  portal_eligibility: a => `checks eligibility for ${a.coverage_id}`,
+  portal_prior_auth: () => "looks up prior authorizations",
+  portal_plan_rules: a => `reads the plan rules of ${a.healthplan_id}`,
+  portal_fee_schedule: a => `looks up the price of ${a.code} on ${a.date_of_service}`,
+  portal_claim_status: a => `checks the status of claim ${a.claim_id}`,
+  terminology_search: a => `looks up "${a.query || a.text || ""}" in the code library`,
+  search_references: a => `searches the references for "${a.query || ""}"`,
+  review_prior: a => `reviews the prior record ${a.resource_id || ""}`,
+  ask_patient: a => `asks the patient: "${cut(a.question || "", 90)}"`,
+  examine: a => `examines the patient (${(a.systems || []).map(words).join(", ")})`,
+  order_test: a => `orders a test (${a.code})${a.reason ? ": " + cut(a.reason, 60) : ""}`,
+  intervene: a => `${words(a.kind || "acts")}${a.reason ? ": " + cut(a.reason, 70) : ""}`,
+  record_assessment: () => "writes down an assessment",
+  wait: a => `waits ${plural(a.minutes, "minute")}`,
+  sleep_until_next_event: () => "waits for the next event",
+  schedule_wake: () => "sets a reminder",
+  ask_clinician: a => `asks the clinician: "${cut(a.question || "", 90)}"`,
+  reply: () => "sends a reply",
+};
+function docTitle(run, i, id) {
+  for (let k = i - 1; k > 0; k--) {
+    const result = run.frames[k].result;
+    const hit = Array.isArray(result) && result.find(item => item && item.document_id === id);
+    if (hit && hit.title) return hit.title;
   }
-  return DOOR;
+  return id;
 }
-
-function facing(run, step) {
-  const beat = beatAt(run, step);
-  if (step === 0 || !beat.place || !STATIONS[beat.place]) return 1;
-  const [sx, sy, px, py] = STATIONS[beat.place];
-  return sy < py ? 1 : sx < px ? 2 : 3;
+function outcomeLine(frame) {
+  if (frame.info && frame.info.error) return { text: "Refused: " + frame.info.error, err: true };
+  const r = frame.result;
+  if (r === null || r === undefined) return { text: "" };
+  if (typeof r === "string") return { text: cut(r.split("\n").filter(Boolean).slice(0, 3).join(" · "), 130) };
+  if (scalar(r)) return { text: String(r) };
+  if (Array.isArray(r)) return { text: `${plural(r.length, "item")}: ` + cut(r.map(label).join(", "), 110) };
+  const list = r.events || r.updates || r.answers || r.findings || r.contents;
+  if (Array.isArray(list) && list.length) return { text: cut(list.map(label).join(" "), 140) };
+  if (Array.isArray(r.resources)) return { text: `${plural(r.resources.length, "record")} found` };
+  if (r.resource) return { text: `${r.resource.resourceType || "Record"} saved to the chart` };
+  return { text: cut(Object.entries(r).filter(([, v]) => scalar(v)).map(([k, v]) => `${words(k)}: ${v}`).join(" · "), 130) };
 }
-
-// Trainers walk during the first part of a step and act during the rest.
-function pose(run, index) {
-  const step = Math.floor(time), part = time - step;
-  const from = spotOf(run, step), to = spotOf(run, step + 1);
-  const walk = Math.min(part / 0.6, 1), lane = (index - (RUNS.length - 1) / 2) * 12;
-  const dx = to[0] - from[0], dy = to[1] - from[1], total = Math.abs(dx) + Math.abs(dy);
-  if (walk >= 1 || total === 0 || step + 1 >= run.beats.length) {
-    const at = walk >= 1 ? step + 1 : step;
-    return { x: spotOf(run, at)[0] * T + lane, y: spotOf(run, at)[1] * T, dir: facing(run, at), frame: 0,
-      acting: walk >= 1 };
+function say(run, i) {
+  const event = eventAt(run, i), who = `<b>${esc(run.player.name)}</b>`;
+  if (event.type === "scored") return { head: `${who} ${event.score.passed ? "cleared the case" : "did not clear the case"}.`,
+    out: `Score ${event.score.value.toFixed(2)}`, plain: event.score.passed ? "Case cleared" : "Case not cleared" };
+  if (event.type === "review") {
+    const total = event.score.checks.length, failed = event.score.checks.filter(c => !c.passed).length;
+    return { head: `The verifier inspects ${who}'s work.`, err: failed > 0, plain: "Verifier inspection",
+      out: failed ? `${total - failed} of ${total} checks passed, ${failed} failed` : `All ${plural(total, "check")} passed` };
   }
-  const done = walk * total, alongX = Math.min(done, Math.abs(dx));
-  const x = from[0] + Math.sign(dx) * alongX, y = from[1] + Math.sign(dy) * (done - alongX);
-  const dir = alongX < Math.abs(dx) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
-  return { x: x * T + lane, y: y * T, dir, frame: 1 + Math.floor(done * 2) % 2, acting: false };
+  const frame = event.frame, action = frame.action;
+  if (!action) return { head: `${who} enters the room.`, out: frame.result ? outcomeLine(frame).text : "", plain: "Enters the room" };
+  if (action.type === "submit") return { head: `${who} hands the work to the verifier.`, out: "", plain: "Hands the work to the verifier" };
+  if (action.type !== "tool") return { head: `${who} made a move the Gym does not accept.`, out: frame.info.error || "", err: true, plain: "Invalid move" };
+  const phrase = (PHRASE[action.name] || (() => `uses ${words(action.name)}`))(action.arguments || {}, run, i);
+  const outcome = outcomeLine(frame);
+  return { head: `${who} ${esc(phrase)}.`, out: outcome.text, err: outcome.err, plain: phrase.charAt(0).toUpperCase() + phrase.slice(1) };
 }
-
-function tile(name, x, y) {
-  ctx.drawImage(sprites, PROPS.indexOf(name) * T, 0, T, T, x * T * S, y * T * S, T * S, T * S);
-}
-
-function person(row, dir, frame, x, y) {
-  ctx.drawImage(sprites, (dir * 3 + frame) * T, (row + 1) * T, T, T, x * S, (y - 4) * S, T * S, T * S);
-}
-
-function text(value, x, y, color, size = 16, align = "center") {
-  ctx.font = `${size}px pixel, monospace`;
-  ctx.textAlign = align;
-  ctx.fillStyle = "#14182b";
-  ctx.fillText(value, x * S + 2, y * S + 2);
-  ctx.fillStyle = color;
-  ctx.fillText(value, x * S, y * S);
-}
-
-function bubble(value, x, y, color) {
-  ctx.fillStyle = "#f8f8f0";
-  ctx.strokeStyle = "#283048";
-  ctx.lineWidth = S;
-  ctx.beginPath();
-  ctx.roundRect((x + 2) * S, (y - 17) * S, 12 * S, 11 * S, 3 * S);
-  ctx.fill();
-  ctx.stroke();
-  text(value, x + 8, y - 9, color, 20);
-}
-
-function draw() {
-  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) tile("floor", x, y);
-  ctx.fillStyle = "#3a4a80";
-  ctx.fillRect(0, 0, COLS * T * S, T * S);
-  ctx.fillStyle = "#c8d4f0";
-  ctx.fillRect(0, T * S, COLS * T * S, T * S);
-  ctx.fillStyle = "#8898c8";
-  ctx.fillRect(0, (2 * T - 2) * S, COLS * T * S, 2 * S);
-  tile("door", 7, 7);
-  tile("plant", 3, 7);
-  tile("plant", 11, 7);
-  for (const [name, [x, y]] of Object.entries(STATIONS)) {
-    tile(name, x, y);
-    text(LABELS[name] || name.toUpperCase(), Math.min(Math.max(x * T + 8, 20), 220), y * T - 2, "#f0c040", 12);
-  }
-  person(REVIEWER, 0, 0, 7 * T, T + 2);
-  ["table_l", "table_m", "table_r"].forEach((name, i) => tile(name, 6 + i, 2));
-  const step = Math.floor(time);
-  RUNS.map((run, index) => ({ run, index, at: pose(run, index) }))
-    .sort((a, b) => a.at.y - b.at.y)
-    .forEach(({ run, index, at }) => {
-      person(run.sprite, at.dir, at.frame, at.x, at.y);
-      const beat = beatAt(run, at.acting ? step + 1 : step);
-      if (beat.outcome) bubble(beat.outcome.passed ? "OK" : "X", at.x, at.y, beat.outcome.passed ? "#209050" : "#c03030");
-      else if (beat.check) bubble(beat.check.passed ? "+" : "-", at.x, at.y, beat.check.passed ? "#209050" : "#c03030");
-      else if (at.acting && beat.action) bubble(beat.info.error ? "x" : EMOTES[beat.verb] || ">", at.x, at.y, beat.info.error ? "#c03030" : "#283048");
-      if (RUNS.length > 1) text(String(index + 1), at.x + 8, at.y + 18, index === selected ? "#f0c040" : "#e8ecf8", 12);
-    });
-}
-
-function brief(value, limit) {
-  const flat = (typeof value === "string" ? value : JSON.stringify(value) ?? "").replace(/\s+/g, " ");
-  return flat.length > limit ? flat.slice(0, limit) + "..." : flat;
-}
-
-function lines(run, beat, step) {
-  const who = run.player.name;
-  if (beat.outcome) return `${who}: case ${beat.outcome.passed ? "PASSED" : "FAILED"}.\nScore ${beat.outcome.value.toFixed(2)}`;
-  if (beat.check) return `Check: ${beat.check.name}\n${beat.check.passed ? "PASSED" : "FAILED"}${beat.check.detail ? " - " + brief(beat.check.detail, 110) : ""}`;
-  if (!beat.action) return `${who} enters ${DATA.task.id}.\n${brief(DATA.task.prompt, 120)}`;
-  if (beat.action.type === "submit") return `${who} hands the work to the verifier.`;
-  if (beat.action.type !== "tool") return `${who} made an invalid move.`;
-  const outcome = beat.info.error ? `Error: ${brief(beat.info.error, 100)}` : brief(beat.result, 100);
-  return `${who} used ${beat.action.name.toUpperCase()} ${brief(beat.action.arguments, 40)}\n${outcome}`;
-}
-
-function clock(run, step) {
-  for (let i = Math.min(step, run.frames.length - 1); i >= 0; i--) {
-    const info = run.frames[i].info;
-    if (info.case && info.case.clock) return info.case.clock.slice(11, 16);
-    if (info.panel) {
-      const minute = info.panel.minute;
-      return `Day ${Math.floor(minute / 1440) + 1} ${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
-    }
+function clockOf(run, i) {
+  for (let k = Math.min(i, run.frames.length - 1); k >= 0; k--) {
+    const frame = run.frames[k], clock = (frame.info.case && frame.info.case.clock) || (frame.result && frame.result.clock);
+    if (typeof clock === "string") return clock.slice(0, 10) + " " + clock.slice(11, 16);
   }
   return "";
 }
+function decoded(value, out = []) {
+  if (Array.isArray(value)) value.forEach(v => decoded(v, out));
+  else if (value && typeof value === "object") {
+    if (typeof value.data === "string" && /^text\//.test(value.contentType || "")) {
+      try { out.push(new TextDecoder().decode(Uint8Array.from(atob(value.data), c => c.charCodeAt(0)))); } catch (error) {}
+    } else Object.values(value).forEach(v => decoded(v, out));
+  }
+  return out;
+}
+function readable(value, depth = 0) {
+  if (value === null || value === undefined || value === "") return "<small>Nothing came back.</small>";
+  if (typeof value === "string") return `<div class="paper">${esc(clean(value))}</div>`;
+  if (scalar(value)) return esc(value);
+  if (Array.isArray(value)) {
+    if (value.every(scalar)) return esc(value.map(clean).join(", "));
+    return `<ul class="items">${value.map(item => {
+      const main = label(item);
+      const rest = scalar(item) ? [] : Object.entries(item).filter(([, v]) => scalar(v) && v !== main && v !== null);
+      return `<li>${esc(clean(main)) || readable(item, depth + 1)}<small>${esc(rest.map(([k, v]) => `${words(k)}: ${v}`).join(" · "))}</small></li>`;
+    }).join("")}</ul>`;
+  }
+  if (depth > 2) return `<small>${esc(cut(JSON.stringify(value), 160))}</small>`;
+  // Encoded attachments are shown decoded above, not as a wall of base64.
+  return `<dl class="kv">${Object.entries(value).filter(([k, v]) => !(k === "data" && typeof v === "string" && v.length > 80))
+    .map(([k, v]) => `<dt>${esc(words(k))}</dt><dd>${readable(v, depth + 1)}</dd>`).join("")}</dl>`;
+}
+function seenHtml(run, i) {
+  const event = eventAt(run, i), frame = frameOf(event);
+  let body, heading;
+  if (!frame) {
+    const score = event.score, failed = score.checks.filter(c => !c.passed);
+    heading = event.type === "scored" ? "Result" : "Verifier checks";
+    body = (event.type === "scored" ? `<div class="result"><div class="big px ${score.passed ? "pass" : "fail"}">${score.passed ? "CASE CLEARED" : "NOT CLEARED"}</div>Score ${score.value.toFixed(2)}</div>` : "")
+      + `<div class="checks">${score.checks.map(c => `<span class="${c.passed ? "" : "f"}" title="${esc(title(c.name))}: ${esc(c.detail || "")}"></span>`).join("")}</div>`
+      + (failed.length ? `<ul class="faillist">${failed.map(c => `<li><b class="fail">${esc(title(c.name))}</b><br>${esc(c.detail || "")}</li>`).join("")}</ul>`
+        : `<p>All ${plural(score.checks.length, "check")} passed. Hover a square to read each one.</p>`);
+  } else if (frame.info && frame.info.error) { heading = "What came back"; body = `<p class="err">The Gym refused this move: ${esc(frame.info.error)}</p>`; }
+  else if (!frame.action && !frame.result) { heading = "The case"; body = `<div class="paper">${esc(CASE.task.prompt)}</div>`; }
+  else { heading = frame.action ? "What came back" : "The case";
+    body = decoded(frame.result).map(text => `<div class="paper">${esc(text)}</div>`).join("") + readable(frame.result); }
+  const full = frame ? { action: frame.action, result: frame.result, info: frame.info } : event.score;
+  return `<div class="box seen"><h3>${heading}<button id="raw" aria-pressed="${raw}">${raw ? "Hide details" : "Details"}</button></h3>${body}
+    ${raw ? `<pre class="raw">${esc(JSON.stringify(full, null, 2))}</pre>` : ""}</div>`;
+}
+function status(run, i) {
+  const state = stateAt(run, i), event = state.last, moves = state.moves, total = run.frames.length - 1 || 1;
+  if (event.type === "scored") { const failed = event.score.checks.filter(c => !c.passed).length;
+    return { chip: `<span class="chip ${event.score.passed ? "ok" : "bad"}">${event.score.passed ? "Cleared" : "Not cleared"} ${event.score.value.toFixed(2)}</span>`,
+      line: failed ? `${plural(failed, "check")} failed` : "All checks passed", bar: event.score.passed ? "ok" : "bad", pct: 100, moves }; }
+  if (event.type === "review") return { chip: `<span class="chip gold">With the verifier</span>`, line: "Work under inspection", bar: "", pct: 100, moves };
+  const frame = event.frame;
+  if (frame.info && frame.info.error) return { chip: `<span class="chip bad">Refused</span>`, line: say(run, i).plain, bar: "bad", pct: 100 * moves / total, moves };
+  const where = !frame.action ? "Door" : frame.place ? placeName(frame.place) : "Verifier";
+  return { chip: "", line: `${where}: ${say(run, i).plain}`, bar: "", pct: 100 * moves / total, moves };
+}
+const kindOf = run => /^reference solution$/i.test(run.player.name) ? "Reference" : run.player.kind === "human" ? "Human" : "Agent";
+function cardHtml(run, index) {
+  const s = status(run, step);
+  return `<button class="card ${index === sel ? "sel" : ""}" data-sel="${index}" aria-pressed="${index === sel}">
+    <canvas width="48" height="48" data-face="${run.sprite}"></canvas>
+    <div class="body"><div class="who"><span><b>${RUNS.length > 1 ? index + 1 + ". " : ""}${esc(run.player.name)}</b></span><span class="chip">${kindOf(run)}</span>${s.chip}</div>
+    <div class="bar ${s.bar}"><i style="width:${s.pct}%"></i></div>
+    <small>${esc(s.line)}</small><small>${s.moves} of ${CASE.task.max_steps} moves used</small></div></button>`;
+}
+function journalHtml(run) {
+  const now = Math.min(step, run.events.length - 1);
+  return `<div class="box journal"><h3>Journal of ${esc(run.player.name)}</h3><ol>${run.events.map((_, i) => { const s = say(run, i);
+    return `<li><button data-step="${i}" class="${i === now ? "now" : i > step ? "later" : ""}"><span class="n">${i}</span><span class="${s.err ? "err" : ""}">${esc(s.plain)}</span></button></li>`; }).join("")}</ol></div>`;
+}
+function dialogHtml(run) {
+  const s = say(run, step);
+  return `<div class="dialog" aria-live="polite">${s.head}<span class="out ${s.err ? "err" : ""}">${esc(s.out || "")}</span></div>`;
+}
+function missionHtml() {
+  const prompt = CASE.task.prompt, goal = prompt.split(/(?<=[.!?])\s+/)[0], rest = prompt.slice(goal.length).trim();
+  const key = sceneKey(CASE.task.family), mates = DATA.cases.map((c, i) => [c, i]).filter(([c]) => sceneKey(c.task.family) === key);
+  return `<div class="mission"><span class="tag px">MISSION</span><div class="goal">${esc(goal)}
+    ${rest ? `<details><summary>Full briefing</summary>${esc(rest)}</details>` : ""}</div>
+    <div class="meta">${esc(CASE.task.id)} · ${esc(CASE.task.difficulty)}<br>${esc(clockOf(RUNS[sel], step))}</div></div>
+    ${mates.length > 1 ? `<div class="cases"><span>Cases in this building</span>${mates.map(([c, i]) =>
+      `<button data-case="${i}" class="${c === CASE ? "on" : ""}">${esc(c.task.id)}</button>`).join("")}</div>` : ""}`;
+}
+function controlsHtml() {
+  return `<div class="controls"><button id="back" title="Previous move (left arrow)" aria-label="Previous move">◀</button>
+    <button id="toggle" title="Play or pause (space)">${playing ? "Pause" : "Play"}</button>
+    <button id="next" title="Next move (right arrow)" aria-label="Next move">▶</button>
+    <input id="scrub" type="range" min="0" max="${LAST}" value="${step}" aria-label="Move">
+    <span class="count">Move ${step} of ${LAST}</span></div>`;
+}
 
-function refresh() {
-  const run = RUNS[selected], part = time - Math.floor(time);
-  const step = Math.min(Math.floor(time) + (part >= 0.6 ? 1 : 0), LAST), beat = beatAt(run, step);
-  const full = lines(run, beat, step);
-  const typed = part >= 0.6 && playing ? Math.ceil(full.length * Math.min((part - 0.6) / 0.25, 1)) : full.length;
-  $("dialog").textContent = full.slice(0, typed);
-  const moves = Math.min(step, run.frames.length - 1);
-  $("status").textContent = [clock(run, step), `Step ${moves}/${DATA.task.max_steps}`].filter(Boolean).join("  ");
-  $("scrub").value = String(Math.floor(time));
-  const key = `${selected}:${step}`;
-  if (key === shown) return;
-  shown = key;
-  $("detail").textContent = JSON.stringify(beat.check || beat.outcome || { action: beat.action, result: beat.result, info: beat.info }, null, 2);
-  RUNS.forEach((item, index) => {
-    const card = $("cards").children[index], at = beatAt(item, step);
-    card.classList.toggle("selected", index === selected);
-    const writes = item.frames.slice(0, step + 1).filter(frame =>
-      frame.place === "chart" && frame.verb === "write" && !frame.info.error).length;
-    const state = card.querySelector("small");
-    state.className = at.outcome ? (at.outcome.passed ? "pass" : "fail") : "";
-    state.textContent = at.outcome
-      ? `${at.outcome.passed ? "Passed" : "Failed"}  score ${at.outcome.value.toFixed(2)}`
-      : `${at.check ? "Under review" : "Playing"}  moves ${Math.min(step, item.frames.length - 1)}  chart writes ${writes}`;
+// Drawing. A tile is "i<col>,<row>" on the indoor sheet or "u<col>,<row>" on the urban sheet.
+function tile(ctx, ref, x, y, w = 1, h = 1, repeat = false) {
+  const m = /^([iu])(\d+),(\d+)$/.exec(ref), sheet = m[1] === "i" ? INDOOR : URBAN, stride = m[1] === "i" ? 17 : 16;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++)
+    ctx.drawImage(sheet, (Number(m[2]) + (repeat ? 0 : i)) * stride, (Number(m[3]) + (repeat ? 0 : j)) * stride, T, T,
+      (x + i) * T * S, (y + j) * T * S, T * S, T * S);
+}
+function plate(ctx, text, cx, y, on) {
+  ctx.font = "16px m5"; ctx.textAlign = "center";
+  const w = ctx.measureText(text).width + 10;
+  cx = Math.min(Math.max(cx, w / 2 + 2), ctx.canvas.width - w / 2 - 2);
+  ctx.fillStyle = on ? "#f0c040" : "rgba(20,24,43,.88)"; ctx.fillRect(Math.round(cx - w / 2), Math.max(y, 0), w, 16);
+  ctx.fillStyle = on ? "#14182b" : "#e8ecf8"; ctx.fillText(text, Math.round(cx), Math.max(y, 0) + 12);
+}
+function person(ctx, who, x, y, frame = 0) { ctx.drawImage(URBAN, (23 + frame) * T, who * 3 * T, T, T, x * S, (y - 4) * S, T * S, T * S); }
+function backdrop(ctx, scene) {
+  (scene.fills || []).forEach(([ref, x, y, w, h]) => tile(ctx, ref, x, y, w, h, true));
+  (scene.props || []).forEach(p => tile(ctx, ...p));
+}
+// Places the scene does not declare still get a terminal on a free spot.
+function stations() {
+  const scene = sceneOf(CASE.task.family), spare = scene.spare || SPARE, out = {};
+  let used = 0;
+  for (const name of CASE.stations) {
+    if (scene.places[name]) { out[name] = scene.places[name]; continue; }
+    const [x, y] = spare[used++ % spare.length];
+    out[name] = { tiles: [["i19,4", x, y]], stand: [x, y + 1] };
+  }
+  return out;
+}
+function spot(run, i, st) {
+  const at = stateAt(run, i).at;
+  return at === "door" ? DOOR : at === "verifier" ? REVIEW : st[at] ? st[at].stand : DOOR;
+}
+function mark(run) {
+  const event = eventAt(run, step), frame = frameOf(event);
+  if (event.type === "scored") return event.score.passed ? ["★", "#209050"] : ["x", "#c03030"];
+  if (event.type === "review") return ["...", "#283048"];
+  if (frame.info && frame.info.error) return ["!", "#c03030"];
+  if (!frame.action) return null;
+  return [frame.verb === "write" ? "+" : frame.verb === "read" ? "?" : "•", "#283048"];
+}
+function drawRoom() {
+  const canvas = $("world"); if (!canvas) return;
+  const ctx = canvas.getContext("2d"); ctx.imageSmoothingEnabled = false;
+  const scene = sceneOf(CASE.task.family), st = stations();
+  tile(ctx, scene.floor, 0, 0, COLS, ROWS, true);
+  ctx.fillStyle = scene.wall[0]; ctx.fillRect(0, 0, canvas.width, T * S);
+  ctx.fillStyle = scene.wall[1]; ctx.fillRect(0, T * S, canvas.width, T * S);
+  ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(0, 2 * T * S - 4, canvas.width, 4);
+  backdrop(ctx, scene);
+  tile(ctx, "u13,10", DOOR[0], DOOR[1] + 1);
+  tile(ctx, "i4,4", REVIEW[0] - 1, REVIEW[1] - 1, 3, 1); person(ctx, VERIFIER, REVIEW[0] * T, (REVIEW[1] - 2) * T);
+  Object.values(st).forEach(place => place.tiles.forEach(p => tile(ctx, ...p)));
+  (scene.people || []).forEach(p => person(ctx, p.sprite, p.at[0] * T, p.at[1] * T));
+  const here = stateAt(RUNS[sel], step).place;
+  for (const [name, place] of Object.entries(st)) {
+    const xs = place.tiles.flatMap(([, x, , w = 1]) => [x, x + w]), top = Math.min(...place.tiles.map(([, , y]) => y));
+    plate(ctx, placeName(name), (Math.min(...xs) + Math.max(...xs)) / 2 * T * S, top * T * S - 18, name === here);
+  }
+  plate(ctx, "Verifier", (REVIEW[0] + .5) * T * S, (REVIEW[1] - 2) * T * S - 26, false);
+  (scene.people || []).forEach(p => p.label && plate(ctx, p.label, (p.at[0] + .5) * T * S, p.at[1] * T * S - 26, false));
+  // Trainers on the same spot fan out in at most three columns, then in rows, so they stay in the room.
+  RUNS.map((run, index) => {
+    const a = spot(run, Math.max(step - 1, 0), st), b = spot(run, step, st);
+    const col = index % 3 - Math.min(RUNS.length - 1, 2) / 2, row = Math.floor(index / 3) % 3;
+    return { run, index, x: (a[0] + (b[0] - a[0]) * anim) * T + col * 12, y: (a[1] + (b[1] - a[1]) * anim) * T + row * 10 };
+  }).sort((p, q) => p.y - q.y).forEach(({ run, index, x, y }) => {
+    const walking = anim < 1;
+    person(ctx, run.sprite, x, y, walking ? 1 + Math.floor(anim * 6) % 2 : 0);
+    if (RUNS.length > 1) { ctx.font = "16px m5"; ctx.textAlign = "center"; ctx.fillStyle = index === sel ? "#f0c040" : "#14182b";
+      ctx.fillRect((x + 3) * S, (y + 13) * S, 10 * S, 14); ctx.fillStyle = index === sel ? "#14182b" : "#e8ecf8";
+      ctx.fillText(String(index + 1), (x + 8) * S + 1, (y + 13) * S + 11); }
+    const bubble = walking ? null : mark(run);
+    if (!bubble) return;
+    ctx.fillStyle = "#f8f8f0"; ctx.strokeStyle = "#283048"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect((x + 1) * S, (y - 17) * S, 14 * S, 12 * S, 6); ctx.fill(); ctx.stroke();
+    ctx.font = bubble[0] === "★" ? "18px sans-serif" : "32px m5"; ctx.fillStyle = bubble[1];
+    ctx.fillText(bubble[0], (x + 8) * S + 1, (y - 8) * S);
   });
 }
 
-function seek(step) { time = Math.max(0, Math.min(step, LAST)); shown = null; }
-function setPlaying(value) { playing = value; $("toggle").textContent = playing ? "Pause" : "Play"; }
-
-$("title").textContent = `${DATA.task.family.toUpperCase()}  ${DATA.task.difficulty}`;
-$("scrub").max = String(LAST);
-RUNS.forEach((run, index) => {
-  const card = document.createElement("div");
-  card.className = "card";
-  const face = document.createElement("canvas");
-  face.width = face.height = 48;
-  const name = document.createElement("div");
-  name.className = "name";
-  name.textContent = `${RUNS.length > 1 ? index + 1 + ". " : ""}${run.player.name}`;
-  name.append(document.createElement("small"));
-  card.append(face, name);
-  card.onclick = () => { selected = index; shown = null; };
-  $("cards").append(card);
-  sprites.addEventListener("load", () => {
-    const faceCtx = face.getContext("2d");
-    faceCtx.imageSmoothingEnabled = false;
-    faceCtx.drawImage(sprites, 0, (run.sprite + 1) * T, T, T, 0, 0, 48, 48);
-  });
-});
-$("toggle").onclick = () => { if (!playing && time >= LAST) seek(0); setPlaying(!playing); };
-$("back").onclick = () => { setPlaying(false); seek(Math.ceil(time) - 1); };
-$("next").onclick = () => { setPlaying(false); seek(Math.floor(time) + 1); };
-$("scrub").oninput = event => { setPlaying(false); seek(Number(event.target.value)); };
-$("speed").onclick = () => { speed = speed === 4 ? 1 : speed * 2; $("speed").textContent = `${speed}x`; };
-document.addEventListener("keydown", event => {
-  if (event.key === " ") { event.preventDefault(); $("toggle").click(); }
-  if (event.key === "ArrowLeft") $("back").click();
-  if (event.key === "ArrowRight") $("next").click();
-});
-
-let before = performance.now();
-function tick(now) {
-  if (playing) {
-    time = Math.min(time + (now - before) / 1600 * speed, LAST);
-    if (time >= LAST) setPlaying(false);
+// The gym map: one building per scene, open when the page carries a case of one of its families.
+const casesIn = key => DATA.cases.map((c, i) => [c, i]).filter(([c]) => sceneKey(c.task.family) === key);
+const BUILDINGS = Object.keys(ROOMS).concat(casesIn("general").length ? ["general"] : []);
+const lot = key => CAMPUS.buildings[key] || CAMPUS.buildings.general;
+function drawMap() {
+  const canvas = $("map"); if (!canvas) return;
+  const ctx = canvas.getContext("2d"); ctx.imageSmoothingEnabled = false;
+  backdrop(ctx, CAMPUS);
+  for (const key of BUILDINGS) {
+    const place = lot(key); if (!place) continue;
+    const [x, y] = place.at, inside = casesIn(key), scene = DATA.scenes[key];
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) tile(ctx, `u${i === 0 ? 17 : i === 5 ? 19 : 18},${place.tone + j}`, x + i, y + j);
+    tile(ctx, "u11,10", x + 1, y + 2); tile(ctx, "u11,10", x + 4, y + 2);
+    tile(ctx, inside.length ? "u13,10" : "u15,12", x + 3, y + 3); tile(ctx, "u12,12", x + 2, y + 3);
+    plate(ctx, scene.name, (x + 3) * T * S, y * T * S - 14, CASE && sceneKey(CASE.task.family) === key);
+    const runs = inside.reduce((n, [c]) => n + c.runs.length, 0);
+    plate(ctx, runs ? `${plural(inside.length, "case")}, ${plural(runs, "run")}` : "No run loaded", (x + 3) * T * S, y * T * S + 6, false);
+    inside.flatMap(([c]) => c.runs).slice(0, 4).forEach((_, i) => person(ctx, TRAINERS[i % TRAINERS.length], (x + 2 + i * .75) * T, (y + 4) * T + 2));
   }
-  before = now;
-  draw();
-  refresh();
+}
+function mapHtml() {
+  const [cols, rows] = CAMPUS.size;
+  return `<div class="cols"><div><div class="screen"><canvas id="map" width="${cols * T * S}" height="${rows * T * S}"></canvas></div></div>
+    <div class="side"><div class="box"><h3>${esc(CAMPUS.name)}</h3>Each building holds the cases of one kind of work. A building is open when this page carries runs of one of its tasks.</div>
+    ${BUILDINGS.map(key => { const scene = DATA.scenes[key], inside = casesIn(key);
+      return `<div class="box lot ${inside.length ? "" : "closed"}"><div class="who"><b>${esc(scene.name)}</b><span class="chip ${inside.length ? "gold" : ""}">${inside.length ? "Open" : "Closed"}</span></div>
+        <small>${esc(scene.families.map(f => `${title(f)}: ${plural(DATA.counts[f] || 0, "public task")}`).join(" · ") || "Everything else")}</small>
+        ${inside.map(([c, i]) => `<button data-case="${i}">Enter ${esc(c.task.id)}<small>${esc(c.runs.map(r => r.player.name).join(", "))}</small></button>`).join("")
+          || "<small>No run loaded for this building</small>"}</div>`; }).join("")}</div></div>`;
+}
+function roomHtml() {
+  return `${missionHtml()}<div class="cols"><div><div class="screen"><canvas id="world" width="${COLS * T * S}" height="${ROWS * T * S}"></canvas>${dialogHtml(RUNS[sel])}</div>
+    <div class="under">${controlsHtml()}</div></div>
+    <div class="side">${RUNS.map(cardHtml).join("")}${seenHtml(RUNS[sel], step)}${journalHtml(RUNS[sel])}</div></div>`;
+}
+
+function render() {
+  // Rebuilding the page must not drop keyboard focus or the journal scroll position.
+  const focus = document.activeElement, key = focus && (focus.id ? "#" + focus.id
+    : ["sel", "step", "case"].map(k => focus.dataset && focus.dataset[k] !== undefined ? `[data-${k}="${focus.dataset[k]}"]` : "").join(""));
+  const journal = document.querySelector(".journal"), top = journal ? journal.scrollTop : 0;
+  $("where").textContent = view === "room" ? `${sceneOf(CASE.task.family).name} · ${title(CASE.task.family)}` : "";
+  $("home").hidden = view === "map";
+  $("app").innerHTML = view === "map" ? mapHtml() : roomHtml();
+  document.querySelectorAll("[data-face]").forEach(c => { const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
+    x.drawImage(URBAN, 23 * T, Number(c.dataset.face) * 3 * T, T, T, 0, 0, c.width, c.height); });
+  const box = document.querySelector(".journal"), now = document.querySelector(".journal .now");
+  if (box) { box.scrollTop = top; if (now) { const a = now.offsetTop - box.offsetTop;
+    if (a < box.scrollTop || a > box.scrollTop + box.clientHeight - 40) box.scrollTop = a - 60; } }
+  if (key) { const again = document.querySelector(key); if (again) again.focus({ preventScroll: true }); }
+  drawRoom(); drawMap();
+}
+function go(to) {
+  const next = Math.max(0, Math.min(to, LAST));
+  if (next !== step) { anim = 0; shownAt = performance.now(); }
+  step = next; render();
+}
+document.addEventListener("click", event => {
+  if (event.target.id === "map") {
+    const box = event.target.getBoundingClientRect(), [cols, rows] = CAMPUS.size;
+    const x = (event.clientX - box.left) / box.width * cols, y = (event.clientY - box.top) / box.height * rows;
+    const hit = BUILDINGS.find(key => { const [bx, by] = lot(key).at; return x >= bx && x < bx + 6 && y >= by && y < by + 5; });
+    if (hit && casesIn(hit).length) { open(casesIn(hit)[0][1]); render(); }
+    return;
+  }
+  const t = event.target.closest("[data-case],[data-step],[data-sel],#home,#back,#next,#toggle,#raw"); if (!t) return;
+  if (t.id === "home") { view = "map"; playing = false; return render(); }
+  if (t.dataset.case !== undefined) { open(Number(t.dataset.case)); return render(); }
+  if (t.dataset.sel !== undefined) sel = Number(t.dataset.sel);
+  if (t.dataset.step !== undefined) { playing = false; return go(Number(t.dataset.step)); }
+  if (t.id === "raw") raw = !raw;
+  if (t.id === "back") { playing = false; return go(step - 1); }
+  if (t.id === "next") { playing = false; return go(step + 1); }
+  if (t.id === "toggle") { if (!playing && step >= LAST) step = 0; playing = !playing; shownAt = performance.now(); }
+  render();
+});
+document.addEventListener("input", event => { if (event.target.id === "scrub") { playing = false; go(Number(event.target.value)); } });
+document.addEventListener("keydown", event => {
+  if (view !== "room" || event.target.tagName === "INPUT") return;
+  if (event.key === "ArrowLeft") { playing = false; go(step - 1); }
+  if (event.key === "ArrowRight") { playing = false; go(step + 1); }
+  if (event.key === " " && event.target.tagName !== "BUTTON" && event.target.tagName !== "SUMMARY") { event.preventDefault(); $("toggle").click(); }
+  if (/^[1-9]$/.test(event.key) && RUNS[Number(event.key) - 1]) { sel = Number(event.key) - 1; render(); }
+});
+function tick(now) {
+  if (view === "room") {
+    if (anim < 1) { anim = Math.min(1, (now - shownAt) / 450); drawRoom(); }
+    if (playing && now - shownAt > 2200) { if (step >= LAST) { playing = false; render(); } else go(step + 1); }
+  }
   requestAnimationFrame(tick);
 }
-sprites.addEventListener("load", () => document.fonts.ready.then(() => requestAnimationFrame(tick)));
+Promise.all([INDOOR.decode(), URBAN.decode(), document.fonts.load("16px m5")]).then(() => { render(); requestAnimationFrame(tick); });
 </script>
 </body>
 </html>
