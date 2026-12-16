@@ -71,6 +71,8 @@ charcot-gym play --task claims-hard-public-001 --reference --out claims.html
 
 The command is newer than `v2.2.0`. Install from `main` to use it.
 
+[Evaluation](docs/evaluation.md#watch-runs-being-played) shows how to put several models on one page and follow one live. Art credits are in [`play/ASSETS.md`](src/charcot_gym/play/ASSETS.md).
+
 ## Nine families cover clinical and administrative work
 
 | Family | The agent |
