@@ -174,7 +174,10 @@ def serve(
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
-            if self.path == "/":
+            # A page from another site could reach this server through a rebound hostname.
+            if self.headers.get("Host") not in hosts:
+                self.send_error(403)
+            elif self.path == "/":
                 body = page.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -212,5 +215,6 @@ def serve(
             return
 
     server = ThreadingHTTPServer((host, port), Handler)
+    hosts = {f"{name}:{server.server_address[1]}" for name in (host, "127.0.0.1", "localhost")}
     server.daemon_threads = True
     return server
