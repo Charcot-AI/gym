@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -45,14 +46,19 @@ class Playthrough(BaseModel):
 
 
 def playthrough(
-    task: Task, trajectory: Trajectory, player: Player, *, seed: int | None = None
+    task: Task,
+    trajectory: Trajectory,
+    player: Player,
+    *,
+    seed: int | None = None,
+    tasks_dir: Path | None = None,
 ) -> Playthrough:
     """Replay a recorded trajectory and keep every observation along the way."""
     if task.split != "public":
         raise ValueError("only public tasks can be played back")
     episode_seed = task.seed if seed is None else seed
     steps: list[StepResult] = []
-    score = replay(task, episode_seed, trajectory, on_step=steps.append)
+    score = replay(task, episode_seed, trajectory, tasks_dir=tasks_dir, on_step=steps.append)
     actions = [None, *trajectory.actions()]
     return Playthrough(
         task=task.public_view(),
