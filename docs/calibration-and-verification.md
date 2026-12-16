@@ -4,13 +4,13 @@ Pack calibration compares simulated observations with caller-supplied target sam
 
 ## Calibrate a pack
 
-Save the pack specification and target samples as JSON, then choose a family supported by the pack. The command requires timezone-aware ISO 8601 values for `--clock` and `--at`:
+Save the target samples as JSON and choose a family that the pack defines. The bundled pack defines `claims`. The command requires timezone-aware ISO 8601 values for `--clock` and `--at`:
 
 ```sh
 set -e
-PACK="$HOME/calibration-pack.json"
+PACK=src/charcot_gym/data/packs/outpatient-oncology.json
 TARGETS="$HOME/calibration-targets.json"
-: "${FAMILY:?Set FAMILY to a family supported by the pack}"
+FAMILY=claims
 NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 uv run python scripts/maintenance.py calibrate-pack \
   --pack "$PACK" \
@@ -23,7 +23,7 @@ uv run python scripts/maintenance.py calibrate-pack \
 
 The target file contains `pack`, `version`, and a nonempty `measurements` list. Each measurement has a coding `system`, `code`, `ucum` unit, and a nonempty list of finite numeric `values`. UCUM is the Unified Code for Units of Measure. The pack ID and version must match the selected pack; each coding-and-unit combination must be unique.
 
-The command prints JSON and writes no artifacts. It generates a reproducible sample for each seed and compares simulated and target values by coding and UCUM unit. Intervals are empirical 5th-to-95th percentile ranges, not confidence intervals. A missing simulated measurement remains visible with a zero count, null mean, and null interval. The report does not gate releases.
+The command prints JSON and writes no artifacts. It generates a reproducible sample for each seed and compares simulated and target values by coding and UCUM unit. Intervals are empirical 5th-to-95th percentile ranges. They are not confidence intervals. A missing simulated measurement remains visible with a zero count, null mean, and null interval. The report does not gate releases.
 
 ## Score probability assertions
 
@@ -37,6 +37,6 @@ The request's observations and scores do not affect the result. The response con
 
 Without assistant-turn data, the action hash covers the parsed action array. When any action has an integer `info.assistant_turn`, the hash covers an object containing `actions` and one matching integer-or-null `assistant_turns` entry per action. The hash uses compact ASCII JSON with stable action order and number types. Results use `charcot.eval.result/1` without assistant turns and `charcot.eval.result/2` when assistant turns are present.
 
-Configure `CHARCOT_SIGNING_KEY` with an unencrypted PKCS#8 Ed25519 PEM, or pass an `Ed25519PrivateKey` to `create_app`. The server canonicalizes the payload with RFC 8785, signs it with Ed25519, and returns the Base64 signature. The private key is never included in the response. An unconfigured signer returns HTTP 503.
+Configure `CHARCOT_SIGNING_KEY` with an unencrypted PKCS#8 Ed25519 PEM, or pass an `Ed25519PrivateKey` to `create_app`. The server canonicalizes the payload with RFC 8785, signs it with Ed25519, and returns the Base64 signature. An unconfigured signer returns HTTP 503.
 
-The route verifies public text and image tasks. It does not verify private or browser tasks.
+The route verifies public text and image tasks. Private and browser tasks return HTTP 404.
