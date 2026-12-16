@@ -94,7 +94,7 @@ def render_html(playthroughs: Sequence[Playthrough], *, tasks_dir: Path | None =
         )
         case["runs"].append(_run(played))
     listed = list(cases.values())
-    return _page({"cases": listed, "images": _images(listed, tasks_dir)})
+    return _page({"cases": listed, "images": task_images(listed, tasks_dir)})
 
 
 def render_live_html(events_url: str = "/events") -> str:
@@ -117,7 +117,7 @@ def _page(data: dict[str, Any]) -> str:
     return html.replace("__DATA__", payload)
 
 
-def _images(value: Any, tasks_dir: Path | None) -> dict[str, str]:
+def task_images(value: Any, tasks_dir: Path | None) -> dict[str, str]:
     """Return every public task picture named anywhere in ``value``, by reference, as a data URI."""
     found: dict[str, str] = {}
     pending = [value]

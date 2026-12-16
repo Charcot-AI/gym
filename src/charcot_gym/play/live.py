@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 
 from charcot_gym.play.frames import Frame, Player
 from charcot_gym.play.stage import place, verb
+from charcot_gym.play.viewer import task_images
 from charcot_gym.runner.evaluation import evaluate
 from charcot_gym.runner.model import ModelConfig
 from charcot_gym.task import Task
@@ -60,8 +61,13 @@ class LiveLog:
             return self._events[seq:]
 
 
-def recorder(log: LiveLog, player: Player) -> Callable[[Task, int, str, dict[str, Any]], None]:
-    """Return the `on_event` hook that writes one player's attempts into the log."""
+def recorder(
+    log: LiveLog, player: Player, *, tasks_dir: Path | None = None
+) -> Callable[[Task, int, str, dict[str, Any]], None]:
+    """Return the `on_event` hook that writes one player's attempts into the log.
+
+    A frame that names task pictures carries them in `images`, read from `tasks_dir` first.
+    """
     opened: set[str] = set()
     lock = threading.Lock()
 
@@ -75,7 +81,7 @@ def recorder(log: LiveLog, player: Player) -> Callable[[Task, int, str, dict[str
                 "attempt": attempt,
                 "task": {k: view[k] for k in ("id", "family", "difficulty", "prompt", "max_steps")},
                 "stations": list(dict.fromkeys(place(tool) for tool in view["tools"])),
-                "frame": _frame(None, result, {}, done=False),
+                **_pictured(_frame(None, result, {}, done=False), tasks_dir),
             }
         )
 
@@ -93,7 +99,7 @@ def recorder(log: LiveLog, player: Player) -> Callable[[Task, int, str, dict[str
             open_run(run, task, attempt, None)
         if kind == "step":
             frame = _frame(data["action"], data["result"], data["info"], done=data["done"])
-            log.append({"run": run, "type": "step", "frame": frame})
+            log.append({"run": run, "type": "step", **_pictured(frame, tasks_dir)})
         elif kind != "opened":
             log.append({"run": run, "type": kind, **data})
 
@@ -122,7 +128,8 @@ def play(  # noqa: PLR0913
     stopped = threading.Event()
 
     def run(name: str) -> None:
-        on_event = recorder(log, Player(kind="agent", name=name))
+        player = Player(kind="agent", name=name)
+        on_event = recorder(log, player, tasks_dir=configs[name].tasks_dir)
         try:
             for task in tasks:
                 if stopped.is_set():
@@ -158,7 +165,14 @@ def play(  # noqa: PLR0913
         log.close()
 
 
-def _frame(action: dict[str, Any] | None, result: Any, info: dict[str, Any], *, done: bool) -> Any:
+def _pictured(frame: dict[str, Any], tasks_dir: Path | None) -> dict[str, Any]:
+    images = task_images(frame, tasks_dir)
+    return {"frame": frame, "images": images} if images else {"frame": frame}
+
+
+def _frame(
+    action: dict[str, Any] | None, result: Any, info: dict[str, Any], *, done: bool
+) -> dict[str, Any]:
     tool = action.get("name") if action and action["type"] == "tool" else None
     return {
         **Frame(action=action, result=result, info=info, done=done).model_dump(mode="json"),

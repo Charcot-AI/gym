@@ -199,3 +199,25 @@ def test_live_session_directory_is_not_reused(tmp_path: Path) -> None:
         cli.main(command)
 
     assert [path.name for path in tmp_path.iterdir()] == ["summary.json"]
+
+
+def test_live_frame_carries_the_pictures_it_names() -> None:
+    task = next(task for task in load_tasks() if task.family == "acute_care")
+    reference = "tasks/acute_care/images/ecg-03.png"
+    log = LiveLog()
+
+    recorder(log, PLAYER)(
+        task,
+        1,
+        "step",
+        {
+            "action": {"type": "tool", "name": "order_test", "arguments": {}},
+            "result": {"image_ref": reference},
+            "info": {},
+            "done": False,
+        },
+    )
+
+    opened, step = log.after(0)
+    assert "images" not in opened
+    assert step["images"][reference].startswith("data:image/png;base64,")
