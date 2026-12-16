@@ -37,6 +37,11 @@ this repository and is included for research and teaching, by decision of the pr
 | `map_town.png` | pokeemerald, a new ground layout of `data/tilesets/primary/general` and `data/tilesets/secondary/petalburg` metatiles |
 | `map_center.png`, `map_mart.png`, `map_hall.png`, `map_harbor.png`, `map_museum.png`, `map_club.png`, `map_house.png` | pokeemerald, buildings of `data/layouts/SlateportCity` |
 | `map_gym.png`, `map_school.png`, `map_arcade.png`, `map_cabin.png` | pokeemerald, buildings of `data/layouts/PetalburgCity`, `LilycoveCity`, `MauvilleCity` and `OldaleTown` |
+| `score_card.png`, `score_card_silver.png`, `score_card_gold.png`, `score_card_back.png` | pokeemerald, `graphics/trainer_card/tiles.png` laid out by `front.bin`, `back.bin` and `bg.bin`, in the `green`, `silver` and `gold` palettes |
+| `score_badges.png` | pokeemerald, `graphics/trainer_card/badges.png` |
+| `score_balls.png` | pokeemerald, `graphics/battle_interface/ball_display.png` |
+| `score_items.png` | pokeemerald, `graphics/items/icons/` (`poke_ball`, `great_ball`, `ultra_ball`, `master_ball`) in their `icon_palettes/` |
+| `score_board.png`, `score_row.png` | pokeemerald, `graphics/contest/results_screen/tiles.png` laid out by `interface.bin`, over the trainer card background |
 
 ## Rooms
 
