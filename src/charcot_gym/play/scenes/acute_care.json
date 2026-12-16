@@ -1,0 +1,20 @@
+{
+  "art": "bedside_room",
+  "free": [
+    "         ",
+    "         ",
+    "   ###   ",
+    "   ###   ",
+    " ####### ",
+    " ####### ",
+    " ####  # ",
+    " ###     "
+  ],
+  "door": [4, 2],
+  "leader": [6, 4],
+  "spots": {
+    "verifier": {"at": [6, 5], "face": "up", "name": "leader"},
+    "bedside": {"at": [3, 3], "face": "left", "name": "bed"},
+    "terminal": {"at": [4, 6], "face": "right", "name": "table"}
+  }
+}
