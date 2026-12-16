@@ -104,7 +104,11 @@ def _page(data: dict[str, Any]) -> str:
     }
     # "</" inside JSON would close the script element that carries it.
     payload = json.dumps({"scenes": scenes(), **data}, ensure_ascii=False).replace("</", "<\\/")
-    return html.replace("__ART__", json.dumps(art)).replace("__DATA__", payload)
+    devices = "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted((_ASSETS / "devices").glob("*.js"))
+    )
+    html = html.replace("__DEVICES__", devices).replace("__ART__", json.dumps(art))
+    return html.replace("__DATA__", payload)
 
 
 def scenes() -> dict[str, Any]:

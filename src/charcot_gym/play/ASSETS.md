@@ -27,3 +27,11 @@ Each file in `scenes/` is one room, and a task plays in the room named after its
 - `spots`: for each station of `stage.py`, the tile where a trainer stands to use it, the way the
   trainer faces and the name of the thing used. `verifier` is where the case is handed in, and
   a station the room does not declare is used at `terminal`.
+
+## Devices
+
+Each file in `devices/` is one thing a trainer uses, such as the mail tray or the telephone. It
+says which recorded actions it plays, turns each into beats (a walk, a line of dialog, a screen)
+and draws its own screens. An action no device plays is told in the dialog box at `terminal`.
+
+New art is made from a pokeemerald checkout with `scripts/play_art.py`.
