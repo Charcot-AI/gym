@@ -1,0 +1,24 @@
+{
+  "art": "notes_clinic",
+  "free": [
+    "              ",
+    "              ",
+    "           ## ",
+    "   #      ### ",
+    "##############",
+    "  ############",
+    "  ########   #",
+    "  ########   #",
+    " ##########   "
+  ],
+  "door": [6, 8],
+  "leader": [3, 6],
+  "spots": {
+    "verifier": {"at": [4, 6], "face": "left", "name": "leader"},
+    "chart": {"at": [3, 3], "face": "up", "name": "chart shelf"},
+    "bedside": {"at": [2, 4], "face": "up", "name": "patient seat"},
+    "notes": {"at": [11, 5], "face": "down", "name": "notebook"},
+    "desk": {"at": [7, 4], "face": "up", "name": "front desk"},
+    "terminal": {"at": [10, 3], "face": "up", "name": "computer"}
+  }
+}
