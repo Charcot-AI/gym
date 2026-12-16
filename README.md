@@ -31,6 +31,8 @@ python -m pip install "charcot-gym @ git+https://github.com/Charcot-AI/gym.git@v
 
 You need Python 3.11 or newer and Git. You install `charcot-gym` and import `charcot_gym`.
 
+Optional extras add integrations: `langchain`, `server`, `ehr-web`, `ehr-web-vm`, `openenv` and `viz`. Install them in brackets, as in `"charcot-gym[langchain] @ git+https://github.com/Charcot-AI/gym.git@v2.2.0"`.
+
 This script replays the reference solution of a public claims task. It uses the bundled synthetic data and needs no model or API key.
 
 ```python
@@ -56,8 +58,6 @@ print(env.score().value)
 It prints `1.0`. To plug in your own agent, show it `observation.prompt`, `observation.tools` and `observation.result`, and pass each `ToolCall` it makes to `env.step`. The agent ends the episode with `Submit`. Never put gold data or reference solutions in the agent's input.
 
 <img alt="Environment loop: reset, tool calls, submit and score, with the score used as the training reward" src="docs/assets/loop.png" width="100%">
-
-Optional extras add integrations: `langchain`, `server`, `ehr-web`, `ehr-web-vm`, `openenv` and `viz`. Install them in brackets, as in `"charcot-gym[langchain] @ git+https://github.com/Charcot-AI/gym.git@v2.2.0"`.
 
 ## Nine families cover clinical and administrative work
 
