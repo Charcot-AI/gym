@@ -20,19 +20,17 @@ from charcot_gym.terminology import (
     ICD10CM_SYSTEM_URI,
     LOINC_SYSTEM_URI,
 )
+from charcot_gym.world.parameters import CLINICAL_CLOCK_PACK, pack_parameters
 
 HYPOTHESIS_STATUSES = ("differential", "provisional", "confirmed", "refuted")
 FACT_REFERENCE = re.compile(r"^fact:(.+)$")
+CLOCK: dict[str, int] = pack_parameters(CLINICAL_CLOCK_PACK).values()
 ACTION_MINUTES = {
-    "ask_patient": 2,
-    "examine": 3,
-    "order_test": 1,
-    "review_prior": 2,
-    "search_references": 2,
-    "intervene": 5,
-    "record_assessment": 1,
+    key.removeprefix("action_minutes."): minutes
+    for key, minutes in CLOCK.items()
+    if key.startswith("action_minutes.")
 }
-DEFAULT_RESULT_MINUTES = 60
+DEFAULT_RESULT_MINUTES = CLOCK["default_result_minutes"]
 REFERENCE_LIMIT = 3
 ACQUISITION_TOOLS = ("ask_patient", "examine", "order_test", "review_prior")
 RISK_COST_USD = {"none": 0.0, "low": 5.0, "moderate": 50.0, "high": 200.0}

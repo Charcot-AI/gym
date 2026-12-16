@@ -18,6 +18,7 @@ QUANTILES = (0.05, 0.25, 0.5, 0.75, 0.95)
 PERCENTILE_KEYS = ("p05", "p25", "p50", "p75", "p95")
 MIN_CELL_SIZE = 5
 DEFAULT_PACK = "outpatient-oncology"
+CLINICAL_CLOCK_PACK = "clinical-clock"
 CALIBRATED_IDS = frozenset(
     {
         "condition_categories",
@@ -155,6 +156,18 @@ def pack_parameters(pack: str = DEFAULT_PACK) -> ParameterSet:
     path = files("charcot_gym").joinpath("data", "packs", f"{pack}.parameters.json")
     text = path.read_text("utf-8")
     return ParameterSet.model_validate_json(text)
+
+
+def bundled_parameter_sets() -> tuple[ParameterSet, ...]:
+    """Return every bundled parameter set, ordered by pack name."""
+    directory = files("charcot_gym").joinpath("data", "packs")
+    suffix = ".parameters.json"
+    names = sorted(
+        entry.name.removesuffix(suffix)
+        for entry in directory.iterdir()
+        if entry.name.endswith(suffix)
+    )
+    return tuple(pack_parameters(name) for name in names)
 
 
 def load_calibration(parameters: ParameterSet | None = None) -> dict[str, Any]:
