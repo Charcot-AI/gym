@@ -10,6 +10,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, NamedTuple, Protocol
 
 from charcot_gym.grading.state import GradingState
+from charcot_gym.grading.uncertainty import probability_losses
 
 
 class Verdict(NamedTuple):
@@ -84,11 +85,8 @@ def _probability_matcher(metric: str, expected: int, max_loss: float) -> Matcher
     def match(values: Sequence[Any], state: GradingState) -> Verdict:
         if len(values) != 1 or type(values[0]) not in (int, float) or not 0 <= values[0] <= 1:
             return Verdict(False, "expected one probability in [0, 1]")
-        probability = float(values[0])
-        correct = probability if expected else 1 - probability
-        loss = (
-            (probability - expected) ** 2 if metric == "brier" else -math.log(max(correct, 1e-15))
-        )
+        losses = probability_losses(float(values[0]), expected)
+        loss = losses[0] if metric == "brier" else losses[1]
         return Verdict(loss <= max_loss, f"{metric} loss {loss:.6g} (limit {max_loss:.6g})", loss)
 
     return match
