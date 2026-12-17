@@ -13,7 +13,7 @@ from charcot_gym.play.viewer import scenes
 TASKS = {task.id: task for task in load_tasks()}
 ICD = "http://hl7.org/fhir/sid/icd-10-cm"
 CODING = "clinical-coding-hard-public-001"
-SCREENS = {"cards", "codebook", "shelf", "bookpage", "record", "journal"}
+SCREENS = {"lookup", "cards", "codebook", "shelf", "bookpage", "record", "journal"}
 
 
 def played(
@@ -78,7 +78,8 @@ def library_beats(browser: Any, run: Playthrough) -> list[dict[str, Any]]:
             return current.beats.map((beat, n) => {
                 go(n); current.started = performance.now() - 1e5; draw(performance.now());
                 const frame = current.frames[beat.frame];
-                const shown = [beat.words, beat.head, beat.code, beat.note, ...(beat.lines || [])];
+                const shown = [beat.words, beat.head, beat.code, beat.note]
+                    .concat(beat.lines || [], beat.none);
                 return {
                     kind: beat.kind, tool: frame.action?.name, place: frame.place,
                     at: beat.path?.at(-1), words: shown.filter(Boolean).join(" "),
@@ -116,10 +117,11 @@ def test_code_lookups_open_a_drawer_then_the_code_book(browser: Any) -> None:
     kinds = [beat["kind"] for beat in beats]
     words = " | ".join(beat["words"] for beat in beats)
 
-    # Many hits are index cards, a code asked by name ends on its page, no hit stays a sentence.
-    assert kinds[:4] == ["walk", "say", "cards", "cards"]
+    # The request is written first; many hits are cards and a code asked by name ends on its page.
+    assert kinds[:5] == ["walk", "use", "lookup", "wait", "cards"]
+    assert beats[2]["words"] == "ICD-10-CM diabetes"
     assert beats[0]["at"] == scenes()["clinical_coding"]["nooks"]["catalog"]["at"]
-    assert "codebook" in kinds and 'No card for "gout flare".' in words
+    assert "codebook" in kinds and "ICD-10-CM gout flare No card." in words
     assert "ICD-10-CM" in words and "LOINC" in words and "http" not in words
     assert "{" not in words
 
@@ -135,7 +137,11 @@ def test_reference_books_and_old_folders_read_as_paper(browser: Any) -> None:
     books, folders = beats_of(beats, "search_references"), beats_of(beats, "review_prior")
 
     assert {"shelf", "bookpage"} <= {beat["kind"] for beat in books}
-    assert any(beat["words"] == "No book covers it." for beat in books)
+    assert any(beat["words"] == "BOOKS zzzz No book." for beat in books)
+    asked = [
+        n for n, beat in enumerate(beats) if beat["kind"] == "lookup" and "No " not in beat["words"]
+    ]
+    assert asked and all(beats[n + 1]["kind"] == "wait" for n in asked)
     assert "record" in {beat["kind"] for beat in folders}
     assert any("refused" in beat["words"] for beat in folders)
     assert all("{" not in beat["words"] for beat in beats)
@@ -146,11 +152,12 @@ def test_published_findings_are_journals(browser: Any) -> None:
         library_beats(browser, played(TASKS["care_panel-public-001"])), "evidence_search"
     )
 
-    assert [beat["kind"] for beat in beats if beat["kind"] != "walk"][:4] == [
-        "say",
+    assert [beat["kind"] for beat in beats if beat["kind"] != "walk"][:5] == [
+        "use",
+        "lookup",
+        "wait",
         "shelf",
         "shelf",
-        "journal",
     ]
     assert all("{" not in beat["words"] and "doi" not in beat["words"] for beat in beats)
 

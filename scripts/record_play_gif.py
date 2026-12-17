@@ -22,15 +22,32 @@ from charcot_gym.play import reference_playthrough, render_html
 CUTS: list[tuple[str, list[tuple[int, int]]]] = [
     (
         "acute_care-hard-public-001",
-        [(0, 2), (7, 9), (19, 19), (21, 22), (26, 26), (30, 30), (37, 38), (52, 53)],
+        [
+            (0, 2),
+            (7, 9),
+            (15, 17),
+            (22, 22),
+            (24, 24),
+            (26, 27),
+            (31, 33),
+            (35, 37),
+            (39, 41),
+            (65, 68),
+        ],
     ),
-    ("claims-hard-mm-public-001", [(7, 8), (10, 10), (23, 24), (51, 52), (56, 57), (59, 60)]),
-    ("ehr-web-public-001", [(9, 10), (13, 13), (25, 26)]),
+    (
+        "claims-hard-mm-public-001",
+        [(8, 11), (14, 15), (38, 43), (55, 57), (81, 82), (85, 86), (88, 91)],
+    ),
+    ("ehr-web-public-001", [(9, 14), (23, 26)]),
 ]
 FRAME_MS = 50
 # Milliseconds a beat stays on screen once it has finished drawing, by kind.
 HOLD = {
     "enter": 200,
+    "use": 900,
+    "feed": 200,
+    "wait": 600,
     "say": 700,
     "bedside": 700,
     "film": 2600,
@@ -38,7 +55,7 @@ HOLD = {
     "inspect": 2000,
     "result": 2000,
 }
-DEFAULT_HOLD = 1300
+DEFAULT_HOLD = 1000
 END_HOLD = 1500
 
 # The page reads time from animation frames only, so stepping them by hand sets its pace.
@@ -55,11 +72,7 @@ CLOCK = """
   };
 })();
 """
-# The bedside screen types its lines like a dialog box; the page does not count that as drawing.
-BEAT = """(() => {
-  const beat = current.beats[current.beat], typed = beat.kind === "bedside" && !beat.menu;
-  return { kind: beat.kind, drawn: typed ? beat.lines.join("").length * 22 : length(beat) };
-})()"""
+BEAT = "({ kind: current.beats[current.beat].kind, drawn: length(current.beats[current.beat]) })"
 
 
 def record(out: Path, scale: int) -> None:
@@ -94,6 +107,9 @@ def record(out: Path, scale: int) -> None:
                 for beat in range(first, last + 1):
                     if state("current.beat") != beat:
                         state(f"go({beat})")
+                    # Scanned pages decode off the stepped clock; let them finish first.
+                    state("advance(0)")
+                    page.wait_for_timeout(80)
                     now = state(BEAT)
                     if now["kind"] == "walk":
                         while state("current.beat") == beat:
