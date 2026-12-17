@@ -17,6 +17,7 @@ from charcot_gym.env import ToolCall
 from charcot_gym.formats import project_sft_chat
 from charcot_gym.images import image_data_uri, read_task_image
 from charcot_gym.manifest import build_manifest
+from charcot_gym.play import Player, playthrough
 from charcot_gym.runner.episode import run_episode
 from charcot_gym.surfaces.scanned_pages import overlay_identity
 from charcot_gym.task import load_tasks
@@ -189,6 +190,8 @@ def test_asset_oracle_requires_each_exact_png(
     score, trajectory = _solve(task, root)
     assert score == 1.0
     assert replay(task, task.seed, trajectory.to_jsonl(), tasks_dir=root).value == 1.0
+    played = playthrough(task, trajectory, Player(kind="agent", name="oracle"), tasks_dir=root)
+    assert played.score.value == 1.0
     assert _solve(task, root)[1].to_jsonl() == trajectory.to_jsonl()
 
     evidence = task.asset_evidence

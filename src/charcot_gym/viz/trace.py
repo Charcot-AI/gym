@@ -121,7 +121,7 @@ def _lines(path: Path) -> list[str]:
 
 def _lane(root: Path, task: Task, episode: Mapping[str, Any]) -> Lane:
     axis: Axis = "minute" if task.panel is not None or task.case is not None else "step"
-    entries, ends = _read_trajectory(root, episode["trajectory_path"])
+    entries, ends = read_trajectory(root, episode["trajectory_path"])
     steps = [_step(task, index, entry) for index, entry in enumerate(entries, start=1)]
     seen: Counter[float] = Counter()
     actions = []
@@ -148,9 +148,10 @@ def _lane(root: Path, task: Task, episode: Mapping[str, Any]) -> Lane:
     )
 
 
-def _read_trajectory(
+def read_trajectory(
     root: Path, relative: Any
 ) -> tuple[list[Mapping[str, Any]], list[tuple[int, str]]]:
+    """Return the entries and session ends of a trajectory file inside the run directory."""
     if relative is None:
         return [], []
     path = (root / str(relative)).resolve()

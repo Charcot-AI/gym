@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -12,7 +13,14 @@ import httpx
 from pydantic import ValidationError
 
 from charcot_gym.domain.access import AccessPolicies, RefusalReason
-from charcot_gym.env import ClinicalEnv, InvalidSubmitBatch, Observation, Submit, ToolCall
+from charcot_gym.env import (
+    ClinicalEnv,
+    InvalidSubmitBatch,
+    Observation,
+    StepResult,
+    Submit,
+    ToolCall,
+)
 from charcot_gym.grading import Score
 from charcot_gym.images import ASSET_PNG_SHA256
 from charcot_gym.images import image_data_uri as _image_data_uri
@@ -94,8 +102,14 @@ def run_episode(  # noqa: PLR0913
     attempt: int = 1,
     episode_timeout_s: float = EPISODE_TIMEOUT,
     access_policies: AccessPolicies | None = None,
+    on_event: Callable[[str, dict[str, Any]], None] | None = None,
 ) -> EpisodeResult:
-    """Run one isolated task, scoring termination separately from API errors."""
+    """Run one isolated task, scoring termination separately from API errors.
+
+    `on_event` follows the episode while it runs: `opened` with the first observation,
+    `thinking` before each model call, `said` with what the model answered, and `step`
+    with each action and the result the environment returned for it.
+    """
     if episode_timeout_s <= 0:
         raise ValueError("episode_timeout_s must be positive")
     started = time.monotonic()
@@ -147,6 +161,26 @@ def run_episode(  # noqa: PLR0913
         validate_native_template(config)
     env = ClinicalEnv([task], access_policies=access_policies, tasks_dir=config.tasks_dir)
     observation = env.reset(task.id, seed=task.seed)
+    if on_event is not None:
+        on_event("opened", {"result": observation.result})
+
+    def step(
+        action: ToolCall | Submit | InvalidSubmitBatch | None,
+        assistant_turn: int | None = None,
+    ) -> StepResult:
+        result = env.step(action, assistant_turn=assistant_turn)
+        if on_event is not None:
+            on_event(
+                "step",
+                {
+                    "action": env.trajectory.entries[-1].action,
+                    "result": result.observation.result,
+                    "info": result.info,
+                    "done": result.done,
+                },
+            )
+        return result
+
     panel = task.panel is not None
     evidence = task.asset_evidence
     track_tool_turns = (
@@ -218,6 +252,8 @@ def run_episode(  # noqa: PLR0913
             if remaining <= 0:
                 raise EpisodeDeadlineError("episode deadline exceeded")
             turns += 1
+            if on_event is not None:
+                on_event("thinking", {"turn": turns})
             response = loop.run(invoke_with_deadline(bound, history, deadline))
             if not isinstance(response, AIMessage):
                 raise TypeError("model did not return an AIMessage")
@@ -258,6 +294,10 @@ def run_episode(  # noqa: PLR0913
             reasoning = [block for block in response.content_blocks if block["type"] == "reasoning"]
             if reasoning:
                 assistant["reasoning"] = reasoning
+            if on_event is not None:
+                on_event(
+                    "said", {"turn": turns, "text": str(response.text), "reasoning": reasoning}
+                )
             if invalid_tool_calls:
                 usage["malformed_tool_calls"] = usage.get("malformed_tool_calls", 0) + len(
                     invalid_tool_calls
@@ -284,7 +324,7 @@ def run_episode(  # noqa: PLR0913
             messages.append(assistant)
             if not tool_calls and not invalid_tool_calls:
                 if panel:
-                    result = env.step(None)
+                    result = step(None)
                     if result.info.get("session_end"):
                         panel_observation = result.observation
                     else:
@@ -294,7 +334,7 @@ def run_episode(  # noqa: PLR0913
                     continue
                 content = response.content if isinstance(response.content, str) else response.text
                 if not content.strip():
-                    result = env.step(None)
+                    result = step(None)
                     correction = "Empty response. Call a tool, or call `submit` to finish."
                     messages.append({"role": "user", "content": correction})
                     history.append(HumanMessage(content=correction))
@@ -308,21 +348,21 @@ def run_episode(  # noqa: PLR0913
                         answer = decoded if isinstance(decoded, dict) else {"response": content}
                     except json.JSONDecodeError:
                         answer = {"response": content}
-                result = env.step(Submit(answer=answer), assistant_turn=turns if evidence else None)
+                result = step(Submit(answer=answer), assistant_turn=turns if evidence else None)
                 break
             recover_malformed = bool(invalid_tool_calls) and not any(
                 call["name"] == "submit" for call in tool_calls
             )
             if recover_malformed:
                 for _ in invalid_tool_calls:
-                    malformed_result = env.step(None)
+                    malformed_result = step(None)
                     if panel and malformed_result.info.get("session_end"):
                         panel_observation = malformed_result.observation
                         break
                     if malformed_result.done:
                         break
             elif invalid_tool_calls:
-                env.step(InvalidSubmitBatch(count=len(invalid_tool_calls)))
+                step(InvalidSubmitBatch(count=len(invalid_tool_calls)))
             for call in tool_calls:
                 if env.done or panel_observation is not None:
                     break
@@ -340,11 +380,11 @@ def run_episode(  # noqa: PLR0913
                             }
                         )
                     except ValidationError:
-                        result = env.step(None)
+                        result = step(None)
                     else:
-                        result = env.step(submit, assistant_turn=turns if evidence else None)
+                        result = step(submit, assistant_turn=turns if evidence else None)
                 else:
-                    result = env.step(
+                    result = step(
                         ToolCall(name=name, arguments=arguments),
                         assistant_turn=turns if track_tool_turns else None,
                     )

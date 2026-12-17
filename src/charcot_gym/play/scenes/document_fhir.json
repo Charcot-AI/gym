@@ -1,0 +1,22 @@
+{
+  "art": "records_archive",
+  "free": [
+    "           ",
+    "           ",
+    " # ###### #",
+    "   # #  # #",
+    " ### #  #  ",
+    "   # #  ###",
+    "   ######  ",
+    "   ####    "
+  ],
+  "door": [5, 7],
+  "leader": [8, 4],
+  "spots": {
+    "verifier": {"at": [8, 5], "face": "up", "name": "leader"},
+    "chart": {"at": [3, 2], "face": "up", "name": "record shelves"},
+    "inbox": {"at": [5, 2], "face": "up", "name": "mail tray"},
+    "library": {"at": [10, 2], "face": "up", "name": "code books"},
+    "terminal": {"at": [7, 2], "face": "up", "name": "computer"}
+  }
+}
