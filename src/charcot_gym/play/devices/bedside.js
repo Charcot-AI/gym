@@ -8,7 +8,7 @@
   const words = v => typeof v === "string" ? v : tell(v);
   const names = v => list(v).map(item => label(words(item))).join(", ");
   const upper = v => label(words(v)).toUpperCase();
-  // Facts carry a citation tag; it is shown as a small note, apart from the sentence.
+  // Facts carry a citation tag; it is kept as a note, apart from the sentence.
   const cited = v => { const m = /^\s*\[fact:([^\]]+)\]\s*/.exec(words(v)); return m ? [words(v).slice(m[0].length), m[1]] : [words(v), ""]; };
   // A reading without its unit, to fit the monitor.
   const figure = v => (/^[\d./]*\d%?/.exec(words(v)) || [words(v).split(" ")[0]])[0];
@@ -93,7 +93,7 @@
   // What was written for an intervention, as a paper slip: the kind of request and the number it was given.
   function slip(request) {
     const [kind, ...rest] = spaced(request).split(" ");
-    return { head: kind.toUpperCase(), rows: [label(rest.join(" ")), ...words(request).split("/").slice(1)].filter(Boolean) };
+    return { head: kind.toUpperCase(), rows: [label(rest.join(" "))].filter(Boolean) };
   }
 
   function plate(x, y, w, h) {
@@ -131,7 +131,6 @@
     }
     let left = Math.floor(elapsed() / PACE.letter);
     beat.lines.forEach((row, n) => { text(beat.menu ? row : row.slice(0, Math.max(0, left)), 12, 120 + n * 16, "light"); left -= row.length; });
-    if (beat.note) text(fit(beat.note, 130), 16, 32, "faint");
     if (beat.menu) {
       box(120, 112, 120, 48);
       MOVES.forEach((move, n) => {

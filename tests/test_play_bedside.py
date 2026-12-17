@@ -112,12 +112,12 @@ def test_patient_answers_and_exam_findings_are_shown_with_their_fact(bedside: An
     # Each move is the choice, what was asked, a pause, then the answer, which brings the new phase.
     moves = [beat for beat in shown if beat["move"] is not None]
     assert [(beat["said"], beat["wait"], beat["state"]["phase"]) for beat in moves] == [
-        ("What will REFERENCE do?", False, "triage"),
-        ("REFERENCE: Any allergies?", False, "triage"),
+        ("What will PROF. OAK do?", False, "triage"),
+        ("PROF. OAK: Any allergies?", False, "triage"),
         ("", True, "triage"),
         ("PATIENT: None known.", False, "history"),
-        ("What will REFERENCE do?", False, "history"),
-        ("REFERENCE examines: skin.", False, "history"),
+        ("What will PROF. OAK do?", False, "history"),
+        ("PROF. OAK examines: skin.", False, "history"),
         ("", True, "history"),
         ("Skin: Cool and pale.", False, "exam"),
     ]
@@ -144,7 +144,7 @@ def test_intervention_shows_only_the_effect_the_environment_reported(bedside: An
     said = [beat["said"] for beat in shown]
     first = said.index("A medication request was written.")
     assert not shown[first]["state"]["over"]
-    assert shown[first]["card"] == {"head": "MEDICATION", "rows": ["Request", "synthetic-1"]}
+    assert shown[first]["card"] == {"head": "MEDICATION", "rows": ["Request"]}
     assert shown[first - 1]["wait"]
     assert said[first + 1].startswith("What will")
     assert "The patient collapsed." in said

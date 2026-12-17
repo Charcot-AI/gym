@@ -4,18 +4,18 @@
   // Milliseconds a written folder takes to slide into its drawer.
   const SLIDE = 900;
   const HIDDEN = new Set(["resourceType", "id", "content", "meta", "text", "identifier"]);
-  const named = key => label(String(key).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase());
+  const titled = key => label(String(key).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase());
   // A few words for any value found on a record.
   const brief = v => {
     if (v == null) return "";
-    if (typeof v === "string") return v.length > 60 && !/\s/.test(v) ? "" : v;
+    if (typeof v === "string") return v.length > 60 && !/\s/.test(v) ? "" : named(v);
     if (typeof v !== "object") return String(v);
     if (Array.isArray(v)) return v.map(brief).filter(Boolean).join(", ");
     if (typeof v.text === "string") return v.text;
     const coding = Array.isArray(v.coding) ? v.coding[0] : null;
     if (coding) return String(coding.display || coding.code || "");
     if (v.concept) return brief(v.concept);
-    if (typeof v.reference === "string") return v.reference;
+    if (typeof v.reference === "string") return named(v.reference);
     if (v.productOrService) return brief(v.productOrService) + (v.quantity ? " \u00d7" + brief(v.quantity) : "");
     if ("value" in v) return [brief(v.value), v.unit || v.currency || ""].filter(Boolean).join(" ");
     if (v.start || v.end) return v.start && v.end ? `${v.start} to ${v.end}` : v.start ? `from ${v.start}` : `until ${v.end}`;
@@ -26,12 +26,12 @@
   };
   const isRecord = v => !!v && typeof v === "object" && !Array.isArray(v);
   const valueOf = record => brief(Object.entries(record).find(([key]) => /^value[A-Z]/.test(key))?.[1]);
-  const titleOf = record => record.description || brief(record.name) || brief(record.code) || brief(record.medication) || record.id || record.resourceType || "Record";
+  const titleOf = record => record.description || brief(record.name) || brief(record.code) || brief(record.medication) || label(called(`${record.resourceType}/${record.id}`).replace(/^the /, ""));
   const spaced = type => String(type || "Record").replace(/([a-z])([A-Z])/g, "$1 $2");
   const typeOf = record => spaced(record.resourceType);
   // What the trainer looks for in a drawer, one short line each.
   const sought = args => Object.entries(args).filter(([key, v]) => !["resource_type", "resource"].includes(key) && brief(v))
-    .map(([key, v]) => key === "id" ? brief(v) : `${named(key)}: ${brief(v)}`);
+    .map(([key, v]) => key === "id" ? label(called(`${args.resource_type}/${v}`)) : `${titled(key)}: ${brief(v)}`);
   const dots = () => "\u2026".repeat(1 + Math.floor(elapsed() / 300) % 3);
   const cabinet = drawer => {
     g.drawImage(IMG.chart_list, 0, 0);
@@ -46,7 +46,7 @@
     text(fit(name, value ? 94 - measure(fit(value, 40)) : 96), x + 2, y);
   };
   const rowsOf = (record, skip = []) => Object.entries(record)
-    .filter(([key]) => !HIDDEN.has(key) && !skip.includes(key)).map(([key, v]) => [named(key), brief(v)]).filter(row => row[1]);
+    .filter(([key]) => !HIDDEN.has(key) && !skip.includes(key)).map(([key, v]) => [titled(key), brief(v)]).filter(row => row[1]);
   // The words of the text documents attached to a record.
   const attached = record => {
     const out = [];
@@ -58,7 +58,12 @@
     return out.join("\n");
   };
   const keyOf = (type, id) => `${type}/${id}`;
-  const keep = (run, record) => { if (isRecord(record) && record.id) (run.memo.records ||= {})[keyOf(record.resourceType, record.id)] = record; };
+  // A record that carries a name is called by it from then on.
+  const keep = (run, record) => {
+    if (!isRecord(record) || !record.id) return;
+    (run.memo.records ||= {})[keyOf(record.resourceType, record.id)] = record;
+    if (brief(record.name)) (run.memo.names ||= {})[keyOf(String(record.resourceType).toLowerCase(), record.id)] = brief(record.name);
+  };
   // One beat per page of lines; each line carries its own ink.
   const pages = (run, kind, head, rows, width, per, extra) => {
     const lines = rows.flatMap(([words, ink]) => wrap(words, width).slice(0, 2).map(line => [line, ink])), all = pagesOf(lines, per);
@@ -81,9 +86,9 @@
       .map(r => brief(r.medication) || brief(r.medicationCodeableConcept)).filter(Boolean);
     const of = Math.max(1, Math.ceil(problems.length / 3), Math.ceil(medicines.length / 2));
     for (let n = 0; n < Math.min(of, SHOWN); n++)
-      add(run, { kind: "summary", head: brief(patient.name) || id, id, born: patient.birthDate || "", gender: patient.gender || "",
+      add(run, { kind: "summary", head: brief(patient.name) || "The patient", born: patient.birthDate || "", gender: patient.gender || "",
         problems: problems.slice(n * 3, n * 3 + 3), medicines: medicines.slice(n * 2, n * 2 + 2), page: n + 1, of,
-        note: [brief(patient.name) || id, ...problems, ...medicines].join(". ") });
+        note: [brief(patient.name) || "The patient", ...problems, ...medicines].join(". ") });
   };
   const open = (run, record) => {
     const words = attached(record);
@@ -108,7 +113,7 @@
         else {
           const changed = [...new Set([...Object.keys(before), ...Object.keys(sheet)])]
             .filter(k => !HIDDEN.has(k) && JSON.stringify(before[k]) !== JSON.stringify(sheet[k]))
-            .flatMap(k => [[`${named(k)}: ${brief(before[k]) || "blank"}`, "faint"], [`now ${brief(sheet[k]) || "blank"}`, "red"]]);
+            .flatMap(k => [[`${titled(k)}: ${brief(before[k]) || "blank"}`, "faint"], [`now ${brief(sheet[k]) || "blank"}`, "red"]]);
           pages(run, "entry", "AMENDED", changed.length ? changed : [["Nothing was changed.", "dark"]], 220, 4,
             { type: typeOf(sheet), id: titleOf(sheet), value: valueOf(sheet), fresh: true });
         }
@@ -121,7 +126,7 @@
       const drawer = spaced(args.resource_type || found?.[0]?.resourceType), terms = sought(args);
       const pulled = { kind: "drawer", drawer, terms, note: [`${drawer} drawer`, ...terms].join(". ") + "." };
       add(run, pulled); add(run, { ...pulled, seeking: true, hold: 1200 });
-      if (!found) { read(run, "entry", "CABINET", tell(result), { type: tool, id: asked }); return; }
+      if (!found) { read(run, "entry", "CABINET", tell(result), { type: label(tool), id: asked }); return; }
       found.forEach(record => keep(run, record));
       if (single) { open(run, single); return; }
       const of = Math.max(1, Math.ceil(found.length / 7));
@@ -181,7 +186,6 @@
         g.fillStyle = "#f8f8f0"; g.fillRect(20, 44, 42, 10);
         g.fillStyle = "#e8c878"; g.fillRect(14, 52, 52, 36); g.fillStyle = "#f8f0d0"; g.fillRect(24, 62, 32, 10);
         wrap(beat.head, 70).slice(0, 2).forEach((line, n) => text(line, 6, 98 + n * 14));
-        if (beat.head !== beat.id) text(fit(beat.id, 70), 6, 128, "faint");
         text(fit([beat.born && `Born ${beat.born}`, beat.gender && label(beat.gender)].filter(Boolean).join(", "), 146), 88, 31);
         beat.problems.forEach((line, n) => text(fit(line, 146), 88, 65 + n * 16));
         beat.medicines.forEach((line, n) => text(fit(line, 146), 88, 129 + n * 16));

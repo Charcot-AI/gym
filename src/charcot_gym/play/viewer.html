@@ -126,12 +126,47 @@ function tell(v) {
   if (v == null) return "Nothing.";
   // Encoded files are named by size; the menu's details show them as recorded.
   if (typeof v === "string" && v.length > 200 && !/\s/.test(v)) return `(${v.length} characters of data)`;
-  if (typeof v !== "object") return String(v);
+  if (typeof v !== "object") return named(v);
   if (Array.isArray(v)) return v.length ? v.map(tell).join(v.every(i => typeof i !== "object") ? ", " : "\n") : "None.";
   const keys = Object.keys(v);
   if (keys.length === 2 && "start" in v && "end" in v) return `${v.start} to ${v.end}`;
-  return keys.map(k => `${label(k)}: ${tell(v[k]).replace(/\n/g, "; ")}`).join(". ") + ".";
+  return keys.map(k => typeof v[k] === "string" && /_id$/.test(k) ? `${label(k.slice(0, -3))}: ${called(`${k.slice(0, -3)}/${v[k]}`)}`
+    : `${label(k)}: ${tell(v[k]).replace(/\n/g, "; ")}`).join(". ") + ".";
 }
+// ---------- names ----------
+// The screen speaks in the words of the game: a record is called by what it is, never by its recorded id,
+// and a tool by what the trainer does with it. The menu's details keep both as recorded.
+const NOUNS = { patient: "the patient", encounter: "this visit", claim: "the claim", document: "the document",
+  documentreference: "the document", evidence: "a journal article", servicerequest: "the order",
+  medicationrequest: "the prescription", event: "the message", attachment: "the attachment" };
+// The run whose frame is being told, for the names its records were given.
+let telling = null;
+function called(ref) {
+  const [type, id = ""] = String(ref).split("/"), kind = type.replace(/_/g, "").toLowerCase();
+  const known = telling?.memo.names?.[`${kind}/${id}`];
+  if (known) return known;
+  // What an id says besides its kind and its place in a split.
+  const words = id.split("-").filter(w => w.length > 1 && w !== kind && !/^(\d+|public|private|hard|standard|claims)$/.test(w));
+  if (kind === "coverage") return ["the", ...words, "plan card"].join(" ");
+  if (kind === "organization" && words[0] === "healthplan") return [...words.slice(1), "health plan"].join(" ").toUpperCase();
+  if (kind === "organization" && words[0] === "provider") return "the clinic";
+  return NOUNS[kind] || `the ${type.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()}`;
+}
+// A sentence with every "Kind/id" in it called by name.
+const named = s => String(s).replace(/\b[A-Z][A-Za-z]+\/[A-Za-z0-9.]*[-\d][A-Za-z0-9.-]*/g, called);
+const VERBS = {
+  fhir_search: "search the chart", fhir_read: "pull a record", fhir_create: "file a record", fhir_update: "amend a record",
+  inbox_list: "check the mail", inbox_get: "read a letter", inbox_attachment_get: "open an attachment",
+  portal_eligibility: "ask about coverage", portal_prior_auth: "ask about approvals", portal_fee_schedule: "ask the fee",
+  portal_claim_status: "ask about a claim", portal_plan_rules: "ask the plan rules", healthplan_rules: "read the plan rules",
+  order_test: "order a test", wait: "wait", sleep_until_next_event: "rest until called",
+  ask_patient: "ask the patient", examine: "examine the patient", intervene: "treat the patient", clinical_score: "work out a score",
+  record_assessment: "write the assessment", memory_write: "write a memo", memory_read: "read the memos",
+  ask_clinician: "ask the clinician", reply: "answer a message",
+  terminology_search: "look up a code", search_references: "find a book", review_prior: "review old records", evidence_search: "search the journals",
+  select_patient: "open a chart", click: "click", fill: "type", goto: "go to a page", scroll: "scroll", screenshot: "look at the screen",
+};
+const verb = name => VERBS[name] || `use ${label(name).toLowerCase()}`;
 // ---------- rooms ----------
 const roomOf = family => DATA.scenes[family] || DATA.scenes.office;
 function route(room, from, to) {
@@ -193,14 +228,14 @@ function say(run, who, words, extra = {}, most = SHOWN + 1) {
 }
 // Every tool call is shown in three parts, so a small action is not over in one screen: the trainer
 // turns to the station, what was asked is shown, and the answer comes after a wait.
-const turnTo = (run, place, tool) => add(run, { kind: "use", hold: 1300, note: `${run.room.spots[place].name}: ${tool}` });
+const turnTo = (run, place, tool) => add(run, { kind: "use", hold: 1300, note: tool });
 const awaits = (run, extra = {}) => add(run, { kind: "wait", hold: 1200, ...extra });
 function read(run, kind, head, body, extra = {}) {
   const all = pagesOf(wrap(body, kind === "letter" ? 216 : 220), kind === "letter" ? 8 : 4);
   all.slice(0, SHOWN).forEach((lines, n) => add(run, { kind, head, lines, page: n + 1, of: all.length, ...extra }));
 }
 function pushFrame(run, frame) {
-  run.frames.push(frame); run.thinking = false;
+  run.frames.push(frame); run.thinking = false; telling = run;
   const action = frame.action, result = frame.result;
   if (!action) {
     add(run, { kind: "enter" }); walk(run, "verifier");
@@ -220,16 +255,16 @@ function pushFrame(run, frame) {
   }
   // A refused call can carry arguments of any shape.
   const args = action.arguments && typeof action.arguments === "object" ? action.arguments : {};
-  const asked = tell(Object.values(args)), named = action.name ?? action.type, tool = typeof named === "string" && named ? label(named) : "an action";
+  const asked = tell(Object.values(args)), named = action.name ?? action.type, tool = typeof named === "string" && named ? verb(named) : "act";
   const device = DEVICES.find(d => d.handles(frame));
   const place = device && run.room.spots[device.name] ? device.name : "terminal";
   walk(run, place); run.used[run.frames.length - 1] = place; turnTo(run, place, tool);
   if (result && typeof result === "object" && !Array.isArray(result) && result.error) {
-    say(run, "", `${run.name} tried ${tool}\u2026`); awaits(run); say(run, "", `It was refused: ${tell(result.error)}`);
+    say(run, "", `${run.name} tried to ${tool}\u2026`); awaits(run); say(run, "", `It was refused: ${tell(result.error)}`);
   } else if (device) {
     device.play(run, frame, { args, asked, tool, result });
   } else {
-    say(run, "", `${run.name} used ${tool} at the ${run.room.spots[place].name}. ${asked === "None." ? "" : asked}`);
+    say(run, "", `${run.name} went to the ${run.room.spots[place].name} to ${tool}. ${asked === "None." ? "" : asked}`);
     awaits(run); say(run, "", tell(result));
   }
   // Any step can move the clock past a result that was due, so it still comes back through its own device.

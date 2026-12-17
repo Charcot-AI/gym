@@ -28,7 +28,7 @@
         if (answers) slip(true); else say(run, "CLINICIAN", tell(result), face);
         return;
       }
-      if (frame.action.name !== "reply") { say(run, "", `${run.name} used ${tool} at the front desk.`); awaits(run); say(run, "", tell(result)); return; }
+      if (frame.action.name !== "reply") { say(run, "", `${run.name} went to the front desk to ${tool}.`); awaits(run); say(run, "", tell(result)); return; }
       // The message being answered arrived in an earlier frame.
       let event = null;
       for (const past of run.frames) for (const item of Array.isArray(past.result?.events) ? past.result.events : [])
@@ -40,7 +40,7 @@
       if (words(event?.text)) say(run, who, event.text, line);
       if (words(args.text)) say(run, run.name, args.text, line);
       if (reason) {
-        const rows = wrap(words(event?.text) || `Message ${tell(args.event_id)}`, 208).slice(0, 4);
+        const rows = wrap(words(event?.text) || "A message", 208).slice(0, 4);
         add(run, { kind: "declined", who, rows, reason: label(reason), lines: [...rows, `Declined: ${label(reason)}`] });
       }
       awaits(run);

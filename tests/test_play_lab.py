@@ -107,7 +107,6 @@ def test_orders_go_out_on_slips_and_come_back_as_sheets(browser: Any, tmp_path: 
         ("A-1", "10:00", False),
         ("B-2", "10:01", False),
     ]
-    assert slips[0]["number"] == "servicerequest-A-1"
     (sheet,) = [beat for beat in built if beat["kind"] == "report"]
     assert (sheet["code"], sheet["fact"], sheet["at"]) == ("A-1", "lab-01", "10:30")
     assert sheet["lines"] == ["Synthetic finding."]

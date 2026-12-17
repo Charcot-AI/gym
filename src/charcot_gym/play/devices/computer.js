@@ -64,7 +64,7 @@
     const words = {
       click: `${me} clicks ${name}.`, left_click: `${me} clicks ${name}.`, double_click: `${me} double-clicks ${name}.`,
       right_click: `${me} right-clicks ${name}.`, fill: `${me} types ${tell(action.text)} in ${name}.`,
-      select_patient: on ? `${me} clicks ${name}.` : `${me} opens the chart of ${tell(action.patient_id)}.`,
+      select_patient: on ? `${me} clicks ${name}.` : `${me} opens the chart of ${called(`patient/${action.patient_id}`)}.`,
       goto: `${me} types the address ${tail(tell(action.path), 190)}.`, type: `${me} types ${tell(action.text)}.`,
       key: `${me} presses ${tell(action.combo)}.`, scroll: `${me} scrolls the page.`, drag: `${me} drags across the screen.`,
       wait: `${me} waits.`, screenshot: `${me} looks at the screen.`,

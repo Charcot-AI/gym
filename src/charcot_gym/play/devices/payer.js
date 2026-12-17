@@ -7,16 +7,16 @@
   const is = v => !!v && typeof v === "object" && !Array.isArray(v);
   // What the trainer asks and what the health plan answers, one short sentence each.
   const CALLS = {
-    portal_eligibility: (a, r) => [some(a.coverage_id) && `Is coverage ${a.coverage_id} active?`,
+    portal_eligibility: (a, r) => [some(a.coverage_id) && `Is ${called(`coverage/${a.coverage_id}`)} active?`,
       [some(r.plan_name) && `${r.plan_name}${some(r.plan_type) ? `, a ${r.plan_type} plan` : ""}.`,
         is(r.active_dates) && span(r.active_dates.start, r.active_dates.end) && `Active ${span(r.active_dates.start, r.active_dates.end)}.`]],
-    portal_prior_auth: (a, r) => [some(a.patient_id) && `Any prior approval for ${a.patient_id}?`,
+    portal_prior_auth: (a, r) => [some(a.patient_id) && `Any prior approval for ${called(`patient/${a.patient_id}`)}?`,
       !Array.isArray(r.authorizations) ? [] : !r.authorizations.length ? ["None on file."] : r.authorizations.filter(is).flatMap(auth => [
         `${auth.reference ?? "One"} is ${auth.status ?? "on file"}${some(auth.authorized_units) ? ` for ${auth.authorized_units} units` : ""}.`,
         span(auth.valid_from, auth.valid_to) && `Valid ${span(auth.valid_from, auth.valid_to)}.`])],
     portal_fee_schedule: (a, r) => [some(a.code) && `What is the fee for ${a.code}${some(a.date_of_service) ? ` on ${a.date_of_service}` : ""}?`,
       [some(r.price) && `The fee is ${r.price}.`, span(r.effective_from, r.effective_to) && `In effect ${span(r.effective_from, r.effective_to)}.`]],
-    portal_claim_status: (a, r) => [some(a.claim_id) && `How is claim ${a.claim_id} doing?`,
+    portal_claim_status: (a, r) => [some(a.claim_id) && "How is the claim doing?",
       [some(r.status) && `It is ${r.status}.`, some(r.outcome) && `Outcome: ${r.outcome}.`]],
   };
   // The sections of a rule booklet, each a list of short lines.

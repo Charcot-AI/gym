@@ -57,7 +57,7 @@
           const head = words(got.key) || key || "Memo";
           if (got.text == null) sheets("memo", head, [], { empty: "No memo", lines: ["No memo is kept under that name."] });
           else sheets("memo", head, plain(tell(got.text)));
-        } else read(run, "letter", tool, tell(result));
+        } else read(run, "letter", label(tool), tell(result));
         return;
       }
       const page = ++memo.pages, head = `ASSESSMENT ${page}`;

@@ -110,8 +110,8 @@
       const flow = FLOWS[frame.action.name];
       goTo(run, frame);
       if (flow) { flow(run, call); return; }
-      ask(run, "desk", call.tool, call.asked);
-      read(run, "letter", call.tool, plain(tell(call.result)));
+      ask(run, "desk", label(call.tool), call.asked);
+      read(run, "letter", label(call.tool), plain(tell(call.result)));
     },
     takes: { lookup: beat => beat.none ? 0 : beat.lines.join("").length * PACE.letter },
     screens: {

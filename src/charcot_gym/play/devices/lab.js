@@ -57,7 +57,7 @@
       if (taken === result) lab.out.push({ code, sent });
       say(run, "", `${run.name} fills in a LAB request slip.`);
       add(run, { kind: "request", code, sent, stat, why: wrap(words(args.reason ?? ""), 164).slice(0, 3),
-        number: String(taken.service_request ?? "").split("/").pop(), note: `Lab request for ${code}.` });
+        note: `Lab request for ${code}.` });
       if (stat) say(run, "", `${run.name} rings the LAB: stat, please!`, tray(lab));
       add(run, { kind: "lab_tube", code, stat, note: "" });
       const due = "result_due" in taken ? hour(taken.result_due) : "";
@@ -99,7 +99,6 @@
         text("Test", 16, 31, "blue"); text(fit(beat.code, 164), 60, 31);
         text("Why", 16, 47, "blue"); beat.why.forEach((line, n) => text(line, 60, 47 + n * 16));
         if (beat.sent) { text("Sent", 16, 95, "blue"); text(beat.sent, 60, 95); }
-        text(fit(beat.number, 104), 118, 118, "faint");
       },
       report(beat) {
         g.drawImage(IMG.lab_sheet, 0, 0);
@@ -107,7 +106,6 @@
         text("LAB REPORT", 30, 12, "light"); pageMark(beat, 210, 12);
         beat.lines.forEach((line, n) => text(line, 18, 32 + n * 16));
         text(fit(beat.code, 60), 116, 121, "blue"); text(beat.at, 220 - measure(beat.at), 121);
-        text(fit(beat.fact, 90), 16, 126, "light");
       },
       film(beat) {
         g.drawImage(IMG.lab_film, 0, 0);
@@ -121,7 +119,7 @@
           g.fillStyle = "#506070"; for (let y = 33; y < 80; y += 8) { g.fillRect(87, y, 3, 4); g.fillRect(150, y, 3, 4); }
           text(fit(name, 52), 120 - measure(fit(name, 52)) / 2, 48, "light");
         }
-        text(fit(beat.code, 110), 8, 96, "light"); text(fit(beat.fact, 110), 232 - measure(fit(beat.fact, 110)), 96, "light");
+        text(fit(beat.code, 110), 8, 96, "light");
         beat.lines.forEach((line, n) => text(line, 8, 113 + n * 14));
       },
     },

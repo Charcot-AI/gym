@@ -44,6 +44,8 @@ const text = () => {}, box = () => {}, person = () => {}, letter = () => {};
 const pageMark = () => {}, walk = () => {}, elapsed = () => 9000;
 const add = (run, beat) => run.beats.push(beat);
 const awaits = (run, extra = {}) => add(run, { kind: "wait", ...extra });
+const called = ref => "the " + String(ref).split("/")[0].toLowerCase();
+const named = s => String(s).replace(/\b[A-Z][A-Za-z]+\/[\w.-]*[-\d][\w.-]*/g, called);
 const say = (run, who, words, extra = {}) => add(run, { kind: "say", who, words, ...extra });
 const read = (run, kind, head, body, extra = {}) =>
   pagesOf(wrap(body, 216), 8).slice(0, SHOWN).forEach((lines, n, all) =>
@@ -164,7 +166,7 @@ def test_a_document_read_from_the_cabinet_shows_its_words_not_its_encoding() -> 
     )
 
     assert [beat["kind"] for beat in beats] == ["drawer", "drawer", "letter"]
-    assert beats[0]["terms"] == ["d-1"] and beats[1]["seeking"]
+    assert beats[0]["terms"] == ["The documentreference"] and beats[1]["seeking"]
     assert beats[-1]["head"] == "Clinic note"
     assert "Synthetic patient is well." in words(beats) and encoded not in json.dumps(beats)
 
@@ -282,14 +284,14 @@ def test_documents_come_on_the_paper_of_their_sender() -> None:
         "4 documents in the tray.",
         "By fax. Received 2025-01-02.",
         "By lab interface. Received 2025-01-02.",
-        "Attachment a-1.",
+        "An attachment.",
         "By payer. Received 2025-01-03.",
     ]
     kinds = [beat["kind"] for beat in beats]
     assert kinds[3:6] == ["mail", "feed", "fax"] and beats[4]["takes"] > 0
     clipped = [beat for beat in beats if beat["kind"] == "clips"]
     assert [(beat["clips"], beat["note"]) for beat in clipped] == [
-        (["a-1"], "1 attachment is clipped to it.")
+        (["Attachment"], "1 attachment is clipped to it.")
     ]
 
 
@@ -347,11 +349,11 @@ def test_each_question_to_the_health_plan_is_short_and_answered_in_kind() -> Non
     assert beats[0]["kind"] == "ring" and beats[0]["takes"] > 0
     assert beats[0]["note"] == "TRAINER dials the HEALTH PLAN\u2026"
     assert [beat.get("words", beat["kind"]) for beat in beats[1:]] == [
-        "Is coverage cov-1 active?",
+        "Is the coverage active?",
         "wait",
         "Synthetic Plan, a commercial plan.",
         "Active 2020-01-01 to 2027-12-31.",
-        "Any prior approval for p-1?",
+        "Any prior approval for the patient?",
         "wait",
         "PA-1 is active for 10 units.",
         "Valid 2025-01-01 to 2025-12-31.",
@@ -359,7 +361,7 @@ def test_each_question_to_the_health_plan_is_short_and_answered_in_kind() -> Non
         "wait",
         "The fee is 1.25.",
         "In effect 2025-01-01 to 2025-12-31.",
-        "How is claim claim-1 doing?",
+        "How is the claim doing?",
         "wait",
         "It is denied.",
         "Outcome: error.",

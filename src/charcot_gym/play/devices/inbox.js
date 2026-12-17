@@ -66,16 +66,16 @@
     play(run, frame, { args, asked, tool, result }) {
       const docs = listOf(result);
       if (docs && frame.action.name === "inbox_list") {
-        const looking = { kind: "mail", docs: [], pick: -1, note: typeof args.patient_id === "string" ? `Mail for ${args.patient_id}?` : "Any mail?" };
+        const looking = { kind: "mail", docs: [], pick: -1, note: typeof args.patient_id === "string" ? `Mail for ${called(`patient/${args.patient_id}`)}?` : "Any mail?" };
         add(run, looking); add(run, { ...looking, seeking: true, hold: 1200 });
         run.memo.mail = docs.filter(is);
         add(run, { kind: "mail", docs: run.memo.mail, pick: -1, note: `${docs.length} document${docs.length === 1 ? "" : "s"} in the tray.` });
         return;
       }
       const mail = run.memo.mail || [], pick = mail.findIndex(doc => doc.document_id === args.document_id), doc = mail[pick];
-      const source = doc && doc.source != null ? String(doc.source) : "", head = doc?.title || args.document_id || asked || tool;
+      const source = doc && doc.source != null ? String(doc.source) : "", head = doc?.title || "Document";
       const clipped = frame.action.name === "inbox_attachment_get" && args.attachment_id != null;
-      const note = clipped ? `Attachment ${tell(args.attachment_id)}.`
+      const note = clipped ? "An attachment."
         : [source && `By ${source}.`, doc?.received_at && `Received ${doc.received_at}.`].filter(Boolean).join(" ");
       const kind = paperOf(source);
       add(run, { kind: "mail", docs: mail, pick, note: note || head });
@@ -88,7 +88,7 @@
       const words = [result, result?.content, result?.text].find(v => typeof v === "string") ?? tell(result);
       const all = pagesOf(wrap(words, WIDE[kind]), PER[kind]);
       all.slice(0, SHOWN).forEach((lines, n) => add(run, { kind, head, lines, source, page: n + 1, of: all.length }));
-      const clips = Array.isArray(result?.attachments) ? result.attachments.filter(is).map(a => String(a.title ?? a.attachment_id ?? "Attachment")) : [];
+      const clips = Array.isArray(result?.attachments) ? result.attachments.filter(is).map(a => String(a.title ?? "Attachment")) : [];
       if (clips.length) add(run, { kind: "clips", head, clips, note: `${clips.length} attachment${clips.length === 1 ? " is" : "s are"} clipped to it.` });
     },
     takes: { feed: () => FEED },
@@ -98,7 +98,7 @@
         if (beat.seeking) text(dots(), 122, 10);
         beat.docs.slice(0, 8).forEach((doc, n) => {
           if (n === beat.pick) text("\u25b6", 113, 10 + n * 16, "red");
-          text(fit(doc.title || doc.document_id || "Document", 108), 122, 10 + n * 16);
+          text(fit(doc.title || "Document", 108), 122, 10 + n * 16);
         });
         wrap(beat.note, 96).slice(0, 3).forEach((line, n) => text(line, 6, 106 + n * 16));
       },
