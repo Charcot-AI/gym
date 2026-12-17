@@ -749,7 +749,8 @@ def bands(tasks_dir: Path, results: Path | None, *, models: list[str] | None, ch
             failures.append(f"{path}: band differs")
             continue
         data.pop("band", None)
-        if band is not None:
+        # A panel task file is a full task dump, where a task without a band holds null.
+        if band is not None or path.name == GYM_FILE:
             data["band"] = band
         path.write_text(_serialize(data), encoding="utf-8")
     if failures:
@@ -1574,8 +1575,11 @@ def _write_or_check_panels(  # noqa: PLR0913, PLR0917
             write_panel_dataset(Task.model_validate(task), built / task_id)
         expected = _files(built)
         if not check:
-            shutil.rmtree(directory, ignore_errors=True)
-            shutil.copytree(built, directory)
+            # Only the generated panels are replaced; other files under the directory stay.
+            for panel in sorted(built.iterdir()):
+                shutil.rmtree(directory / panel.name, ignore_errors=True)
+                shutil.copytree(panel, directory / panel.name)
+            return []
     actual = _files(directory) if directory.exists() else {}
     return [
         str(directory.relative_to(base_path) / name)
