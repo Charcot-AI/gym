@@ -14,7 +14,7 @@
   const isObject = v => v && typeof v === "object" && !Array.isArray(v);
   const isPage = v => isObject(v) && (typeof v.a11y === "string" || typeof v.url === "string");
   const short = (words, n = 2) => wrap(String(words), 208).slice(0, n);
-  const pathOf = result => { try { return new URL(result.url).pathname; } catch { return ""; } };
+  const pathOf = result => { try { return new URL(result.url, "http://ehr").pathname; } catch { return ""; } };
   const base = path => String(path).replace(/\/+$/, "").split("/").pop() || String(path);
   function tail(s, width) {
     s = clean(s);
@@ -180,6 +180,14 @@
 
   device({
     name: "computer",
+    // A case that opens on a page is first seen on the monitor, when the trainer logs on.
+    opens(run, frame) {
+      if (!isPage(frame.result)) return false;
+      walk(run, run.room.spots.computer ? "computer" : "terminal");
+      boot(run);
+      show(run, frame.result, null, null, `The screen shows ${titleOf(parts(frame.result)) || "the EHR"}.`);
+      return true;
+    },
     handles(frame) {
       const action = frame.action;
       if (!action) return false;
@@ -189,11 +197,9 @@
       return (!frame.place || frame.place === "terminal") && (CODE.test(name) || FILES.test(name));
     },
     play(run, frame, { args, asked, result }) {
-      const action = frame.action, first = !run.memo.computer;
+      const action = frame.action;
       boot(run);
       if (action.type !== "tool") {
-        if (first && isPage(run.frames[0]?.result) && run.frames.length > 1)
-          show(run, run.frames[0].result, null, null, `The screen shows ${titleOf(parts(run.frames[0].result)) || "the EHR"}.`);
         browse(run, frame);
         return;
       }

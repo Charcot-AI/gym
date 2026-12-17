@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
@@ -385,6 +386,16 @@ class EhrWebEnv:
             step_count=self._step_count,
             error=error,
         )
+
+
+def page_view(observation: EhrObservation) -> dict[str, Any]:
+    """Return what a page shows without its screenshot: address, visible parts and error.
+
+    The address is given inside the application, because the port changes with each episode.
+    """
+    address = urlsplit(observation.url)
+    url = address.path + (f"?{address.query}" if address.query else "")
+    return {"url": url, "a11y": observation.a11y, "error": observation.error}
 
 
 def _safe_error(error: Exception) -> str:
