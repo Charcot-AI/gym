@@ -24,7 +24,20 @@ EVENT_FIELDS = {
     "thinking": {"seq", "run", "type", "turn"},
     "said": {"seq", "run", "type", "turn", "text", "reasoning"},
     "step": {"seq", "run", "type", "frame", "images"},
-    "ended": {"seq", "run", "type", "status", "termination", "error", "score"},
+    "ended": {
+        "seq",
+        "run",
+        "type",
+        "status",
+        "termination",
+        "error",
+        "score",
+        "cost_usd",
+        "usage",
+        "wall_time_s",
+        "turns",
+        "tool_calls",
+    },
     "closed": {"seq", "type"},
 }
 FRAME_FIELDS = {"action", "result", "info", "done", "place", "verb"}
