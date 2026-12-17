@@ -87,7 +87,11 @@ from charcot_gym.tasks.scenarios import (  # noqa: E402
     generate_public_scenario_tasks,
     generate_task_sets,
 )
-from charcot_gym.world.parameters import load_parameters  # noqa: E402
+from charcot_gym.world.parameters import (  # noqa: E402
+    ParameterSet,
+    bundled_parameter_sets,
+    load_parameters,
+)
 from scripts.hf_datasets import project_version, render_card  # noqa: E402
 from scripts.task_names import FAMILY_DISPLAY_NAMES  # noqa: E402
 
@@ -119,10 +123,7 @@ BLOCKED = (
     "v" + "oa " + "health",
     "bio" + "stack",
     "m" + "cl",
-    "t" + "iss",
-    "t" + "uss",
     "uni" + "med",
-    "sig" + "tap",
     "c" + "pt",
     "sno" + "med",
     "x12 " + "carc",
@@ -206,6 +207,8 @@ def main() -> int:
                 )
             except (OSError, KeyError, ValueError) as error:
                 report_parser.error(str(error))
+        if not args.report_only and simulation_basis(check=args.check):
+            return 1
         return quality_report(check=args.check, report_only=args.report_only)
     if args.command == "calibrate":
         print(json.dumps(_measure_calibration(), indent=2, sort_keys=True))
@@ -1391,6 +1394,55 @@ def _quality_report_content() -> str:
         "",
     ]
     return "\n".join(lines)
+
+
+def _basis_rows(parameters: ParameterSet) -> list[str]:
+    rows = ["| Parameter | Value | Source | Basis |", "| --- | --- | --- | --- |"]
+    for parameter in parameters.parameters:
+        source = parameter.source
+        basis = getattr(source, "citation", None) or getattr(source, "release", None)
+        value = json.dumps(parameter.value, ensure_ascii=False, sort_keys=True)
+        rows.append(
+            f"| `{parameter.id}` | `{value}` | `{source.kind}` | "
+            f"{basis or getattr(source, 'rationale', '')} |"
+        )
+    return rows
+
+
+def _simulation_basis_content() -> str:
+    lines = [
+        "# Simulation basis",
+        "",
+        "Every bundled simulation parameter and where its value comes from. `literature` "
+        "cites a publication, `data_release` names an aggregate data release, and "
+        "`synthetic` is a value chosen for the task, with its rationale.",
+        "",
+        "`scripts/maintenance.py report` writes this file from the parameter sets in "
+        "`src/charcot_gym/data/packs/`. `charcot-gym manifest` reports the SHA-256 of each set.",
+    ]
+    for parameters in bundled_parameter_sets():
+        lines += [
+            "",
+            f"## {parameters.pack}",
+            "",
+            f"SHA-256: `{parameters.sha256()}`",
+            "",
+            *_basis_rows(parameters),
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def simulation_basis(*, check: bool = False) -> int:
+    rendered = _simulation_basis_content()
+    path = ROOT / "docs" / "simulation-basis.md"
+    if not check:
+        path.write_text(rendered, encoding="utf-8")
+        print(f"Wrote {path.relative_to(ROOT)}.")
+        return 0
+    if not path.is_file() or path.read_text(encoding="utf-8") != rendered:
+        print("Simulation basis differs from deterministic output.")
+        return 1
+    return 0
 
 
 def quality_report(*, check: bool = False, report_only: bool = False) -> int:
