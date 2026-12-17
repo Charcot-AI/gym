@@ -79,7 +79,8 @@ def test_case_opens_with_the_patient_and_the_reported_vital_signs(bedside: Any) 
     shown = bedside(encounter(OPENING))
 
     said = [beat["said"] for beat in shown]
-    assert "PATIENT: Chest pain for an hour." in said
+    # The complaint is on the note the leader hands over, not spoken at the bed.
+    assert not any("Chest pain" in line for line in said)
     assert "1 prior record is on file." in said
     assert shown[0]["state"] == {"phase": "triage", "vitals": ["BP 90/60", "HR 110"], "over": False}
 

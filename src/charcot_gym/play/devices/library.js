@@ -83,9 +83,9 @@
     if (!found.length) { nothing(run, "records", "FOLDER", folder, "Empty."); return; }
     found.slice(0, 4).forEach((entry, n) => {
       const words = entry && typeof entry === "object" ? entry.text ?? tell(entry) : entry;
-      // A record can open with the tag the trainer cites it by.
-      const [, tag = "", body] = /^\s*\[(?:fact:)?([^\]]+)\]\s*([\s\S]*)$/.exec(String(words)) || [null, "", String(words)];
-      sheets(run, "record", body, 196, 5, { head: folder, tag: plain(tag).toUpperCase(), sheet: `${n + 1} of ${found.length}`, picture: Boolean(entry?.image_ref) });
+      // A record can open with the tag the trainer cites it by; the card shows only what it says.
+      const [, , body] = /^\s*\[(?:fact:)?([^\]]+)\]\s*([\s\S]*)$/.exec(String(words)) || [null, "", String(words)];
+      sheets(run, "record", body, 196, 5, { head: folder, sheet: `${n + 1} of ${found.length}`, picture: Boolean(entry?.image_ref) });
     });
   }
   function evidence(run, { args, result }) {
@@ -163,7 +163,7 @@
         heading(beat, 76, 14, 96, "light");
         rows(beat, 22, 34, "light");
         if (beat.picture) text("A picture is clipped on.", 22, 116, "light");
-        const mark = [beat.tag, beat.of > 1 ? `${beat.page}/${beat.of}` : ""].filter(Boolean).join("  ");
+        const mark = [beat.of > 1 ? `${beat.page}/${beat.of}` : ""].filter(Boolean).join("  ");
         text(mark, 222 - measure(mark), 122, "light");
       },
       // A finding in a journal, with its year and certainty.

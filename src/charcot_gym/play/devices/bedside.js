@@ -37,11 +37,14 @@
   function opens(run, frame) {
     const shown = record(frame.result);
     if (shown.chief_complaint == null && !Object.keys(record(shown.vital_signs)).length) return false;
+    // What the last shift wrote about the patient comes as a note from the leader, not as speech.
+    const note = [shown.chief_complaint, shown.context].filter(v => v != null).map(words).join("\n");
+    if (note) {
+      say(run, "", `The LEADER hands ${run.name} the note from the last shift.`); read(run, "letter", "HANDOFF NOTE", note);
+    }
     walk(run, run.room.spots.bedside ? "bedside" : "terminal");
     const base = { state: reported(run.frames) };
     line(run, base, "", "A PATIENT is waiting.");
-    if (shown.chief_complaint != null) line(run, base, "PATIENT", words(shown.chief_complaint));
-    if (shown.context != null) line(run, base, "", words(shown.context));
     const records = list(shown.prior_records).length;
     if (records) line(run, base, "", `${records} prior record${records === 1 ? " is" : "s are"} on file.`);
     return true;
