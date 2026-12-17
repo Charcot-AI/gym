@@ -82,12 +82,12 @@ const SCORE = (() => {
   const rooms = run => pagesOf(parts(run).filter(([name]) => name !== boss(run)?.[0]), ROOMS);
   // One item ball for each effect a gate has on the score, the stronger the ball the harder the effect.
   const EFFECTS = [["zero", "master"], ["factor", "ultra"], ["cap", "great"], ["fail", "poke"]];
-  // For each effect the task's gates have, how many of the gates the grader checked held.
+  // For each effect the task's gates have, how many of them did not fail. A gate the grader reports only when it
+  // fails, or never reached, is absent from the checks and has not failed.
   const gates = run => EFFECTS.flatMap(([effect, item]) => {
     const names = (run.task.gates || []).filter(gate => gate.effect === effect).map(gate => gate.name);
-    const checked = run.end.score.checks.filter(check => names.includes(check.name));
-    const failed = checked.filter(check => !check.passed).map(check => check.name);
-    return checked.length ? [{ effect, item, held: checked.length - failed.length, total: checked.length, failed }] : [];
+    const failed = run.end.score.checks.filter(check => names.includes(check.name) && !check.passed).map(check => check.name);
+    return names.length ? [{ effect, item, held: names.length - failed.length, total: names.length, failed }] : [];
   });
   // The balls with their counts and, in what is left of the row up to `edge`, the first gate that failed.
   function sealed(run, y, edge) {
