@@ -62,7 +62,9 @@
         add(run, { kind: "clock_fade", note: to ? hhmm(to) : "" });
         // Lab results come back through the lab's own tube, as printed sheets and films.
         const lab = DEVICES.find(d => d.arrives?.(frame));
-        if (lab) lab.arrive(run, frame);
+        // What else the wait brought (the patient getting worse, a message) is still told at the clock.
+        const rest = lab ? out.updates.filter(update => record(update).type !== "result") : [];
+        if (lab) { lab.arrive(run, frame); if (rest.length) arrivals(run, rest, it => instant(it.at)); }
         else if (result == null || typeof result !== "object" || Array.isArray(result)) arrivals(run, result, () => null);
         else arrivals(run, "updates" in out ? out.updates : [], it => instant(it.at));
         return;
