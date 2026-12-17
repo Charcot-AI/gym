@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from test_ehr_web_browser import _require_browser
 from test_runner import FakeModel, assistant_message, model_config
 
+from charcot_gym import cli
 from charcot_gym.ehr_web.env import EhrWebConfig, EhrWebEnv
 from charcot_gym.ehr_web.oracle import oracle_plan, run_oracle
 from charcot_gym.play import load_run
@@ -75,6 +77,7 @@ def test_a_model_completes_a_browser_task_from_the_page_text() -> None:
     kinds = [kind for kind, _ in events]
     assert kinds[0] == "opened" and kinds.count("step") == result.turns
     assert set(events[0][1]["result"]) == {"url", "a11y", "error"}
+    assert events[0][1]["result"]["url"].startswith("/")
     assert events[-1][1]["done"] is True
 
 
@@ -178,3 +181,46 @@ def test_a_browser_task_is_followed_live(tmp_path: Path) -> None:
     assert len(steps) == len(oracle_plan(TASK)) and steps[-1]["frame"]["done"]
     ended = next(event for event in events if event["type"] == "ended")
     assert ended["status"] == "scored" and ended["score"]["passed"]
+
+
+def test_a_batch_that_outlasts_the_deadline_is_not_scored(monkeypatch: Any) -> None:
+    _require_browser()
+    step = EhrWebEnv.step
+
+    def slow_step(env: EhrWebEnv, action: Any) -> Any:
+        time.sleep(4)
+        return step(env, action)
+
+    monkeypatch.setattr(EhrWebEnv, "step", slow_step)
+
+    class Batch(FakeModel):
+        def respond(self, messages: list[Any]) -> AIMessage:
+            return assistant_message(
+                reference_calls(), cost=0.01, provider=None, input_tokens=1, output_tokens=1
+            )
+
+    result = run_episode(TASK, model_config(), model=Batch(), episode_timeout_s=6)
+
+    assert result.status == "errored" and result.error_kind == "episode_deadline"
+    assert result.score is None
+    assert 1 <= len(result.trajectory) < len(reference_calls())
+
+
+def test_eval_cli_browser_actions_override_the_model_config(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    config_path = tmp_path / "model.json"
+    config_path.write_text('{"model":{"provider":"openrouter","model":"fake"}}')
+    seen: list[str] = []
+
+    def record(tasks: Any, config: Any, **_kwargs: Any) -> dict[str, Any]:
+        seen.append(config.browser_actions)
+        return {}
+
+    monkeypatch.setattr(cli, "evaluate", record)
+    base = ["eval", "--model-config", str(config_path), "--modality", "browser"]
+    base += ["--family", "ehr_web", "--out", str(tmp_path / "run")]
+
+    assert cli.main(base) == 0
+    assert cli.main([*base, "--browser-actions", "pixel"]) == 0
+    assert seen == ["typed", "pixel"]
