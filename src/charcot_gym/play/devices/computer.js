@@ -44,12 +44,12 @@
   const busy = (run, extra) => add(run, { kind: "computer_busy", hold: 1200, ...extra });
   // The way a scroll goes, as a mark on the edge of the page.
   const scrolls = action => action.dy > 0 ? "down" : action.dy < 0 ? "up" : action.dx > 0 ? "right" : action.dx < 0 ? "left" : null;
-  function show(run, result, find, mark, words) {
+  function show(run, result, find, mark, words, extra = {}) {
     const all = parts(result), on = find ? find(all) : null, menu = on && inMenu(on);
     const rows = all.filter(part => part === on || (menu ? inMenu(part) : plain(part, all)));
     const pick = rows.indexOf(on), top = Math.max(0, Math.min(pick - 2, rows.length - ROWS));
     add(run, { kind: "computer_page", title: titleOf(all), path: pathOf(result), rows: rows.slice(top, top + ROWS),
-      pick: pick - top, mark: mark in WAYS || pick >= 0 ? mark : null, lines: short(words), page: 1, of: 1 });
+      pick: pick - top, mark: mark in WAYS || pick >= 0 ? mark : null, lines: short(words), page: 1, of: 1, ...(pick >= 0 ? extra : {}) });
   }
   function browse(run, frame) {
     const action = frame.action, me = run.name, after = frame.result;
@@ -77,7 +77,8 @@
     else if (action.type === "key")
       add(run, { kind: "computer_keys", head, side, caps: tell(action.combo).split("+").map(cap => cap.trim()).filter(Boolean).slice(0, 4), lines: short(words), page: 1, of: 1 });
     else if (action.type === "wait") busy(run, { head, side, lines: short(words) });
-    else show(run, before, find, action.type === "scroll" ? scrolls(action) : "hand", words);
+    // A field is typed into letter by letter, over whatever it held.
+    else show(run, before, find, action.type === "scroll" ? scrolls(action) : "hand", words, action.type === "fill" ? { typed: tell(action.text) } : {});
     if (action.type !== "wait") busy(run, { head, side });
     if (!isPage(after)) { show(run, after, null, null, after == null || after === "" ? "Nothing came back." : tell(after)); return; }
     const shows = `The screen shows ${titleOf(parts(after)) || pathOf(after) || "a new page"}.`;
@@ -195,7 +196,7 @@
   const hand = (x, y) => g.drawImage(IMG.computer_hand, 0, 0, 32, 32, x, y, 32, 32);
   function desk(head, side) {
     g.drawImage(IMG.computer_desk, 0, 0); box(4, 2, 232, 108);
-    text(fit(head, 216 - measure(side)), 14, 6, "blue"); text(side, 226 - measure(side), 6, "faint");
+    text(fit(head, 204 - measure(side)), 14, 6, "blue"); text(side, 226 - measure(side), 6, "faint");
     g.fillStyle = "#d0d0d8"; g.fillRect(12, 22, 216, 1);
   }
   function dark() { g.fillStyle = "#081018"; g.fillRect(0, 0, W, H); g.fillStyle = "#182838"; g.fillRect(4, 4, W - 8, H - 8); }
@@ -249,6 +250,7 @@
     takes: {
       computer_boot: () => 3 * BOOT,
       computer_entry: beat => beat.typed.length * PACE.letter,
+      computer_page: beat => (beat.typed || "").length * PACE.letter,
       computer_keys: () => 2 * PRESS,
       computer_typing: beat => beat.done ? 0 : beat.rows.join("").length * PACE.letter,
       computer_output: beat => beat.rows.length * ROW,
@@ -264,7 +266,8 @@
       },
       computer_page(beat) {
         desk(beat.title || "EHR", tail(beat.path, 100));
-        beat.rows.forEach((row, n) => part(row, 30, 24 + n * 16));
+        beat.rows.forEach((row, n) => part(beat.typed != null && n === beat.pick && row.value !== undefined
+          ? { ...row, value: beat.typed.slice(0, Math.floor(elapsed() / PACE.letter)) } : row, 30, 24 + n * 16));
         if (beat.mark === "hand") hand(2, 12 + beat.pick * 16);
         if (beat.mark === "new") text("\u25b6", 18, 24 + beat.pick * 16, "red");
         if (beat.mark in WAYS) arrow(beat.mark);

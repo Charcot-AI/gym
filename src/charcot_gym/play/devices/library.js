@@ -77,7 +77,10 @@
     });
   }
   function prior(run, { args, result }) {
-    const folder = plain(args.resource_id ?? result?.resource_id ?? "record").toUpperCase(), found = result?.contents;
+    const id = args.resource_id ?? result?.resource_id, listed = run.frames[0]?.result?.prior_records;
+    // A folder goes by what the case said it holds, when it said.
+    const about = Array.isArray(listed) ? listed.find(record => record?.id === id)?.description : null;
+    const folder = plain(typeof about === "string" && about ? about : id ?? "record").toUpperCase(), found = result?.contents;
     ask(run, "records", "FOLDER", folder);
     if (!Array.isArray(found)) { read(run, "letter", folder, plain(tell(result))); return; }
     if (!found.length) { nothing(run, "records", "FOLDER", folder, "Empty."); return; }

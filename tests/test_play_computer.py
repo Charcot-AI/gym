@@ -240,8 +240,11 @@ def test_ehr_steps_show_the_page_and_what_was_clicked_and_typed() -> None:
         assert back["lines"] == [answer]
         assert request["rows"][request["pick"]][was[0]] == was[1]
         assert back["rows"][back["pick"]][now[0]] == now[1]
+        assert request.get("typed") == ("6.7" if "types" in asked else None)
     assert all(len(beat["lines"]) <= 2 and len(beat["rows"]) <= 5 for beat in pages)
     assert sum(beat["kind"] == "computer_boot" for beat in run) == 1
+    # The sign over the trainer says where each small action happens.
+    assert {"click on the pc", "type on the pc"} <= {beat.get("note") for beat in run}
 
 
 def test_a_patient_is_picked_from_the_schedule_and_new_parts_are_pointed_at() -> None:

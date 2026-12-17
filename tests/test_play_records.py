@@ -377,6 +377,7 @@ def test_plan_rules_are_read_as_a_booklet() -> None:
         "fee_schedule": {"J0000": "1.25", "J0001": "2.50"},
         "coverage_rules": {"J0000": ["Z00.00"]},
         "max_units_per_day": {"default": 10},
+        "cms_jw_jz": False,
     }
 
     kept = play(("healthplan_rules", {"healthplan_id": "plan-1"}, rules))
@@ -392,12 +393,13 @@ def test_plan_rules_are_read_as_a_booklet() -> None:
     assert kept[1]["takes"] > 0
     assert [beat["kind"] for beat in spoken[:3]] == ["ring", "say", "booklet_turn"]
     booklet = [beat for beat in kept if beat["kind"] == "booklet"]
-    assert [(beat["head"], beat["section"], beat["lines"]) for beat in booklet] == [
+    assert [(beat["head"], beat["section"], beat["lines"]) for beat in booklet[:4]] == [
         ("Synthetic Plan", "APPROVAL", ["J0000"]),
         ("Synthetic Plan", "FEES", ["J0000  1.25", "J0001  2.50"]),
         ("Synthetic Plan", "COVERED FOR", ["J0000  Z00.00"]),
         ("Synthetic Plan", "DAILY LIMIT", ["default  10"]),
     ]
+    assert "".join(booklet[4]["lines"]) == "Discarded drug amounts reported (JW/JZ): no"
     assert [
         (beat["head"], "".join(beat["lines"])) for beat in spoken if beat["kind"] == "booklet"
     ] == [("Synthetic Plan", "Prior approval is needed for J0000.")]
