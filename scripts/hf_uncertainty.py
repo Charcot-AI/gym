@@ -387,7 +387,7 @@ def push(archive: Path, repo: str) -> None:
             repo_id=repo,
             repo_type="dataset",
             folder_path=folder,
-            delete_patterns=["*.parquet", "README.md"],
+            delete_patterns=[f"{name}/*" for name in (LAB_ROUND, AGENT_ROUND)],
             commit_message="Build synthetic uncertainty dataset",
         )
 
