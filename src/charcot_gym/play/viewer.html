@@ -211,7 +211,7 @@ function pushFrame(run, frame) {
   }
   // A refused call can carry arguments of any shape.
   const args = action.arguments && typeof action.arguments === "object" ? action.arguments : {};
-  const asked = tell(Object.values(args)), tool = action.name ?? action.type ? label(action.name ?? action.type) : "an action";
+  const asked = tell(Object.values(args)), named = action.name ?? action.type, tool = typeof named === "string" && named ? label(named) : "an action";
   const device = DEVICES.find(d => d.handles(frame));
   const place = device && run.room.spots[device.name] ? device.name : "terminal";
   walk(run, place); run.used[run.frames.length - 1] = place;
