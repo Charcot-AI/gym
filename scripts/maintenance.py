@@ -1579,6 +1579,7 @@ def _write_or_check_panels(  # noqa: PLR0913, PLR0917
             for panel in sorted(built.iterdir()):
                 shutil.rmtree(directory / panel.name, ignore_errors=True)
                 shutil.copytree(panel, directory / panel.name)
+            return []
     actual = _files(directory) if directory.exists() else {}
     return [
         str(directory.relative_to(base_path) / name)
