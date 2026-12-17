@@ -41,13 +41,14 @@ langchain = [
     "langchain-openrouter==0.3.0",
 ]
 viz = ["matplotlib>=3.9"]
+csp = ["clinical-state>=0.2,<0.3"]
 
 [project.scripts]
 charcot-gym = "charcot_gym.cli:main"
 
 [dependency-groups]
 dev = [
-    "charcot-gym[langchain,server,viz]",
+    "charcot-gym[csp,langchain,server,viz]",
     "fastapi>=0.115",
     "mypy>=1.13",
     "Pillow==11.3.0",
@@ -66,6 +67,7 @@ include = [
     "src/charcot_gym/**/*.py",
     "src/charcot_gym/data/**/*.json",
     "src/charcot_gym/data/**/*.jsonl.gz",
+    "src/charcot_gym/data/panels/**/*",
     "src/charcot_gym/runner/*.json",
     "src/charcot_gym/tasks/**/*.json",
     "src/charcot_gym/tasks/**/*.png",
@@ -115,7 +117,7 @@ module = "openenv.*"
 follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
-module = ["e2b.*", "daytona.*"]
+module = ["csp.*", "e2b.*", "daytona.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -467,6 +467,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+csp = [
+    { name = "clinical-state" },
+]
 ehr-web = [
     { name = "fastapi" },
     { name = "opentelemetry-api" },
@@ -512,7 +515,7 @@ viz = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "charcot-gym", extra = ["langchain", "server", "viz"] },
+    { name = "charcot-gym", extra = ["csp", "langchain", "server", "viz"] },
     { name = "fastapi" },
     { name = "mypy" },
     { name = "pillow" },
@@ -530,6 +533,7 @@ hf = [
 requires-dist = [
     { name = "charcot-gym", extras = ["ehr-web"], marker = "extra == 'ehr-web-daytona'" },
     { name = "charcot-gym", extras = ["ehr-web"], marker = "extra == 'ehr-web-vm'" },
+    { name = "clinical-state", marker = "extra == 'csp'", specifier = ">=0.2,<0.3" },
     { name = "cryptography", marker = "extra == 'server'", specifier = ">=44" },
     { name = "daytona", marker = "extra == 'ehr-web-daytona'", specifier = "==2.11.0" },
     { name = "e2b", marker = "extra == 'ehr-web-vm'", specifier = "==2.67.1" },
@@ -552,11 +556,11 @@ requires-dist = [
     { name = "uvicorn", marker = "extra == 'ehr-web'", specifier = ">=0.34" },
     { name = "uvicorn", marker = "extra == 'server'", specifier = ">=0.34" },
 ]
-provides-extras = ["server", "ehr-web", "ehr-web-vm", "ehr-web-daytona", "openenv", "langchain", "viz"]
+provides-extras = ["server", "ehr-web", "ehr-web-vm", "ehr-web-daytona", "openenv", "langchain", "viz", "csp"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "charcot-gym", extras = ["langchain", "server", "viz"] },
+    { name = "charcot-gym", extras = ["csp", "langchain", "server", "viz"] },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pillow", specifier = "==11.3.0" },
@@ -724,6 +728,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/45/37/edbf1b0707709013c0cf2e8317e03d97ed29bf4cac709fe328904ae92a38/click-8.5.1.tar.gz", hash = "sha256:9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4", size = 399151, upload-time = "2026-11-06T17:37:01.021Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl", hash = "sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37", size = 126163, upload-time = "2026-11-06T17:36:59.287Z" },
+]
+
+[[package]]
+name = "clinical-state"
+version = "0.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/89/fe/413ca60ac0639878a904dad75269fed1f1f04a511288f9865522eb81cd07/clinical_state-0.2.0.tar.gz", hash = "sha256:50409c87975057a609c8aa512b11007a2106aa6b2ae56513402c7e39c722c1c8", size = 347769, upload-time = "2026-12-16T21:55:13.975Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/40/1b/7a31c5cbe62f5362e443ff271cbd88c092bd04c458bc23641304f6e168ee/clinical_state-0.2.0-py3-none-any.whl", hash = "sha256:824cf142b203b53f76a25b6212757b47e11fbdacd5612dd6aacd3f44e90ba295", size = 33853, upload-time = "2026-12-16T21:55:12.543Z" },
 ]
 
 [[package]]
@@ -3327,7 +3340,7 @@ name = "protobuf-py"
 version = "0.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "protobuf-py-ext", marker = "(platform_machine == 'arm64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'linux') or (platform_machine == 'x86_64' and platform_python_implementation == 'CPython' and sys_platform == 'linux') or (platform_machine == 'AMD64' and platform_python_implementation == 'CPython' and sys_platform == 'win32') or (platform_machine == 'ARM64' and platform_python_implementation == 'CPython' and sys_platform == 'win32')" },
+    { name = "protobuf-py-ext", marker = "platform_machine == 'arm64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin' or (platform_machine == 'aarch64' or platform_machine == 'x86_64') and platform_python_implementation == 'CPython' and sys_platform == 'linux' or (platform_machine == 'AMD64' or platform_machine == 'ARM64') and platform_python_implementation == 'CPython' and sys_platform == 'win32'" },
     { name = "typing-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/71/2a/6a08d3a3ddbfd745f987c5ff22129a979ea74319fbfe5b9d59c7a6730d25/protobuf_py-0.6.0.tar.gz", hash = "sha256:be6b8d84ba54380ca5e5e50f20e4dd42df81c845cf9dc8c021f147d8c516b341", size = 161533, upload-time = "2026-09-30T06:45:41.388Z" }
