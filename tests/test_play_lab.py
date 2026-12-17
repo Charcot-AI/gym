@@ -26,14 +26,15 @@ def tool(name: str, arguments: Any, result: Any, place: str) -> dict[str, Any]:
     }
 
 
-def order(code: str, sent: str, due: str) -> dict[str, Any]:
+def order(code: str, sent: str, due: str, study: str | None = None) -> dict[str, Any]:
     result = {
         "service_request": f"ServiceRequest/servicerequest-{code}",
         "status": "ordered",
         "result_due": f"2030-01-01T{due}:00Z",
         "clock": f"2030-01-01T{sent}:00Z",
     }
-    return tool("order_test", {"code": code, "reason": "Synthetic reason."}, result, "bedside")
+    placed = tool("order_test", {"code": code, "reason": "Synthetic reason."}, result, "bedside")
+    return {**placed, "study": study}
 
 
 def wait(clock: str, *updates: dict[str, Any]) -> dict[str, Any]:
@@ -215,3 +216,52 @@ def test_a_wait_that_brings_a_result_also_tells_what_happened_to_the_patient(
 
     assert [beat for beat in built if beat["kind"] == "report"]
     assert "The patient is drowsy." in spoken(built)
+
+
+def test_each_kind_of_test_goes_to_its_own_ward_and_comes_back_from_it(
+    browser: Any, tmp_path: Path
+) -> None:
+    built = beats(
+        browser,
+        tmp_path,
+        [
+            order("A-1", "10:00", "10:30", "laboratory"),
+            order("B-2", "10:01", "10:30", "imaging"),
+            order("C-3", "10:02", "10:30", "clinical"),
+            order("D-4", "10:03", "10:30", "unheard of"),
+            wait(
+                "10:30",
+                back("C-3", "Synthetic strip.", image_ref="images/ecg.png"),
+                back("A-1", "Synthetic finding."),
+                back("B-2", "Synthetic picture."),
+                back("D-4", "Synthetic answer."),
+            ),
+        ],
+    )
+
+    wards = ["laboratory", "imaging", "clinical", "none"]
+    assert [beat["ward"] for beat in built if beat["kind"] == "request"] == wards
+    assert [beat["ward"] for beat in built if beat["kind"] == "lab_ticket"] == wards
+    came = [(beat["kind"], beat["ward"], beat["code"]) for beat in built if beat.get("down")]
+    came += [
+        (beat["kind"], beat["ward"], beat["code"])
+        for beat in built
+        if beat["kind"] in ("film", "report")
+    ]
+    assert sorted(came) == sorted(
+        [
+            ("lab_tube", "clinical", "C-3"),
+            ("lab_tube", "laboratory", "A-1"),
+            ("lab_tube", "imaging", "B-2"),
+            ("lab_tube", "none", "D-4"),
+            ("film", "clinical", "C-3"),
+            ("report", "laboratory", "A-1"),
+            ("report", "imaging", "B-2"),
+            ("report", "none", "D-4"),
+        ]
+    )
+    said = spoken(built)
+    assert "fills in a LAB request slip." in said
+    assert "fills in an IMAGING request." in said
+    assert "The STUDY machine stops. A result is back!" in said
+    assert "still out" not in said
