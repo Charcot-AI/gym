@@ -135,7 +135,7 @@ const SCORE = (() => {
   }
   // ---------- the blackout ----------
   // Endings the trainer did not choose: the patient died or a limit of the environment stopped the episode.
-  const STOPPED = new Set(["death", "max_steps", "invalid_action_limit", "invalid_actions", "horizon"]);
+  const STOPPED = new Set(["death", "max_steps", "invalid_action_limit", "invalid_actions", "horizon", "timeout"]);
   const ending = run => run.end.termination || run.frames.findLast(frame => frame.info?.termination)?.info.termination;
   // The screen goes black before the leader speaks, with the reason as the environment reported it.
   function blackout(run) {
