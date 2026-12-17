@@ -116,8 +116,8 @@ uv run --group hf python scripts/hf_datasets.py verify --repo charcot-ai/gym --r
 ```
 
 The synthetic uncertainty tasks, model answers and scores go to a separate private dataset,
-built from the `r1-v2` trajectory archive:
+built from the trajectory archive summarized in the paper results:
 
 ```sh
-uv run --group hf python scripts/hf_uncertainty.py push r1-v2-trajectories.tar.zst
+uv run --group hf python scripts/hf_uncertainty.py push ARCHIVE
 ```
