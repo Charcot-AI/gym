@@ -114,3 +114,10 @@ revision with:
 uv run --group hf python scripts/hf_datasets.py push --public
 uv run --group hf python scripts/hf_datasets.py verify --repo charcot-ai/gym --revision v2.0.0
 ```
+
+The synthetic uncertainty tasks, model answers and scores go to a separate private dataset,
+built from the trajectory archive summarized in the paper results:
+
+```sh
+uv run --group hf python scripts/hf_uncertainty.py push ARCHIVE
+```
