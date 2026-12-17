@@ -1354,6 +1354,35 @@ def test_leaderboard_ranks_browser_runs_apart_by_action_mode(tmp_path: Path) -> 
         board(runs["typed"], modality="text", browser_actions="typed")
 
 
+def test_leaderboard_refuses_runs_that_cover_different_tasks(tmp_path: Path) -> None:
+    for model, task_count in (("full", 142), ("sample", 5)):
+        run = tmp_path / model
+        run.mkdir()
+        summary = {
+            "model": f"openai/{model}",
+            "runner_version": "2.2.0",
+            "overall": {"mean_score": 0.5, "pass_rate": 0.5, "errored_count": 0},
+            "families": {"claims": {"mean_score": 0.5, "task_count": task_count}},
+            "split": "public",
+        }
+        submission = {
+            "submitter": "A. Example",
+            "organization": "Example Lab",
+            "submitted": "2026-04-01",
+            "availability": "api",
+        }
+        (run / "summary.json").write_text(json.dumps(summary))
+        (run / "submission.json").write_text(json.dumps(submission))
+
+    with pytest.raises(ValueError, match="'openai/sample' covers different tasks"):
+        build_leaderboard(
+            [tmp_path / "full", tmp_path / "sample"],
+            tmp_path / "out",
+            split="public",
+            updated="2026-04-01",
+        )
+
+
 def test_pass_estimators_and_bootstrap_are_deterministic() -> None:
     assert pass_at_k(5, 2, 1) == 0.4
     assert pass_at_k(5, 2, 2) == 0.7

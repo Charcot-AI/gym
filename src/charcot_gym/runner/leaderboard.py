@@ -100,9 +100,20 @@ def build_leaderboard(  # noqa: PLR0913
         }
     )
     models = []
+    covered: dict[str, Any] | None = None
     for summary, submission, partial, runner_version in summaries:
         if partial and not allow_partial:
             continue
+        tasks = {
+            family: result.get("task_count")
+            for family, result in summary.get("families", {}).items()
+        }
+        if covered is None:
+            covered = tasks
+        elif tasks != covered:
+            raise ValueError(
+                f"run of {summary.get('model')!r} covers different tasks: {tasks} against {covered}"
+            )
         overall = summary.get("overall", {})
         model = str(summary.get("model", ""))
         models.append(
