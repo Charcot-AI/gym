@@ -61,7 +61,7 @@
     play(run, frame, { args, asked, result }) {
       const name = frame.action.name, topic = label(name.replace(/^portal_/, "")), call = { over: "phone", topic };
       if (name === "healthplan_rules") {
-        add(run, { kind: "booklet_cover", head: asked, note: `${run.name} opens the plan booklet by the telephone.` });
+        add(run, { kind: "booklet_cover", head: typeof args.healthplan_id === "string" ? called(`organization/${args.healthplan_id}`) : asked, note: `${run.name} opens the plan booklet by the telephone.` });
         add(run, { kind: "booklet_turn", hold: 300 });
         booklet(run, is(result) && some(result.name) ? result.name : asked, result);
         return;

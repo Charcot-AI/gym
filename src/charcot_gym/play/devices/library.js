@@ -163,7 +163,7 @@
         heading(beat, 76, 14, 96, "light");
         rows(beat, 22, 34, "light");
         if (beat.picture) text("A picture is clipped on.", 22, 116, "light");
-        const mark = [beat.tag, beat.of > 1 ? `${beat.page}/${beat.of}` : ""].filter(Boolean).join("  ");
+        const mark = [beat.of > 1 ? `${beat.page}/${beat.of}` : ""].filter(Boolean).join("  ");
         text(mark, 222 - measure(mark), 122, "light");
       },
       // A finding in a journal, with its year and certainty.
