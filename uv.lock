@@ -461,15 +461,13 @@ name = "charcot-gym"
 version = "2.2.0"
 source = { editable = "." }
 dependencies = [
+    { name = "clinical-state" },
     { name = "fhir-resources" },
     { name = "httpx" },
     { name = "pydantic" },
 ]
 
 [package.optional-dependencies]
-csp = [
-    { name = "clinical-state" },
-]
 ehr-web = [
     { name = "fastapi" },
     { name = "opentelemetry-api" },
@@ -515,7 +513,7 @@ viz = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "charcot-gym", extra = ["csp", "langchain", "server", "viz"] },
+    { name = "charcot-gym", extra = ["langchain", "server", "viz"] },
     { name = "fastapi" },
     { name = "mypy" },
     { name = "pillow" },
@@ -533,7 +531,7 @@ hf = [
 requires-dist = [
     { name = "charcot-gym", extras = ["ehr-web"], marker = "extra == 'ehr-web-daytona'" },
     { name = "charcot-gym", extras = ["ehr-web"], marker = "extra == 'ehr-web-vm'" },
-    { name = "clinical-state", marker = "extra == 'csp'", specifier = ">=0.2,<0.3" },
+    { name = "clinical-state", specifier = ">=0.2,<0.3" },
     { name = "cryptography", marker = "extra == 'server'", specifier = ">=44" },
     { name = "daytona", marker = "extra == 'ehr-web-daytona'", specifier = "==2.11.0" },
     { name = "e2b", marker = "extra == 'ehr-web-vm'", specifier = "==2.67.1" },
@@ -556,11 +554,11 @@ requires-dist = [
     { name = "uvicorn", marker = "extra == 'ehr-web'", specifier = ">=0.34" },
     { name = "uvicorn", marker = "extra == 'server'", specifier = ">=0.34" },
 ]
-provides-extras = ["server", "ehr-web", "ehr-web-vm", "ehr-web-daytona", "openenv", "langchain", "viz", "csp"]
+provides-extras = ["server", "ehr-web", "ehr-web-vm", "ehr-web-daytona", "openenv", "langchain", "viz"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "charcot-gym", extras = ["csp", "langchain", "server", "viz"] },
+    { name = "charcot-gym", extras = ["langchain", "server", "viz"] },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pillow", specifier = "==11.3.0" },

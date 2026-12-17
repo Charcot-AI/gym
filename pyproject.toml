@@ -11,6 +11,7 @@ requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{ name = "Charcot AI" }]
 dependencies = [
+    "clinical-state>=0.2,<0.3",
     "fhir.resources==8.4.0",
     "httpx>=0.27",
     "pydantic>=2",
@@ -41,14 +42,13 @@ langchain = [
     "langchain-openrouter==0.3.0",
 ]
 viz = ["matplotlib>=3.9"]
-csp = ["clinical-state>=0.2,<0.3"]
 
 [project.scripts]
 charcot-gym = "charcot_gym.cli:main"
 
 [dependency-groups]
 dev = [
-    "charcot-gym[csp,langchain,server,viz]",
+    "charcot-gym[langchain,server,viz]",
     "fastapi>=0.115",
     "mypy>=1.13",
     "Pillow==11.3.0",
@@ -67,7 +67,7 @@ include = [
     "src/charcot_gym/**/*.py",
     "src/charcot_gym/data/**/*.json",
     "src/charcot_gym/data/**/*.jsonl.gz",
-    "src/charcot_gym/data/panels/**/*",
+    "src/charcot_gym/tasks/care_panel/**/*",
     "src/charcot_gym/runner/*.json",
     "src/charcot_gym/tasks/**/*.json",
     "src/charcot_gym/tasks/**/*.png",

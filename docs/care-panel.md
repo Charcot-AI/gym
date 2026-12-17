@@ -72,7 +72,9 @@ objectives pass.
 ## Public panels combine varied event types
 
 `maintenance.py tasks` writes 20 generated panels to
-`src/charcot_gym/tasks/care_panel/`. Patients come from ten profiles in
+`src/charcot_gym/tasks/care_panel/`, one
+[dataset directory](#a-panel-is-stored-as-a-clinical-state-protocol-dataset)
+each. Patients come from ten profiles in
 `src/charcot_gym/data/families/care_panel.json`: hypertension, type 2 diabetes,
 heart failure, chronic kidney disease, atrial fibrillation, COPD, asthma,
 pregnancy, depression and stroke. Each patient has RxNorm-coded background
@@ -97,14 +99,12 @@ The tasks use the built-in `care-team` access policy. Physicians and nurses may
 read and write. Patients and caregivers may read and receive message replies.
 Reception may only read. Requesters outside the `care-team` scope are denied.
 
-## Each public panel is also a Clinical State Protocol dataset
+## A panel is stored as a Clinical State Protocol dataset
 
-`maintenance.py tasks` also derives one
+A panel has no task JSON file. `maintenance.py tasks` writes each panel as a
 [Clinical State Protocol](https://github.com/Charcot-AI/clinical-state-protocol)
-dataset from each public panel, under `src/charcot_gym/data/panels/<task id>/`.
-The task JSON stays the default. Gym reads a dataset only when you pass it, and
-that path needs the `csp` extra (`charcot-gym[csp]`, which installs
-`clinical-state`).
+dataset directory, `<tasks root>/care_panel/<task id>/`, and `load_tasks()`
+builds the `Task` from it. A care panel in a task JSON file is refused.
 
 The dataset uses the FHIR R5 profile and holds the chart history:
 
@@ -112,9 +112,8 @@ The dataset uses the FHIR R5 profile and holds the chart history:
   The time is marked `assumed`, because Gym has no record of when the history
   became readable.
 - Each event resource is the next version of its reference, available at the
-  event minute. The converter refuses a panel that changes one resource twice in
-  one minute, or in which an event delivers resources in the minute of an
-  earlier event.
+  event minute. A task whose event times were derived, not recorded, sets
+  `metadata["availability"]` to `"assumed"`, which marks every item.
 - The cut is the end of the horizon, with one coverage line per patient.
   Instants are in UTC.
 - Each event has one sample: a request whose `asOf` is the event minute. Its
@@ -125,22 +124,18 @@ The dataset uses the FHIR R5 profile and holds the chart history:
 limits, requesters, access policy, objectives, gold, the frozen evidence IDs,
 and each event's text, kind, `revokes` and the versions it delivers.
 
-```python
-from charcot_gym import ClinicalEnv
-from charcot_gym.panel_dataset import load_panel_datasets
+The first step of each session records `info["csp"]`: `asOf`, the minute of the
+last delivered event, and `snapshotDigest`, the digest of the protocol Snapshot
+at that cutoff. That Snapshot holds the chart the session could read, apart from
+the agent's own writes and the evidence resources. The cutoff is not the episode
+clock: an event reaches the chart when its session opens, which can be after its
+minute.
 
-datasets = load_panel_datasets()
-env = ClinicalEnv([dataset.task for dataset in datasets], panel_datasets=datasets)
-```
-
-`dataset.task` equals the task loaded from JSON, so observations, trajectories
-and scores do not change. With a dataset, the first step of each session also
-records `info["csp"]`: `asOf`, the minute of the last delivered event, and
-`snapshotDigest`, the digest of the protocol Snapshot at that cutoff. That
-Snapshot holds the chart the session could read, apart from the agent's own
-writes and the evidence resources. The cutoff is not the episode clock: an event
-reaches the chart when its session opens, which can be after its minute.
-`write_panel_dataset(task, directory)` converts any care panel task.
+A cutoff is a minute, so a panel cannot change one resource twice in one minute,
+and an event cannot deliver resources in the minute of an earlier event. Every
+panel resource needs an `id`. `ClinicalEnv.reset` and
+`charcot_gym.panel_dataset.write_panel_dataset(task, directory)` refuse a panel
+that breaks these rules.
 
 ## Evidence records support panel decisions
 
