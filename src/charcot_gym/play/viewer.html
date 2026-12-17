@@ -201,10 +201,17 @@ function pushFrame(run, frame) {
     if (result != null && !DEVICES.some(d => d.opens?.(run, frame))) say(run, "LEADER", tell(result), {}, 8);
     return;
   }
-  if (action.type === "submit") { walk(run, "verifier"); run.used[run.frames.length - 1] = "verifier"; say(run, "", `${run.name} hands the case to the LEADER.`); return; }
+  if (action.type === "submit") {
+    walk(run, "verifier"); run.used[run.frames.length - 1] = "verifier";
+    // An answer in the wrong form is turned away and the episode goes on.
+    const refused = !frame.done && frame.info?.error;
+    say(run, "", refused ? `${run.name} tried to hand the case to the LEADER\u2026` : `${run.name} hands the case to the LEADER.`);
+    if (refused) say(run, "", `It was refused: ${tell(refused)}`);
+    return;
+  }
   // A refused call can carry arguments of any shape.
   const args = action.arguments && typeof action.arguments === "object" ? action.arguments : {};
-  const asked = tell(Object.values(args)), tool = label(action.name);
+  const asked = tell(Object.values(args)), tool = action.name ?? action.type ? label(action.name ?? action.type) : "an action";
   const device = DEVICES.find(d => d.handles(frame));
   const place = device && run.room.spots[device.name] ? device.name : "terminal";
   walk(run, place); run.used[run.frames.length - 1] = place;
