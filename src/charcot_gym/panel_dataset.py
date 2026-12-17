@@ -169,7 +169,11 @@ def require_written_history(task: Task, written: Any) -> None:
     when both hold the same items, marks and coverage.
     """
     built = PanelHistory(task).source
+
+    def text(value: Any) -> str:
+        # The digest tells 1 from 1.0 and ignores key order, so the comparison does the same.
+        return json.dumps(value, sort_keys=True)
+
     for member in ("profile", "cut", "availability", "coverage", "items", "samples"):
-        # The digest tells 1 from 1.0, so the comparison must too.
-        if json.dumps(getattr(written, member)) != json.dumps(getattr(built, member)):
+        if text(getattr(written, member)) != text(getattr(built, member)):
             raise ValueError(f"the {member} of dataset {task.id} differ from its task")

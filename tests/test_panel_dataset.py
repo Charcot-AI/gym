@@ -152,6 +152,17 @@ def test_panel_written_to_a_dataset_loads_as_the_same_task(tmp_path: Path) -> No
     assert _reloaded(task, tmp_path) == task
 
 
+def test_dataset_with_reordered_item_keys_loads_as_the_same_task(tmp_path: Path) -> None:
+    task = panel_task()
+    directory = tmp_path / task.family / task.id
+    write_panel_dataset(task, directory)
+    path = directory / "items" / "items.jsonl"
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    reordered = [dict(reversed(line.items())) for line in lines]
+    path.write_text("".join(json.dumps(line) + "\n" for line in reordered), encoding="utf-8")
+    assert load_tasks(tmp_path) == [task]
+
+
 def test_task_that_declares_assumed_times_marks_every_item(tmp_path: Path) -> None:
     def declare(data: dict[str, Any]) -> None:
         data["metadata"]["availability"] = "assumed"
