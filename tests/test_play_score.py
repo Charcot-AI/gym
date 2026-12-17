@@ -12,6 +12,7 @@ from test_live import follow, oracle_model, public_task
 from charcot_gym import load_tasks
 from charcot_gym.env import INVALID_ACTION_LIMIT
 from charcot_gym.grading import Check, Score
+from charcot_gym.grading.families.clinical_reasoning import GATES
 from charcot_gym.play import (
     Badge,
     Stamp,
@@ -89,6 +90,7 @@ def test_page_carries_the_limits_and_what_the_attempt_spent() -> None:
 
     case = data["cases"][0]
     assert case["task"]["invalid_action_limit"] == INVALID_ACTION_LIMIT
+    assert case["task"]["gates"] == list(GATES)
     assert case["runs"][0]["cost_usd"] == 0.5
     assert case["runs"][0]["usage"] == {"prompt_tokens": 9, "completion_tokens": 3}
     assert "wall_time_s" not in case["runs"][0]
@@ -163,18 +165,75 @@ def test_leader_tells_each_failed_check_in_full(browser_page: Any, tmp_path: Pat
 def test_result_lists_every_component_the_grader_reported(
     browser_page: Any, tmp_path: Path
 ) -> None:
-    played = scored(CLINICAL)
-    assert len(played.score.components) > 4
-    opened(browser_page, tmp_path, render_html([played]))
+    components = {f"part_{n}": n / 10 for n in range(10)}
+    score = Score(value=0.5, passed=False, checks=[], components=components)
+    opened(browser_page, tmp_path, render_html([scored(CLAIMS, score)]))
 
     told = " ".join(told_after_result(browser_page))
 
-    # The board holds four rows; the rest follow on its next page.
-    later = [name for name in played.score.components if name != "gates"][4:]
-    assert later
-    for name in later:
-        assert name.capitalize() in told
+    # The trail holds six rooms; the rest follow on its next page.
+    for name in list(components)[6:]:
+        assert name.capitalize().replace("_", " ") in told
     assert "Model cost" not in told
+    assert browser_page.errors == []
+
+
+def test_result_seals_each_gate_the_grader_checked(browser_page: Any, tmp_path: Path) -> None:
+    played = scored(CLINICAL)
+    checks = [
+        check.model_copy(update={"passed": check.name != "grounded"})
+        for check in played.score.checks
+    ]
+    score = played.score.model_copy(update={"value": 0.0, "passed": False, "checks": checks})
+    html = render_html([scored(CLINICAL, score), scored(CLAIMS)])
+    opened(browser_page, tmp_path, html)
+
+    clinical, claims = (browser_page.evaluate(f"SCORE.seals(RUNS[{n}])") for n in range(2))
+
+    assert [name for name, _ in clinical] == list(GATES)
+    assert [name for name, passed in clinical if not passed] == ["grounded"]
+    # A family whose grader has no gates shows no seals.
+    assert claims == []
+    assert browser_page.errors == []
+
+
+def test_episode_stopped_by_a_limit_goes_black_before_the_inspection(
+    browser_page: Any, tmp_path: Path
+) -> None:
+    played = scored(CLAIMS, Score(value=0.0, passed=False, checks=[]))
+    last = played.frames[-1]
+    stopped = last.model_copy(update={"info": {**last.info, "termination": "max_steps"}})
+    played = played.model_copy(update={"frames": (*played.frames[:-1], stopped)})
+    opened(browser_page, tmp_path, render_html([played, scored(CLAIMS)]))
+
+    kinds = browser_page.evaluate("RUNS[0].beats.map(beat => beat.kind)")
+    black = browser_page.evaluate(
+        "RUNS[0].beats.find(beat => beat.kind === 'score_blackout').lines"
+    )
+
+    assert kinds.index("score_blackout") < kinds.index("inspect")
+    assert black[0] == "Max steps"
+    browser_page.evaluate("enter(RUNS[0])")
+    told = " ".join(told_after_result(browser_page))
+    assert "Ended by" not in told
+    # A case the trainer handed in has no blackout.
+    assert "score_blackout" not in browser_page.evaluate("RUNS[1].beats.map(beat => beat.kind)")
+    assert browser_page.errors == []
+
+
+def test_match_without_a_score_ends_on_the_reported_error(
+    browser_page: Any, tmp_path: Path
+) -> None:
+    opened(browser_page, tmp_path, render_html([scored(CLAIMS)]))
+
+    browser_page.evaluate(
+        "RUNS[0].beats.length = 3;"
+        " endRun(RUNS[0], { status: 'errored', error: 'provider timeout', score: null })"
+    )
+    last = browser_page.evaluate("RUNS[0].beats.at(-1)")
+
+    assert last["kind"] == "score_blackout"
+    assert "provider timeout" in last["lines"]
     assert browser_page.errors == []
 
 
