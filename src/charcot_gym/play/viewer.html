@@ -166,7 +166,7 @@ const VERBS = {
   terminology_search: "look up a code", search_references: "find a book", review_prior: "review old records", evidence_search: "search the journals",
   select_patient: "open a chart", click: "click", fill: "type", goto: "go to a page", scroll: "scroll", screenshot: "look at the screen",
 };
-const verb = name => VERBS[name] || `use ${label(name).toLowerCase()}`;
+const verb = name => (Object.hasOwn(VERBS, name) ? VERBS[name] : `use ${label(name).toLowerCase()}`);
 // ---------- rooms ----------
 const roomOf = family => DATA.scenes[family] || DATA.scenes.office;
 function route(room, from, to) {

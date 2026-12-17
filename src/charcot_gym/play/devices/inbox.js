@@ -75,7 +75,8 @@
       const mail = run.memo.mail || [], pick = mail.findIndex(doc => doc.document_id === args.document_id), doc = mail[pick];
       const source = doc && doc.source != null ? String(doc.source) : "", head = doc?.title || "Document";
       const clipped = frame.action.name === "inbox_attachment_get" && args.attachment_id != null;
-      const note = clipped ? "An attachment."
+      const clip = clipped ? run.memo.clips?.[`${args.document_id}/${args.attachment_id}`] : "";
+      const note = clipped ? (clip ? `Attachment: ${clip}.` : "An attachment.")
         : [source && `By ${source}.`, doc?.received_at && `Received ${doc.received_at}.`].filter(Boolean).join(" ");
       const kind = paperOf(source);
       add(run, { kind: "mail", docs: mail, pick, note: note || head });
@@ -89,6 +90,9 @@
       const all = pagesOf(wrap(words, WIDE[kind]), PER[kind]);
       all.slice(0, SHOWN).forEach((lines, n) => add(run, { kind, head, lines, source, page: n + 1, of: all.length }));
       const clips = Array.isArray(result?.attachments) ? result.attachments.filter(is).map(a => String(a.title ?? "Attachment")) : [];
+      if (clips.length) {
+        result.attachments.filter(is).forEach(a => { if (a.title != null) (run.memo.clips ||= {})[`${args.document_id}/${a.attachment_id}`] = String(a.title); });
+      }
       if (clips.length) add(run, { kind: "clips", head, clips, note: `${clips.length} attachment${clips.length === 1 ? " is" : "s are"} clipped to it.` });
     },
     takes: { feed: () => FEED },
