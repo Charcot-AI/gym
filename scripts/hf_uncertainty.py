@@ -92,7 +92,7 @@ def lab_task_rows(split: str) -> Rows:
         rows.append(
             {
                 "task_id": task_id,
-                "patient_id": task_id,
+                "patient_id": f"lab-patient-{split}-{endpoint}-{task_id[-3:]}",
                 "endpoint": endpoint,
                 "prompt": prompt,
                 "realized": case.realized,
