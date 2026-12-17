@@ -150,7 +150,7 @@ The [asset taxonomy](src/charcot_gym/asset_taxonomy.py) declares the facts and t
 | `category` | Task template | Facts |
 | --- | --- | --- |
 | `lab_report` | FHIR R5 Observation extraction | `reported`; `observations` with `code`, numeric `value`, `unit`, and collection date `effective`; optional `comparator` (`<`, `<=`, `>`, `>=`), `reference_low`, and `reference_high` |
-| `ecg_tracing` | ECG interpretation and optional stabilization | Timezone-aware `recorded_at`; ICD-10-CM `diagnosis` with `system`, `code`, and optional `display`; optional `urgency` with `complaint`, `vital_signs`, an acute-care `intervention` key, and `deadline_minutes` |
+| `ecg_tracing` | FHIR R5 Observation extraction of the measurements printed on the tracing | Same as `lab_report`: `reported` is the recording date and each observation is a printed measurement such as heart rate (LOINC 8867-4, `/min`) or the PR, QRS, QT, and QTc intervals (`ms`) |
 | `imaging_report_or_order` | Structured answer | `reported`, `document_type` (`report` or `order`), `exam`, and `laterality` (`left`, `right`, `bilateral`, or `not_applicable`) |
 | `prescription_discharge_referral` | Structured answer | `reported`, `document_type` (`prescription`, `discharge`, or `referral`), optional ordered `medications` with `drug`, `dose`, `route`, and `frequency`, and optional `referral_specialty` |
 | `imaging_report` | Structured answer | `reported`, `exam`, `laterality` (as above), and `impression` |
@@ -162,7 +162,7 @@ The [asset taxonomy](src/charcot_gym/asset_taxonomy.py) declares the facts and t
 | `exam_request` | Structured answer | `reported`, a nonempty `exams` list in document order, and optional `indication` |
 
 
-An urgency deadline must be at least 6 minutes. Lab values must use LOINC codes and UCUM units. ECG diagnosis coding and all clinical interpretations require clinical review.
+Lab values and ECG measurements must use LOINC codes and UCUM units. An ECG asset carries no diagnosis: the task asks only for what the tracing prints. All clinical interpretations require clinical review.
 
 Staging uses every asset in both bundles. By default each task is hard and has no source level. To stage standard tasks or set source levels, pass the same `--config` JSON file in both passes:
 
@@ -173,7 +173,7 @@ Staging uses every asset in both bundles. By default each task is hard and has n
 }
 ```
 
-Listing the same asset IDs reproduces existing standard task IDs. Urgent ECG assets cannot be staged as standard.
+Listing the same asset IDs reproduces existing standard task IDs.
 
 ### Export and publish
 

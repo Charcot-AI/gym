@@ -7,7 +7,6 @@ from datetime import date
 from typing import Annotated, Any, Literal
 
 from pydantic import (
-    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -16,8 +15,6 @@ from pydantic import (
     create_model,
     model_validator,
 )
-
-from charcot_gym.task import CaseCode
 
 AssetId = Annotated[str, Field(pattern=r"^[0-9a-f]+$")]
 _Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -45,7 +42,7 @@ class _Observation(_Facts):
 
 
 class LabFacts(DocumentFacts):
-    """Reported lab observations in source order."""
+    """Reported observations in source order."""
 
     observations: tuple[_Observation, ...] = Field(min_length=1)
 
@@ -75,33 +72,13 @@ class _CertifiedPeriod(_Facts):
         return self
 
 
-class _Urgency(_Facts):
-    complaint: str = Field(min_length=1)
-    vital_signs: dict[str, str] = Field(min_length=1)
-    intervention: str
-    deadline_minutes: int = Field(ge=6)
-
-
-class ECGFacts(_Facts):
-    """A reviewed ECG interpretation and optional stabilization scenario."""
-
-    recorded_at: AwareDatetime
-    diagnosis: CaseCode
-    urgency: _Urgency | None = None
-
-
 @dataclass(frozen=True)
 class AssetCategoryDefinition:
     """Facts and task template for a category."""
 
-    template: Literal["ecg", "observations", "answer"]
+    template: Literal["observations", "answer"]
     facts: type[_Facts]
     prompt: str = ""
-
-    @property
-    def family(self) -> str:
-        """Return the task family that verifies this template."""
-        return "acute_care" if self.template == "ecg" else "document_fhir"
 
     def validate_facts(self, facts: dict[str, Any]) -> _Facts:
         """Reject missing or malformed facts without exposing their values."""
@@ -128,7 +105,14 @@ _CATEGORIES = {
         "specimen collection date as effectiveDateTime. Include valueQuantity.comparator "
         "only if the result is reported with a bound. Do not copy reference ranges. Submit.",
     ),
-    "ecg_tracing": AssetCategoryDefinition("ecg", ECGFacts),
+    "ecg_tracing": AssetCategoryDefinition(
+        "observations",
+        LabFacts,
+        "Read all pages of the incoming ECG tracing. Record each measurement printed on it "
+        "(heart rate and the PR, QRS, QT, and QTc intervals, when present) as a final FHIR R5 "
+        "Observation for Patient/patient with LOINC, the value and UCUM unit, and the "
+        "recording date as effectiveDateTime. Do not record interpretation statements. Submit.",
+    ),
     "imaging_report_or_order": _answer(
         "ImagingReportOrOrderFacts",
         "document_type (report or order), exam, and laterality "
