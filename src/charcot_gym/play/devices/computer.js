@@ -180,6 +180,8 @@
 
   device({
     name: "computer",
+    // A case that opens on a page is first seen on the monitor, when the trainer logs on.
+    opens: (run, frame) => isPage(frame.result),
     handles(frame) {
       const action = frame.action;
       if (!action) return false;
