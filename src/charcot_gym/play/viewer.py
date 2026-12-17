@@ -189,7 +189,11 @@ def scenes() -> dict[str, Any]:
 def _run(played: Playthrough) -> dict[str, Any]:
     frames = []
     for frame in played.frames:
-        tool = frame.action.get("name") if frame.action and frame.action["type"] == "tool" else None
+        tool = (
+            frame.action.get("name")
+            if frame.action and frame.action.get("type") == "tool"
+            else None
+        )
         frames.append(
             {
                 **frame.model_dump(mode="json"),
