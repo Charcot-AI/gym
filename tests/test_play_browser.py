@@ -101,3 +101,25 @@ def test_details_show_the_move_as_recorded(browser_page: Any, tmp_path: Path) ->
     details = browser_page.locator("#details")
     assert details.is_visible()
     assert json.loads(details.text_content()) == cases[0]["runs"][0]["frames"][0]
+
+
+def test_a_long_list_of_cases_scrolls_under_the_pointer(browser_page: Any, tmp_path: Path) -> None:
+    open_page(browser_page, tmp_path, *(f"claims-hard-mm-public-00{n}" for n in range(1, 7)))
+    screen = browser_page.locator("#screen").bounding_box()
+    scale = screen["width"] / 240
+    browser_page.keyboard.press("z")
+    browser_page.wait_for_function("!town.path && doorAt()", timeout=OPENS_WITHIN)
+    browser_page.keyboard.press("z")
+    browser_page.wait_for_function("town.pick && rows.length", timeout=OPENS_WITHIN)
+    last = browser_page.evaluate("town.pick.lot.runs[5].task.id")
+
+    # The arrow sits at the right edge of the fourth and last row shown.
+    for _ in range(2):
+        browser_page.mouse.click(screen["x"] + 224 * scale, screen["y"] + 142 * scale)
+        browser_page.wait_for_timeout(100)
+    assert browser_page.evaluate("current") is None
+    browser_page.mouse.click(screen["x"] + 100 * scale, screen["y"] + 142 * scale)
+    browser_page.wait_for_function("current", timeout=OPENS_WITHIN)
+
+    assert browser_page.evaluate("current.task.id") == last
+    assert browser_page.errors == []

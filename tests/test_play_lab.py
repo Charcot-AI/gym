@@ -158,3 +158,39 @@ def test_odd_shapes_never_crash_or_invent_fields(browser: Any, tmp_path: Path) -
     assert "undefined" not in said and "NaN" not in said
     assert [beat["kind"] for beat in built].count("request") == 1
     assert [beat["kind"] for beat in built].count("report") == 2
+
+
+def test_a_result_due_while_another_move_passes_time_still_comes_back_as_film(
+    browser: Any, tmp_path: Path
+) -> None:
+    examined = {
+        "clock": "2030-01-01T10:05:00Z",
+        "findings": "Synthetic finding.",
+        "updates": [back("ECG", "[fact:ecg] Synthetic strip.", image_ref="images/ecg.png")],
+    }
+    built = beats(
+        browser,
+        tmp_path,
+        [
+            order("ECG", "10:00", "10:02"),
+            tool("examine", {"systems": ["chest"]}, examined, "bedside"),
+        ],
+    )
+
+    (film,) = [beat for beat in built if beat["kind"] == "film"]
+    assert film["ref"] == "images/ecg.png"
+    assert "One slip is still out." not in spoken(built)
+
+
+def test_a_wait_that_brings_a_result_also_tells_what_happened_to_the_patient(
+    browser: Any, tmp_path: Path
+) -> None:
+    worse = {"type": "event", "at": "2030-01-01T10:30:00Z", "text": "The patient is drowsy."}
+    built = beats(
+        browser,
+        tmp_path,
+        [order("A-1", "10:00", "10:30"), wait("10:30", back("A-1", "Synthetic finding."), worse)],
+    )
+
+    assert [beat for beat in built if beat["kind"] == "report"]
+    assert "The patient is drowsy." in spoken(built)
