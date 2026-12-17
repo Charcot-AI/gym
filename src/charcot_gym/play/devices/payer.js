@@ -24,11 +24,12 @@
     if (!is(rules)) return [["RULES", wrap(typeof rules === "string" ? rules : tell(rules), 98)]];
     const listed = v => Array.isArray(v) && v.every(some) ? v.join(", ") : tell(v);
     const pairs = v => is(v) ? Object.entries(v).map(([k, x]) => `${k}  ${listed(x)}`) : [listed(v)];
+    const other = { cms_jw_jz: "Discarded drug amounts reported (JW/JZ)" }, yes = v => typeof v === "boolean" ? (v ? "yes" : "no") : tell(v);
     const known = { prior_auth_required: "APPROVAL", fee_schedule: "FEES", coverage_rules: "COVERED FOR", max_units_per_day: "DAILY LIMIT" };
     const out = Object.entries(known).filter(([key]) => rules[key] != null)
       .map(([key, name]) => [name, pairs(rules[key]).flatMap(line => wrap(line, 98))]);
     const rest = Object.keys(rules).filter(key => !(key in known) && key !== "name" && key !== "healthplan_id");
-    if (rest.length) out.push(["OTHER RULES", rest.flatMap(key => wrap(`${label(key)}: ${tell(rules[key])}`, 98))]);
+    if (rest.length) out.push(["OTHER RULES", rest.flatMap(key => wrap(`${other[key] ?? label(key)}: ${yes(rules[key])}`, 98))]);
     return out.filter(section => section[1].length);
   };
   const booklet = (run, head, rules) => {

@@ -159,12 +159,12 @@ const VERBS = {
   inbox_list: "check the mail", inbox_get: "read a letter", inbox_attachment_get: "open an attachment",
   portal_eligibility: "ask about coverage", portal_prior_auth: "ask about approvals", portal_fee_schedule: "ask the fee",
   portal_claim_status: "ask about a claim", portal_plan_rules: "ask the plan rules", healthplan_rules: "read the plan rules",
-  order_test: "order a test", wait: "wait", sleep_until_next_event: "rest until called",
+  order_test: "order a test", wait: "wait by the clock", sleep_until_next_event: "rest until called",
   ask_patient: "ask the patient", examine: "examine the patient", intervene: "treat the patient", clinical_score: "work out a score",
   record_assessment: "write the assessment", memory_write: "write a memo", memory_read: "read the memos",
   ask_clinician: "ask the clinician", reply: "answer a message",
   terminology_search: "look up a code", search_references: "find a book", review_prior: "review old records", evidence_search: "search the journals",
-  select_patient: "open a chart", click: "click", fill: "type", goto: "go to a page", scroll: "scroll", screenshot: "look at the screen",
+  select_patient: "open a chart", click: "click on the pc", fill: "type on the pc", goto: "go to a page", scroll: "scroll the page", screenshot: "look at the screen",
 };
 const verb = name => (Object.hasOwn(VERBS, name) ? VERBS[name] : `use ${label(name).toLowerCase()}`);
 // ---------- rooms ----------
@@ -258,7 +258,7 @@ function pushFrame(run, frame) {
   }
   // A refused call can carry arguments of any shape.
   const args = action.arguments && typeof action.arguments === "object" ? action.arguments : {};
-  const asked = tell(Object.values(args)), named = action.name ?? action.type, tool = typeof named === "string" && named ? verb(named) : "act";
+  const asked = tell(Object.values(args)), named = action.name ?? action.type, tool = typeof named !== "string" || !named ? "act" : !action.name && named === "wait" ? "wait at the pc" : verb(named);
   const device = DEVICES.find(d => d.handles(frame));
   const place = device && run.room.spots[device.name] ? device.name : "terminal";
   walk(run, place); run.used[run.frames.length - 1] = place; turnTo(run, place, tool);
