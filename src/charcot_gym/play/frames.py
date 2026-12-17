@@ -43,6 +43,10 @@ class Playthrough(BaseModel):
     player: Player
     frames: tuple[Frame, ...]
     score: Score
+    # What the attempt spent, when the run recorded it.
+    cost_usd: float | None = None
+    usage: dict[str, int] | None = None
+    wall_time_s: float | None = None
 
 
 def playthrough(

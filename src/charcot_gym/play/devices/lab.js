@@ -8,7 +8,11 @@
   // Findings are tagged "[fact:id] words"; the id is what an assessment cites.
   const untag = s => { const tag = /^\s*\[fact:([^\]]*)\]\s*/.exec(s); return tag ? [tag[1], s.slice(tag[0].length)] : ["", s]; };
   const FILMS = {};
-  for (const [ref, src] of Object.entries(DATA.images || {})) { FILMS[ref] = new Image(); FILMS[ref].src = src; }
+  // A live match brings its pictures with the frames, so a film is developed when it is first shown.
+  const filmOf = ref => {
+    if (!FILMS[ref] && DATA.images?.[ref]) { FILMS[ref] = new Image(); FILMS[ref].src = DATA.images[ref]; }
+    return FILMS[ref];
+  };
   const results = frame => (Array.isArray(frame.result?.updates) ? frame.result.updates : [])
     .filter(update => update && typeof update === "object" && update.type === "result");
   const stateOf = run => run.memo.lab ||= { out: [], seen: 0 };
@@ -78,7 +82,7 @@
       film(beat) {
         g.drawImage(IMG.lab_film, 0, 0);
         text("LAB FILM", 8, 2, "light"); text(beat.at, 232 - measure(beat.at), 2, "light");
-        const film = FILMS[beat.ref], name = beat.ref.split("/").pop().replace(/\.\w+$/, "");
+        const film = filmOf(beat.ref), name = beat.ref.split("/").pop().replace(/\.\w+$/, "");
         if (film?.naturalWidth) {
           const k = Math.min(144 / film.naturalWidth, 64 / film.naturalHeight), w = film.naturalWidth * k, h = film.naturalHeight * k;
           g.drawImage(film, 120 - w / 2, 56 - h / 2, w, h);

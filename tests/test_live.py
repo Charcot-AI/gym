@@ -12,7 +12,8 @@ import pytest
 from test_runner import ErrorModel, MultiTurnModel, model_config
 
 from charcot_gym import cli
-from charcot_gym.play import Player, playthrough, render_live_html
+from charcot_gym.env import INVALID_ACTION_LIMIT
+from charcot_gym.play import Player, playthrough, render_live_html, trainer_cards
 from charcot_gym.play.live import LiveLog, play, recorder, serve
 from charcot_gym.runner.evaluation import evaluate
 from charcot_gym.task import Task, load_tasks
@@ -78,6 +79,8 @@ def test_live_events_rebuild_the_replayed_playthrough(family: str, tmp_path: Pat
     ended = next(event for event in events if event["type"] == "ended")
     assert ended["status"] == "scored"
     assert ended["score"] == replayed.score.model_dump(mode="json")
+    assert ended["cost_usd"] == record["cost_usd"] and ended["turns"] == record["turns"]
+    assert events[0]["task"]["invalid_action_limit"] == INVALID_ACTION_LIMIT
     assert "gold" not in events[0]["task"]
     saved = (tmp_path / "events.jsonl").read_text(encoding="utf-8").splitlines()
     assert [json.loads(line) for line in saved] == events
@@ -139,12 +142,13 @@ def test_models_play_at_the_same_time_into_their_own_public_runs(tmp_path: Path)
     log = LiveLog(tmp_path / "events.jsonl")
     configs = {"lab/model-a": model_config("fake"), "lab/model-b": model_config("fake")}
 
-    play([task], configs, tmp_path, log, model=ErrorModel())
+    play([task], configs, tmp_path, log, model=ErrorModel(), catalog=load_tasks())
 
     events = log.after(0)
-    runs = {event["run"] for event in events[:-1]}
+    runs = {event["run"] for event in events[:-2]}
     assert runs == {f"lab/model-a/{task.id}#1", f"lab/model-b/{task.id}#1"}
-    assert events[-1]["type"] == "closed"
+    assert [event["type"] for event in events[-2:]] == ["trainers", "closed"]
+    assert {card["name"] for card in events[-2]["trainers"]} == {"lab/model-a", "lab/model-b"}
     for name in ("lab_model-a", "lab_model-b"):
         assert (tmp_path / name / task.id / "summary.json").is_file()
 
@@ -221,3 +225,57 @@ def test_live_frame_carries_the_pictures_it_names() -> None:
     opened, step = log.after(0)
     assert "images" not in opened
     assert step["images"][reference].startswith("data:image/png;base64,")
+
+
+def run_dir(root: Path, model: str, episodes: list[tuple[str, bool | None]]) -> Path:
+    root.mkdir(parents=True)
+    (root / "summary.json").write_text(json.dumps({"split": "public", "model": model}))
+    seen: dict[str, int] = {}
+    lines = []
+    for task_id, passed in episodes:
+        seen[task_id] = seen.get(task_id, 0) + 1
+        lines.append(
+            json.dumps(
+                {
+                    "task_id": task_id,
+                    "attempt": seen[task_id],
+                    "status": "scored" if passed is not None else "errored",
+                    "passed": passed,
+                    "cost_usd": 0.25,
+                }
+            )
+        )
+    (root / "episodes.jsonl").write_text("\n".join(lines) + "\n")
+    return root
+
+
+def test_stamps_and_badges_count_only_verified_passes(tmp_path: Path) -> None:
+    tasks = load_tasks()
+    tier = [
+        t.id for t in tasks if (t.family, t.difficulty, t.split) == ("acute_care", "hard", "public")
+    ]
+    first, second = tier
+    one = run_dir(tmp_path / "a", "model-a", [(first, True), (first, True), (second, True)])
+    two = run_dir(tmp_path / "b", "model-a", [(second, None)])
+    other = run_dir(tmp_path / "c", "model-b", [(first, False)])
+
+    cards = {card.name: card for card in trainer_cards([one, two, other], tasks)}
+
+    card = cards["model-a"]
+    stamps = {stamp.task_id: stamp for stamp in card.stamps}
+    assert stamps[first].golden and stamps[second].cleared and not stamps[second].golden
+    badge = card.badges[0]
+    assert (badge.family, badge.difficulty, badge.total) == ("acute_care", "hard", 2)
+    assert (badge.cleared, badge.golden, badge.earned, badge.gilded) == (2, 1, True, False)
+    assert (card.attempts, card.cost_usd) == (4, 1.0)
+    assert card.model_dump(mode="json")["badges"][0]["earned"] is True
+    lost = cards["model-b"].badges[0]
+    assert (lost.cleared, lost.earned) == (0, False)
+
+
+def test_private_runs_earn_nothing(tmp_path: Path) -> None:
+    root = run_dir(tmp_path / "p", "model-a", [])
+    (root / "summary.json").write_text(json.dumps({"split": "private", "model": "model-a"}))
+
+    with pytest.raises(ValueError, match="public"):
+        trainer_cards([root], load_tasks())

@@ -99,7 +99,7 @@ def test_wait_tells_the_new_time_what_arrived_and_what_is_due(
     assert "OCT 12 09:56 +44 min Due 10:30 potassium" in lines
     assert "The LAB tube rattles. A result is back!" in lines
     assert "Potassium 6.4." in lines
-    # A result that was due before the clock's time is no longer announced.
+    # A result that was due before the clock's time is not announced again.
     assert "OCT 12 10:56 +60 min" in lines
     assert "Nothing arrived." in lines
 
