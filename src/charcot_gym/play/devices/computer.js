@@ -10,6 +10,7 @@
   // Parts of a page that only hold other parts.
   const HOLDERS = new Set(["nav", "tbody", "table", "div", "main", "form", "ul", "fieldset"]);
   const ROWS = 5, LINES = 8, DISKS = 6;
+  const WAYS = { up: 1, down: 1, left: 1, right: 1 };
 
   const isObject = v => v && typeof v === "object" && !Array.isArray(v);
   const isPage = v => isObject(v) && (typeof v.a11y === "string" || typeof v.url === "string");
@@ -39,12 +40,16 @@
     && (part.name || part.value) && !(part.role === "tr" && all.some(cell => cell.role === "td" && within(cell, part)));
   const titleOf = all => all.find(part => part.role === "h1")?.name || "";
   // The rows of the monitor: the menu of the EHR when the trainer points at it, the page otherwise.
+  // The monitor while the computer works on what was asked.
+  const busy = (run, extra) => add(run, { kind: "computer_busy", hold: 1200, ...extra });
+  // The way a scroll goes, as a mark on the edge of the page.
+  const scrolls = action => action.dy > 0 ? "down" : action.dy < 0 ? "up" : action.dx > 0 ? "right" : action.dx < 0 ? "left" : null;
   function show(run, result, find, mark, words) {
     const all = parts(result), on = find ? find(all) : null, menu = on && inMenu(on);
     const rows = all.filter(part => part === on || (menu ? inMenu(part) : plain(part, all)));
     const pick = rows.indexOf(on), top = Math.max(0, Math.min(pick - 2, rows.length - ROWS));
     add(run, { kind: "computer_page", title: titleOf(all), path: pathOf(result), rows: rows.slice(top, top + ROWS),
-      pick: pick - top, mark: pick < 0 ? null : mark, lines: short(words), page: 1, of: 1 });
+      pick: pick - top, mark: mark in WAYS || pick >= 0 ? mark : null, lines: short(words), page: 1, of: 1 });
   }
   function browse(run, frame) {
     const action = frame.action, me = run.name, after = frame.result;
@@ -64,14 +69,26 @@
       key: `${me} presses ${tell(action.combo)}.`, scroll: `${me} scrolls the page.`, drag: `${me} drags across the screen.`,
       wait: `${me} waits.`, screenshot: `${me} looks at the screen.`,
     }[action.type] || `${me} uses the computer.`;
-    const moved = pathOf(after) !== pathOf(before) || titleOf(parts(after)) !== titleOf(parts(before));
-    // What was typed or ticked shows on the page that came back.
-    const kept = !moved && find && find(parts(after)) && (action.type === "fill" || on?.role === "radio" || on?.role === "checkbox");
-    show(run, kept ? after : before, find, "hand", words);
-    if (moved) { show(run, after, null, null, `The screen shows ${titleOf(parts(after)) || pathOf(after) || "a new page"}.`); return; }
+    const head = titleOf(parts(before)) || "EHR", side = pathOf(before);
+    // The small actions have no part of the page to point at, so each is drawn as what the hands do.
+    if (action.type === "goto" || action.type === "type")
+      add(run, { kind: "computer_entry", head, side, field: action.type === "goto" ? "Address" : "Keyboard",
+        typed: tell(action.type === "goto" ? action.path : action.text), lines: short(words), page: 1, of: 1 });
+    else if (action.type === "key")
+      add(run, { kind: "computer_keys", head, side, caps: tell(action.combo).split("+").map(cap => cap.trim()).filter(Boolean).slice(0, 4), lines: short(words), page: 1, of: 1 });
+    else if (action.type === "wait") busy(run, { head, side, lines: short(words) });
+    else show(run, before, find, action.type === "scroll" ? scrolls(action) : "hand", words);
+    if (action.type !== "wait") busy(run, { head, side });
+    if (!isPage(after)) { show(run, after, null, null, after == null || after === "" ? "Nothing came back." : tell(after)); return; }
+    const shows = `The screen shows ${titleOf(parts(after)) || pathOf(after) || "a new page"}.`;
+    if (pathOf(after) !== pathOf(before) || titleOf(parts(after)) !== titleOf(parts(before))) { show(run, after, null, null, shows); return; }
     const known = new Set(parts(before).map(part => part.id + "\n" + part.name));
-    const seen = parts(after), fresh = seen.find(part => plain(part, seen) && !known.has(part.id + "\n" + part.name));
+    const seen = parts(after), kept = find && find(seen), fresh = seen.find(part => plain(part, seen) && !known.has(part.id + "\n" + part.name));
     if (fresh) show(run, after, all => all.find(part => part.id === fresh.id && part.name === fresh.name), "new", `New on the screen: ${fresh.name}.`);
+    // What was typed or ticked shows on the page that came back.
+    else if (kept?.value !== undefined && action.type === "fill") show(run, after, find, "new", `${name}: ${kept.value}`);
+    else if (kept?.role === "radio" || kept?.role === "checkbox") show(run, after, find, "new", `${name} is ${kept.checked ? "" : "not "}ticked.`);
+    else show(run, after, null, null, shows);
   }
 
   // ---------- the terminal and the disks ----------
@@ -116,15 +133,19 @@
     all.slice(0, SHOWN).forEach((rows, n) => add(run, { kind: "computer_disks", head, rows, pick: n ? -1 : pick,
       lines: short(n ? `${names.length} files in all.` : words), page: n + 1, of: all.length }));
   }
-  const answers = (run, head, names, result) => {
-    if (result != null && result !== "" && result !== true && !written({}, result)) disks(run, head, names, -1, `The computer answers: ${printed(result) || tell(result)}`);
-  };
+  function answers(run, head, names, result) {
+    busy(run, { head, disk: names[0] });
+    const said = result == null || result === "" || result === true ? "" : printed(result) || tell(result);
+    disks(run, head, names, -1, said ? `The computer answers: ${said}` : "Nothing came back.");
+  }
   function files(run, name, args, result) {
     const me = run.name, path = named(args), disk = path ? base(path) : "a file";
     if (LISTS.test(name)) {
       const names = listed(result);
       if (!names) { terminal(run, `${label(name)} ${path}`, result); return; }
-      disks(run, path || "Files", names, -1, names.length ? `${me} looks through ${path || "the files"}.` : `${me} finds no file in ${path || "there"}.`);
+      add(run, { kind: "computer_entry", head: "Files", side: "", field: "Folder", typed: path || "/", lines: short(`${me} looks through ${path || "the files"}.`), page: 1, of: 1 });
+      busy(run, { head: "Files" });
+      disks(run, path || "Files", names, -1, names.length ? `${names.length} file${names.length === 1 ? "" : "s"} in ${path || "there"}.` : `No file in ${path || "there"}.`);
     } else if (ERASES.test(name)) {
       disks(run, "Disk drive", [disk], 0, `${me} erases ${disk}.`); answers(run, "Disk drive", [disk], result);
     } else if (WRITES.test(name)) {
@@ -133,6 +154,7 @@
       disks(run, "Disk drive", [disk], 0, `${me} saves ${disk} to a disk.`); answers(run, "Disk drive", [disk], result);
     } else {
       disks(run, "Disk drive", [disk], 0, `${me} loads ${disk} from its disk.`);
+      busy(run, { head: "Disk drive", disk });
       const body = typeof result === "string" ? result : written({}, result) || printed(result);
       if (body) sheets(run, "computer_sheet", disk, body); else disks(run, "Disk drive", [disk], -1, `${disk} is empty.`);
     }
@@ -140,6 +162,7 @@
   function terminal(run, command, result) {
     const lines = wrap(command.trim() || "?", 200).slice(0, 5), out = printed(result);
     add(run, { kind: "computer_typing", rows: lines, lines: short(`${run.name} types on the keyboard.`), page: 1, of: 1 });
+    busy(run, { rows: lines });
     if (out) sheets(run, "computer_output", fit(lines[0], 200), out);
     else add(run, { kind: "computer_typing", rows: lines, done: true, lines: short("Nothing came back."), page: 1, of: 1 });
   }
@@ -176,10 +199,24 @@
     g.fillStyle = "#d0d0d8"; g.fillRect(12, 22, 216, 1);
   }
   function dark() { g.fillStyle = "#081018"; g.fillRect(0, 0, W, H); g.fillStyle = "#182838"; g.fillRect(4, 4, W - 8, H - 8); }
+  // Three lamps lit one after the other while the computer works.
+  function lamps(x, y, on, off) {
+    const lit = Math.floor(elapsed() / 300) % 3;
+    for (let n = 0; n < 3; n++) { g.fillStyle = n === lit ? on : off; g.fillRect(x + n * 12, y, 6, 6); }
+  }
+  function arrow(way) {
+    const k = Math.floor(elapsed() / 300) % 2 * 2, [x, y] = { up: [222, 30 - k], down: [222, 96 + k], left: [14 - k, 62], right: [224 + k, 62] }[way];
+    g.fillStyle = "#e03828"; g.beginPath();
+    if (way === "up") { g.moveTo(x - 5, y + 6); g.lineTo(x + 5, y + 6); g.lineTo(x, y); }
+    else if (way === "down") { g.moveTo(x - 5, y); g.lineTo(x + 5, y); g.lineTo(x, y + 6); }
+    else if (way === "left") { g.moveTo(x + 6, y - 5); g.lineTo(x + 6, y + 5); g.lineTo(x, y); }
+    else { g.moveTo(x, y - 5); g.lineTo(x, y + 5); g.lineTo(x + 6, y); }
+    g.fill();
+  }
   const mark = beat => beat.of > 1 ? `${beat.page}/${beat.of}` : "";
 
   // Milliseconds between the lines of the boot screen and between the rows of an answer.
-  const BOOT = 450, ROW = 160;
+  const BOOT = 450, ROW = 160, PRESS = 500;
   device({
     name: "computer",
     // A case that opens on a page is first seen on the monitor, when the trainer logs on.
@@ -211,6 +248,8 @@
     },
     takes: {
       computer_boot: () => 3 * BOOT,
+      computer_entry: beat => beat.typed.length * PACE.letter,
+      computer_keys: () => 2 * PRESS,
       computer_typing: beat => beat.done ? 0 : beat.rows.join("").length * PACE.letter,
       computer_output: beat => beat.rows.length * ROW,
     },
@@ -228,7 +267,46 @@
         beat.rows.forEach((row, n) => part(row, 30, 24 + n * 16));
         if (beat.mark === "hand") hand(2, 12 + beat.pick * 16);
         if (beat.mark === "new") text("\u25b6", 18, 24 + beat.pick * 16, "red");
+        if (beat.mark in WAYS) arrow(beat.mark);
         dialog(beat);
+      },
+      // A line typed into a field of the monitor: an address, a folder, or loose keystrokes.
+      computer_entry(beat) {
+        desk(beat.head, tail(beat.side, 100));
+        const typed = beat.typed.slice(0, Math.floor(elapsed() / PACE.letter)), words = tail(typed, 196);
+        text(beat.field, 14, 38, "faint");
+        g.fillStyle = "#909098"; g.fillRect(12, 56, 216, 18); g.fillStyle = "#fff"; g.fillRect(13, 57, 214, 16);
+        text(words, 16, 57);
+        if (Math.floor(now / 300) % 2) { g.fillStyle = "#383838"; g.fillRect(17 + measure(words), 60, 6, 11); }
+        dialog(beat);
+      },
+      // The keys of a shortcut, pressed down together.
+      computer_keys(beat) {
+        desk(beat.head, tail(beat.side, 100));
+        const caps = beat.caps.map(cap => fit(cap, 60)), wide = caps.reduce((sum, cap) => sum + measure(cap) + 22, -8);
+        const down = Math.floor(elapsed() / PRESS) % 2;
+        let x = 120 - wide / 2;
+        for (const cap of caps) {
+          const w = measure(cap) + 14;
+          g.fillStyle = "#383838"; g.fillRect(x, 50, w, 26);
+          g.fillStyle = "#909098"; g.fillRect(x + 1, 51, w - 2, 24);
+          g.fillStyle = "#f8f8f8"; g.fillRect(x + 1, 51 + down * 3, w - 2, 20);
+          text(cap, x + 7, 53 + down * 3);
+          x += w + 8;
+        }
+        dialog(beat);
+      },
+      computer_busy(beat) {
+        if (beat.rows) {
+          dark(); text(">", 10, 8, "light");
+          beat.rows.forEach((line, n) => text(line, 22, 8 + n * 16, "light"));
+          lamps(22, 14 + beat.rows.length * 16, "#f8f8f8", "#405868");
+          return;
+        }
+        desk(beat.head, tail(beat.side || "", 100));
+        if (beat.disk) g.drawImage(IMG.computer_disk, 108, 38);
+        lamps(105, beat.disk ? 72 : 60, "#3050c8", "#d0d0d8");
+        if (beat.lines) dialog(beat);
       },
       computer_disks(beat) {
         desk(beat.head, mark(beat));
