@@ -1,6 +1,8 @@
 // The mail tray: documents that arrive for the trainer, listed like a bag. A scanned page is studied under a
-// magnifier; words come on the paper of their sender: a fax roll, a lab printout or a letter.
+// magnifier; words come on the paper of their sender, fed in blank first: a fax roll, a lab printout or a letter.
 {
+  // Milliseconds a blank sheet takes to come in.
+  const FEED = 1000;
   const is = v => !!v && typeof v === "object" && !Array.isArray(v);
   const listOf = result => Array.isArray(result) ? result : Array.isArray(result?.items) ? result.items : null;
   const paperOf = source => /fax/i.test(source) ? "fax" : /lab|interface/i.test(source) ? "printout" : "mailed";
@@ -12,6 +14,33 @@
     const all = Array.isArray(result?.pages) ? result.pages : Array.isArray(result) ? result : [result];
     return all.length && all.every(picture) ? all : [];
   };
+  const DESK = { fax: "#484858", printout: "#586068", mailed: "#b8a878" };
+  const SHEET = {
+    // Thermal paper torn at the bottom.
+    fax() {
+      g.fillStyle = "#f0f0e4"; g.fillRect(22, 10, 196, 142);
+      g.fillStyle = "#d0d0c4"; g.fillRect(22, 10, 196, 3); g.fillRect(22, 28, 196, 1);
+      for (let x = 22; x < 218; x += 8) { g.fillStyle = "#f0f0e4"; g.beginPath(); g.moveTo(x, 152); g.lineTo(x + 4, 156); g.lineTo(x + 8, 152); g.fill(); }
+    },
+    // Continuous green-bar paper with its feed holes.
+    printout() {
+      g.fillStyle = "#f8f8f0"; g.fillRect(8, 0, 224, H);
+      g.fillStyle = "#d8ecd8"; for (let y = 22; y < H; y += 34) g.fillRect(20, y, 200, 17);
+      g.fillStyle = "#a8b0a8"; for (let y = 4; y < H; y += 10) { g.fillRect(12, y, 3, 3); g.fillRect(225, y, 3, 3); }
+      g.fillStyle = "#c8d0c8"; g.fillRect(19, 0, 1, H); g.fillRect(220, 0, 1, H);
+    },
+    mailed() {
+      g.fillStyle = "#fff8e0"; g.fillRect(6, 4, 228, 152); g.fillStyle = "#d8c898"; g.fillRect(6, 20, 228, 1);
+    },
+  };
+  // The sender's paper with nothing on it yet, "down" pixels short of its place.
+  const blank = (paper, down = 0) => {
+    g.fillStyle = DESK[paper]; g.fillRect(0, 0, W, H);
+    g.save(); g.translate(0, down); SHEET[paper](); g.restore();
+    // The fax machine stays put while its paper rolls out from under it.
+    if (paper === "fax") { g.fillStyle = "#282830"; g.fillRect(12, 0, 216, 12); g.fillStyle = "#787888"; g.fillRect(16, 9, 208, 2); }
+  };
+  const dots = () => "\u2026".repeat(1 + Math.floor(elapsed() / 300) % 3);
   const sheets = {};
   // A page is drawn twice: small as the paper on the desk and larger inside the lens.
   const sheetOf = src => {
@@ -37,6 +66,8 @@
     play(run, frame, { args, asked, tool, result }) {
       const docs = listOf(result);
       if (docs && frame.action.name === "inbox_list") {
+        const looking = { kind: "mail", docs: [], pick: -1, note: typeof args.patient_id === "string" ? `Mail for ${args.patient_id}?` : "Any mail?" };
+        add(run, looking); add(run, { ...looking, seeking: true, hold: 1200 });
         run.memo.mail = docs.filter(is);
         add(run, { kind: "mail", docs: run.memo.mail, pick: -1, note: `${docs.length} document${docs.length === 1 ? "" : "s"} in the tray.` });
         return;
@@ -46,43 +77,52 @@
       const clipped = frame.action.name === "inbox_attachment_get" && args.attachment_id != null;
       const note = clipped ? `Attachment ${tell(args.attachment_id)}.`
         : [source && `By ${source}.`, doc?.received_at && `Received ${doc.received_at}.`].filter(Boolean).join(" ");
-      if (doc) add(run, { kind: "mail", docs: mail, pick, note });
+      const kind = paperOf(source);
+      add(run, { kind: "mail", docs: mail, pick, note: note || head });
+      add(run, { kind: "feed", paper: kind, hold: 400 });
       const scans = scansOf(result);
       if (scans.length) {
         scans.slice(0, SHOWN).forEach((src, n) => add(run, { kind: "scan", hold: 8000, head, src, page: n + 1, of: scans.length, note: `${head}, scanned page ${n + 1}.` }));
         return;
       }
       const words = [result, result?.content, result?.text].find(v => typeof v === "string") ?? tell(result);
-      const kind = paperOf(source), all = pagesOf(wrap(words, WIDE[kind]), PER[kind]);
+      const all = pagesOf(wrap(words, WIDE[kind]), PER[kind]);
       all.slice(0, SHOWN).forEach((lines, n) => add(run, { kind, head, lines, source, page: n + 1, of: all.length }));
-      const more = Array.isArray(result?.attachments) ? result.attachments.length : 0;
-      if (more) say(run, "", `${more} attachment${more === 1 ? " is" : "s are"} clipped to it.`);
+      const clips = Array.isArray(result?.attachments) ? result.attachments.filter(is).map(a => String(a.title ?? a.attachment_id ?? "Attachment")) : [];
+      if (clips.length) add(run, { kind: "clips", head, clips, note: `${clips.length} attachment${clips.length === 1 ? " is" : "s are"} clipped to it.` });
     },
+    takes: { feed: () => FEED },
     screens: {
       mail(beat) {
         g.drawImage(IMG.bag, 0, 0); g.drawImage(IMG.pack, 22, 30); text("MAIL TRAY", 30, 8);
+        if (beat.seeking) text(dots(), 122, 10);
         beat.docs.slice(0, 8).forEach((doc, n) => {
           if (n === beat.pick) text("\u25b6", 113, 10 + n * 16, "red");
           text(fit(doc.title || doc.document_id || "Document", 108), 122, 10 + n * 16);
         });
         wrap(beat.note, 96).slice(0, 3).forEach((line, n) => text(line, 6, 106 + n * 16));
       },
-      // A sheet of thermal paper still hanging from the fax machine, torn at the bottom.
+      // The sheet rolls out of the fax machine, feeds up from the printer or is slid across the desk.
+      feed(beat) { blank(beat.paper, Math.round((1 - Math.min(1, elapsed() / FEED)) * (beat.paper === "fax" ? -H : H))); },
+      // What is clipped to a document: one paperclip for each attachment, with its name.
+      clips(beat) {
+        blank("mailed"); text(fit(beat.head, 210), 12, 5, "red");
+        beat.clips.slice(0, 7).forEach((name, n) => {
+          const y = 27 + n * 18;
+          g.fillStyle = "#788090"; g.fillRect(13, y, 7, 14); g.fillStyle = "#fff8e0"; g.fillRect(14, y + 1, 5, 12);
+          g.fillStyle = "#788090"; g.fillRect(15, y + 3, 3, 9); g.fillStyle = "#fff8e0"; g.fillRect(16, y + 3, 1, 8);
+          text(fit(name, 204), 26, y - 1);
+        });
+      },
+      // A sheet of thermal paper still hanging from the fax machine.
       fax(beat) {
-        g.fillStyle = "#484858"; g.fillRect(0, 0, W, H);
-        g.fillStyle = "#282830"; g.fillRect(12, 0, 216, 12); g.fillStyle = "#787888"; g.fillRect(16, 9, 208, 2);
-        g.fillStyle = "#f0f0e4"; g.fillRect(22, 10, 196, 142);
-        g.fillStyle = "#d0d0c4"; g.fillRect(22, 10, 196, 3); g.fillRect(22, 28, 196, 1);
-        for (let x = 22; x < 218; x += 8) { g.fillStyle = "#f0f0e4"; g.beginPath(); g.moveTo(x, 152); g.lineTo(x + 4, 156); g.lineTo(x + 8, 152); g.fill(); }
+        blank("fax");
         text("FAX", 28, 13, "blue"); text(fit(beat.head, 120), 52, 13, "faint"); pageMark(beat, 212, 13);
         beat.lines.forEach((line, n) => text(line, 28, 31 + n * 17));
       },
-      // Continuous green-bar paper from the laboratory's printer, with its feed holes.
+      // Paper from the laboratory's printer.
       printout(beat) {
-        g.fillStyle = "#586068"; g.fillRect(0, 0, W, H); g.fillStyle = "#f8f8f0"; g.fillRect(8, 0, 224, H);
-        g.fillStyle = "#d8ecd8"; for (let y = 22; y < H; y += 34) g.fillRect(20, y, 200, 17);
-        g.fillStyle = "#a8b0a8"; for (let y = 4; y < H; y += 10) { g.fillRect(12, y, 3, 3); g.fillRect(225, y, 3, 3); }
-        g.fillStyle = "#c8d0c8"; g.fillRect(19, 0, 1, H); g.fillRect(220, 0, 1, H);
+        blank("printout");
         text(fit(beat.head, 150), 24, 5, "green"); pageMark(beat, 216, 5);
         beat.lines.forEach((line, n) => text(line, 24, 22 + n * 17));
       },
