@@ -140,9 +140,9 @@ def has_evidence(task: Task) -> bool:
     )
 
 
-def run_panel_policy(task: Task, policy: str) -> Score:
+def run_panel_policy(task: Task, policy: str, env: ClinicalEnv | None = None) -> Score:
     assert task.panel is not None
-    env = ClinicalEnv([task])
+    env = env or ClinicalEnv([task])
     observation = env.reset(task.id, seed=task.seed)
     turns = iter(oracle_turns(task))
     late: list[ToolCall] = []
