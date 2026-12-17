@@ -151,7 +151,7 @@ def test_calibrated_parameters_cannot_override_pack_defaults() -> None:
 
 def test_clinical_clock_minutes_come_from_sourced_parameters() -> None:
     clock = pack_parameters(CLINICAL_CLOCK_PACK)
-    assert {parameter.source.kind for parameter in clock.parameters} == {"synthetic"}
+    assert {parameter.source.kind for parameter in clock.parameters} == {"literature", "synthetic"}
     values = clock.values()
     assert ACTION_MINUTES["intervene"] == values["action_minutes.intervene"]
     for task in public_acute_care_tasks():
