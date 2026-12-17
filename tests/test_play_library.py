@@ -117,7 +117,7 @@ def test_code_lookups_open_a_drawer_then_the_code_book(browser: Any) -> None:
     words = " | ".join(beat["words"] for beat in beats)
 
     # Many hits are index cards, a code asked by name ends on its page, no hit stays a sentence.
-    assert kinds[:4] == ["walk", "say", "cards", "cards"]
+    assert kinds[:5] == ["walk", "use", "say", "cards", "cards"]
     assert beats[0]["at"] == scenes()["clinical_coding"]["nooks"]["catalog"]["at"]
     assert "codebook" in kinds and 'No card for "gout flare".' in words
     assert "ICD-10-CM" in words and "LOINC" in words and "http" not in words
@@ -146,7 +146,8 @@ def test_published_findings_are_journals(browser: Any) -> None:
         library_beats(browser, played(TASKS["care_panel-public-001"])), "evidence_search"
     )
 
-    assert [beat["kind"] for beat in beats if beat["kind"] != "walk"][:4] == [
+    assert [beat["kind"] for beat in beats if beat["kind"] != "walk"][:5] == [
+        "use",
         "say",
         "shelf",
         "shelf",

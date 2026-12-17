@@ -191,6 +191,10 @@ function say(run, who, words, extra = {}, most = SHOWN + 1) {
   const all = pagesOf(wrap((who ? who + ": " : "") + words, 208), 2), shown = all.slice(0, most);
   shown.forEach((lines, n) => add(run, { kind: "say", lines, more: n < shown.length - 1, ...extra }));
 }
+// Every tool call is shown in three parts, so a small action is not over in one screen: the trainer
+// turns to the station, what was asked is shown, and the answer comes after a wait.
+const turnTo = (run, place, tool) => add(run, { kind: "use", hold: 1300, note: `${run.room.spots[place].name}: ${tool}` });
+const awaits = (run, extra = {}) => add(run, { kind: "wait", hold: 1200, ...extra });
 function read(run, kind, head, body, extra = {}) {
   const all = pagesOf(wrap(body, kind === "letter" ? 216 : 220), kind === "letter" ? 8 : 4);
   all.slice(0, SHOWN).forEach((lines, n) => add(run, { kind, head, lines, page: n + 1, of: all.length, ...extra }));
@@ -219,14 +223,14 @@ function pushFrame(run, frame) {
   const asked = tell(Object.values(args)), named = action.name ?? action.type, tool = typeof named === "string" && named ? label(named) : "an action";
   const device = DEVICES.find(d => d.handles(frame));
   const place = device && run.room.spots[device.name] ? device.name : "terminal";
-  walk(run, place); run.used[run.frames.length - 1] = place;
+  walk(run, place); run.used[run.frames.length - 1] = place; turnTo(run, place, tool);
   if (result && typeof result === "object" && !Array.isArray(result) && result.error) {
-    say(run, "", `${run.name} tried ${tool}\u2026`); say(run, "", `It was refused: ${tell(result.error)}`);
+    say(run, "", `${run.name} tried ${tool}\u2026`); awaits(run); say(run, "", `It was refused: ${tell(result.error)}`);
   } else if (device) {
     device.play(run, frame, { args, asked, tool, result });
   } else {
     say(run, "", `${run.name} used ${tool} at the ${run.room.spots[place].name}. ${asked === "None." ? "" : asked}`);
-    say(run, "", tell(result));
+    awaits(run); say(run, "", tell(result));
   }
   // Any step can move the clock past a result that was due, so it still comes back through its own device.
   for (const other of DEVICES) if (other !== device && other.arrives?.(frame)) other.arrive(run, frame);
@@ -313,7 +317,8 @@ function world(beat) {
   const cast = [[IMG.leader, room.leader[0], room.leader[1], "down", 0], [IMG.hero, x, y, face, step]].sort((a, b) => a[2] - b[2]);
   for (const [sprite, px, py, f, s] of cast) person(sprite, px * T - cx, py * T - cy, f, s);
   const waiting = current.thinking && current.beat === current.beats.length - 1 && elapsed() > length(beat);
-  if (waiting) { box(x * T - cx - 4, y * T - cy - 38, 24, 22); text("\u2026".slice(0, 1 + Math.floor(now / 400) % 2), x * T - cx + 3, y * T - cy - 37); }
+  // Dots over the trainer's head: the model is thinking, or the answer to a call is on its way.
+  if (waiting || beat.kind === "wait") { box(x * T - cx - 4, y * T - cy - 38, 24, 22); text("\u2026".slice(0, 1 + Math.floor(now / 400) % 2), x * T - cx + 3, y * T - cy - 37); }
 }
 function dialog(beat) {
   box(4, 112, 232, 46);
@@ -333,8 +338,8 @@ function letter(beat) {
 // The leader's inspection and the result are drawn by devices/score.js.
 function inspect() { SCORE.inspect(); }
 function result() { SCORE.result(); }
-function popup() {
-  const name = label(current.task.family).toUpperCase(), k = Math.min(1, elapsed() / 250);
+function popup(words) {
+  const name = fit(words.toUpperCase(), 208), k = Math.min(1, elapsed() / 250);
   box(2, -30 + 32 * k, 20 + measure(name), 28); text(name, 12, -24 + 32 * k);
 }
 // The rows of the list on screen, so a click or tap can pick one: [top, left, right, pick].
@@ -506,7 +511,8 @@ function draw() {
     if (beat.kind === "say") dialog(beat);
     if (beat.kind === "inspect") inspect();
     if (beat.kind === "result") result();
-    if (beat.kind === "enter") popup();
+    if (beat.kind === "enter") popup(label(current.task.family));
+    if (beat.kind === "use") popup(beat.note);
   }
   if (menu) menuDraw();
 }

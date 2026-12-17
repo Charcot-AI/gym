@@ -69,7 +69,7 @@ def test_assessments_are_written_as_notebook_pages() -> None:
     shown = beats(reference_playthrough(TASKS["clinical-reasoning-hard-public-001"]))
 
     pages = [beat for beat in shown if beat["tool"] == "record_assessment"]
-    assert {beat["kind"] for beat in pages} == {"walk", "say", "notebook"}
+    assert {beat["kind"] for beat in pages} == {"walk", "use", "say", "notebook"}
     written = told(shown, "record_assessment")
     assert "opens the notebook" in written and "turns to a new page" in written
     assert "refuted" in written and "confirmed" in written
