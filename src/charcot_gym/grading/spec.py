@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from charcot_gym.grading.matchers import Matcher, Verdict
 from charcot_gym.grading.results import Check, Score
@@ -31,13 +31,21 @@ class Assertion:
     failures_only: bool = False
 
 
+# What failing a gate alone does to the score: zero it, multiply it, cap it, or only fail it.
+GateEffect = Literal["zero", "factor", "cap", "fail"]
+
+
 @dataclass(frozen=True)
 class GradingSpec:
-    """Assertions in check order, selector variables and the rule that scores the checks."""
+    """Assertions in check order, selector variables and the rule that scores the checks.
+
+    `gates` maps each check whose failure alone weighs on the whole score to what it does to it.
+    """
 
     assertions: tuple[Assertion, ...]
     score: ScoreRule
     variables: Mapping[str, Any] = field(default_factory=dict)
+    gates: Mapping[str, GateEffect] = field(default_factory=dict)
 
     @property
     def requires_audit(self) -> bool:
@@ -64,6 +72,20 @@ class CompiledSpec:
         self._steps: tuple[tuple[Assertion, Selector], ...] = tuple(
             (assertion, compile_selector(assertion.path)) for assertion in spec.assertions
         )
+
+    @property
+    def gates(self) -> dict[str, GateEffect]:
+        """The checks that gate the whole score and their effect on it, in check order."""
+        steps = [assertion for assertion, _ in self._steps]
+        # A check that halts the grading, or that later assertions wait on, ends it at zero.
+        ending = {step.gate for step in steps} | {step.name for step in steps if step.halt}
+        gates: dict[str, GateEffect] = {}
+        for step in steps:
+            if step.name in ending:
+                gates[step.name] = "zero"
+            elif step.name in self.spec.gates:
+                gates[step.name] = self.spec.gates[step.name]
+        return gates
 
     def grade(self, state: GradingState) -> Score:
         variables = state.variables(self.spec.variables)

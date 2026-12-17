@@ -26,7 +26,7 @@ BEDSIDE = """() => {
   const drawn = RUNS[0].beats.map((beat, n) => { go(n); draw(); return beat; });
   return drawn.filter(beat => beat.kind === "bedside").map(beat => ({
     said: beat.lines.join(" "), state: beat.state, note: beat.note || "",
-    card: beat.card || null, menu: !!beat.menu, move: beat.move,
+    card: beat.card || null, menu: !!beat.menu, move: beat.move, wait: !!beat.wait,
   }));
 }"""
 
@@ -79,7 +79,8 @@ def test_case_opens_with_the_patient_and_the_reported_vital_signs(bedside: Any) 
     shown = bedside(encounter(OPENING))
 
     said = [beat["said"] for beat in shown]
-    assert "PATIENT: Chest pain for an hour." in said
+    # The complaint is on the note the leader hands over, not spoken at the bed.
+    assert not any("Chest pain" in line for line in said)
     assert "1 prior record is on file." in said
     assert shown[0]["state"] == {"phase": "triage", "vitals": ["BP 90/60", "HR 110"], "over": False}
 
@@ -109,6 +110,18 @@ def test_patient_answers_and_exam_findings_are_shown_with_their_fact(bedside: An
     assert told["PATIENT: None known."]["state"]["phase"] == "history"
     assert told["Skin: Cool and pale."]["note"] == "ex-1"
     assert [beat["move"] for beat in shown if beat["menu"]] == [0, 1]
+    # Each move is the choice, what was asked, a pause, then the answer, which brings the new phase.
+    moves = [beat for beat in shown if beat["move"] is not None]
+    assert [(beat["said"], beat["wait"], beat["state"]["phase"]) for beat in moves] == [
+        ("What will PROF. OAK do?", False, "triage"),
+        ("PROF. OAK: Any allergies?", False, "triage"),
+        ("", True, "triage"),
+        ("PATIENT: None known.", False, "history"),
+        ("What will PROF. OAK do?", False, "history"),
+        ("PROF. OAK examines: skin.", False, "history"),
+        ("", True, "history"),
+        ("Skin: Cool and pale.", False, "exam"),
+    ]
 
 
 def test_intervention_shows_only_the_effect_the_environment_reported(bedside: Any) -> None:
@@ -132,6 +145,8 @@ def test_intervention_shows_only_the_effect_the_environment_reported(bedside: An
     said = [beat["said"] for beat in shown]
     first = said.index("A medication request was written.")
     assert not shown[first]["state"]["over"]
+    assert shown[first]["card"] == {"head": "MEDICATION", "rows": ["Request"]}
+    assert shown[first - 1]["wait"]
     assert said[first + 1].startswith("What will")
     assert "The patient collapsed." in said
     assert said[-1] == "The encounter is over. x2 is contraindicated"
