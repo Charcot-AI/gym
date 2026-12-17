@@ -1374,13 +1374,21 @@ def test_leaderboard_refuses_runs_that_cover_different_tasks(tmp_path: Path) -> 
         (run / "summary.json").write_text(json.dumps(summary))
         (run / "submission.json").write_text(json.dumps(submission))
 
-    with pytest.raises(ValueError, match="'openai/sample' covers different tasks"):
-        build_leaderboard(
+    def board(**options: bool) -> dict[str, Any]:
+        return build_leaderboard(
             [tmp_path / "full", tmp_path / "sample"],
             tmp_path / "out",
             split="public",
             updated="2026-04-01",
+            **options,
         )
+
+    with pytest.raises(ValueError, match="'openai/sample' covers different tasks"):
+        board()
+
+    stopped = tmp_path / "sample" / "summary.json"
+    stopped.write_text(json.dumps({**json.loads(stopped.read_text()), "incomplete": True}))
+    assert len(board(allow_partial=True)["models"]) == 2
 
 
 def test_pass_estimators_and_bootstrap_are_deterministic() -> None:

@@ -108,7 +108,10 @@ def build_leaderboard(  # noqa: PLR0913
             family: result.get("task_count")
             for family, result in summary.get("families", {}).items()
         }
-        if covered is None:
+        # A partial run stopped early, so it reports fewer tasks of the same set.
+        if partial:
+            pass
+        elif covered is None:
             covered = tasks
         elif tasks != covered:
             raise ValueError(
