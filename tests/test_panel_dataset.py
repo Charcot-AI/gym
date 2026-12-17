@@ -100,6 +100,16 @@ def test_chart_equals_the_history_at_each_recorded_cutoff(task_id: str) -> None:
     env = ChartCheckingEnv(DATASETS[task_id], panel_dataset.PANEL_DATASETS / task_id)
     assert run_panel_policy(env._tasks[task_id], "diligent", env).value == 1.0
     assert len(env.cutoffs) == len(TASKS[task_id].panel.events)  # type: ignore[union-attr]
+    recorded = {
+        entry.event_id: entry.info["csp"]["snapshotDigest"]
+        for entry in env.trajectory.entries
+        if "csp" in entry.info
+    }
+    sampled = {
+        sample["id"]: csp.query(sample["request"], env.history)[1]["snapshotDigest"]
+        for sample in env.history.samples
+    }
+    assert sampled == recorded
 
 
 def test_cutoff_is_the_last_delivered_event_when_the_clock_has_passed_the_next() -> None:
@@ -173,21 +183,34 @@ def test_dataset_path_refuses_another_csp_module(
     panel_dataset._protocol.cache_clear()
 
 
-def test_converter_refuses_two_versions_of_a_resource_at_one_minute(tmp_path: Path) -> None:
-    def collide(data: dict[str, Any]) -> None:
-        note, message = data["panel"]["events"][1:3]
-        message["at_minutes"] = note["at_minutes"]
-        message["resources"] = [{**note["resources"][0], "status": "superseded"}]
-
-    with pytest.raises(ValueError, match="DocumentReference/fixture-note has two versions"):
-        write_panel_dataset(_edited(collide), tmp_path / "panel")
-
-
-def test_converter_keeps_same_minute_events_that_touch_different_resources(tmp_path: Path) -> None:
+@pytest.mark.parametrize("resource_id", ["fixture-note", "fixture-other-note"])
+def test_converter_refuses_a_later_event_that_delivers_in_a_shared_minute(
+    tmp_path: Path, resource_id: str
+) -> None:
     def share_minute(data: dict[str, Any]) -> None:
         note, message = data["panel"]["events"][1:3]
         message["at_minutes"] = note["at_minutes"]
-        message["resources"] = [{**note["resources"][0], "id": "fixture-other-note"}]
+        message["resources"] = [{**note["resources"][0], "id": resource_id}]
+
+    with pytest.raises(ValueError, match="event caregiver delivers resources at panel minute 60"):
+        write_panel_dataset(_edited(share_minute), tmp_path / "panel")
+
+
+def test_converter_refuses_two_versions_of_a_resource_at_one_minute(tmp_path: Path) -> None:
+    def change_at_start(data: dict[str, Any]) -> None:
+        patient = data["initial_state"]["entry"][0]["resource"]
+        data["panel"]["events"][0]["resources"] = [{**patient, "gender": "female"}]
+
+    with pytest.raises(ValueError, match="Patient/fixture-a has two versions at panel minute 0"):
+        write_panel_dataset(_edited(change_at_start), tmp_path / "panel")
+
+
+def test_converter_keeps_a_later_event_without_resources_in_a_shared_minute(
+    tmp_path: Path,
+) -> None:
+    def share_minute(data: dict[str, Any]) -> None:
+        note, message = data["panel"]["events"][1:3]
+        message["at_minutes"] = note["at_minutes"]
 
     task = _edited(share_minute)
     write_panel_dataset(task, tmp_path / "panel")

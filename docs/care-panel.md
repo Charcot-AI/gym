@@ -113,9 +113,12 @@ The dataset uses the FHIR R5 profile and holds the chart history:
   became readable.
 - Each event resource is the next version of its reference, available at the
   event minute. The converter refuses a panel that changes one resource twice in
-  one minute.
-- The cut is the end of the horizon, with one coverage line per patient and one
-  sample per event. Instants are in UTC.
+  one minute, or in which an event delivers resources in the minute of an
+  earlier event.
+- The cut is the end of the horizon, with one coverage line per patient.
+  Instants are in UTC.
+- Each event has one sample: a request whose `asOf` is the event minute. Its
+  Snapshot has the digest that the event's session records.
 - A resource is stored whole, so a document keeps its inline bytes.
 
 `gym.json`, in the same directory, holds what Gym adds: the prompt, tools,

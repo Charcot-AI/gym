@@ -90,7 +90,16 @@ def write_panel_dataset(task: Task, directory: str | Path) -> None:
             raise ValueError("a panel dataset holds bundle entries with a resource only")
         # Gym has no record of when the history became readable.
         add(entry["resource"], 0, "assumed")
+    earlier = None
     for event in sorted(design["panel"]["events"], key=lambda event: event["at_minutes"]):
+        # A cutoff cannot separate two sessions of one minute, so the earlier session's
+        # receipt would list resources that only the later event delivers.
+        if event["resources"] and event["at_minutes"] == earlier:
+            raise ValueError(
+                f"event {event['id']} delivers resources at panel minute "
+                f"{event['at_minutes']}, after another event of that minute"
+            )
+        earlier = event["at_minutes"]
         event["resources"] = [
             add(resource, event["at_minutes"], None) for resource in event["resources"]
         ]
@@ -98,10 +107,8 @@ def write_panel_dataset(task: Task, directory: str | Path) -> None:
             {
                 "id": event["id"],
                 "episode": task.id,
-                "request": {
-                    "asOf": _instant(panel.start, event["at_minutes"]),
-                    "subject": f"Patient/{event['patient']}",
-                },
+                # No subject, so the snapshot is the whole chart the session's receipt names.
+                "request": {"asOf": _instant(panel.start, event["at_minutes"])},
             }
         )
     directory = Path(directory)
