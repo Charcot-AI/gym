@@ -28,6 +28,7 @@ from charcot_gym.grading import (
     select,
 )
 from charcot_gym.grading.replay import expected_from_replay
+from charcot_gym.play import reference_playthrough
 
 LOINC = "http://loinc.org"
 WEIGHT = {
@@ -258,3 +259,23 @@ def test_union_is_distinct_and_of_type_reads_primitive_choices() -> None:
     observation = {"resourceType": "Observation", "id": "o", "valueString": "text"}
     selector = compile_selector("Observation.value.ofType(string)")
     assert selector({"resources": [observation]}) == ["text"]
+
+
+@pytest.mark.parametrize("family", ["claims", "clinical_scores"])
+def test_failing_one_gate_takes_the_whole_reference_score(family: str) -> None:
+    task = next(
+        task for task in load_tasks() if task.family == family and task.difficulty == "hard"
+    )
+    spec = GRADERS.compile(task)
+    reference = reference_playthrough(task).score
+    assert reference.value == 1.0
+    # A check other assertions wait on ends the grading before the score rule runs.
+    awaited = {assertion.gate for assertion in spec.spec.assertions}
+    gates = set(GRADERS.gates(task)) & {check.name for check in reference.checks} - awaited
+    assert gates
+
+    for gate in gates:
+        checks = [
+            check.model_copy(update={"passed": check.name != gate}) for check in reference.checks
+        ]
+        assert spec.spec.score(checks, None).value == 0.0, gate  # type: ignore[arg-type]
