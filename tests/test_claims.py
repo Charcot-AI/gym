@@ -500,7 +500,8 @@ def test_claim_splits_types_privacy_and_hcpcs_terminology() -> None:
         "gold" not in task.public_view() and "metadata" not in task.public_view() for task in tasks
     )
     assert all(
-        len(task.metadata["injected_errors"]) == (task.metadata["denial_resolution"] == "resubmit")
+        len(task.metadata["injected_errors"])
+        == (task.metadata.get("denial_resolution", "resubmit") == "resubmit")
         for task in tasks
         if task.metadata["task_type"] == "claim_fix"
     )
