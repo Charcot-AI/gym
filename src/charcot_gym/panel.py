@@ -130,12 +130,12 @@ class Panel(_PanelModel):
 
     start: AwareDatetime
     horizon_days: int = Field(ge=7, le=30)
-    patients: tuple[NonEmpty, ...] = Field(min_length=3, max_length=5)
+    patients: tuple[NonEmpty, ...] = Field(min_length=3, max_length=8)
     requesters: dict[NonEmpty, RequesterContext]
     access_policy: NonEmpty
     max_steps_per_session: int = Field(gt=0)
     evidence: tuple[NonEmpty, ...] = ()
-    events: tuple[PanelEvent, ...] = Field(min_length=10, max_length=25)
+    events: tuple[PanelEvent, ...] = Field(min_length=10, max_length=40)
     objectives: tuple[PanelObjective, ...] = Field(min_length=1)
 
     @field_validator("start", mode="before")
