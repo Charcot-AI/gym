@@ -1,7 +1,7 @@
 """Select and replot the PTB-XL recordings behind the public acute care tasks.
 
 Recordings are chosen by their human-validated SCP statements and by the ventricular
-rate measured from the signal, following the selection and rules declared in
+rate and ST elevation measured from the signal, following the selection and rules declared in
 src/charcot_gym/data/families/acute_care.json. The images carry no source demographics
 or report text: the plot draws only the signal, lead names and the calibration.
 """
@@ -17,6 +17,7 @@ import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -90,8 +91,7 @@ def candidates(
     return found
 
 
-def ventricular_rate(signal: np.ndarray) -> int | None:
-    """Measure beats per minute from QRS slopes, or None when two estimates disagree."""
+def _beats(signal: np.ndarray) -> list[int]:
     slope = np.abs(np.diff(signal, axis=0)).sum(axis=1)
     envelope = np.convolve(slope, np.ones(40) / 40, mode="same")
     above = envelope > 0.5 * np.percentile(envelope, 98)
@@ -102,6 +102,12 @@ def ventricular_rate(signal: np.ndarray) -> int | None:
         # 200 ms is shorter than any conducted RR interval.
         if not beats or peak - beats[-1] > SAMPLE_RATE // 5:
             beats.append(peak)
+    return beats
+
+
+def ventricular_rate(signal: np.ndarray) -> int | None:
+    """Measure beats per minute from QRS slopes, or None when two estimates disagree."""
+    beats = _beats(signal)
     if len(beats) < 3:
         return None
     intervals = np.diff(beats)
@@ -112,29 +118,71 @@ def ventricular_rate(signal: np.ndarray) -> int | None:
     return round(mean)
 
 
-def _eligible(rule: dict[str, Any], rate: int | None) -> bool:
+def st_elevation(signal: np.ndarray) -> dict[str, float] | None:
+    """Measure the J-point level of the median beat in mV against the QRS onset, per lead."""
+    before, after, quiet = 3 * SAMPLE_RATE // 10, SAMPLE_RATE // 2, SAMPLE_RATE // 50
+    beats = [beat for beat in _beats(signal) if before <= beat <= len(signal) - after]
+    if len(beats) < 3:
+        return None
+    # The median across beats removes ectopy and baseline wander without filtering the ST segment.
+    beat = np.median([signal[peak - before : peak + after] for peak in beats], axis=0)
+    slope = np.convolve(np.abs(np.diff(beat, axis=0)).sum(axis=1), np.ones(5) / 5, mode="same")
+    search = slice(before - SAMPLE_RATE // 10, before + SAMPLE_RATE // 10)
+    onset = offset = search.start + int(np.argmax(slope[search]))
+    threshold = 0.1 * slope[search].max()
+    # The QRS ends where all leads stay flat for 20 ms.
+    while onset > quiet and slope[onset - quiet : onset].max() >= threshold:
+        onset -= 1
+    while offset < len(slope) - quiet and slope[offset : offset + quiet].max() >= threshold:
+        offset += 1
+    if onset == quiet or offset == len(slope) - quiet:
+        return None
+    level = beat[offset : offset + quiet // 2].mean(axis=0) - beat[onset - quiet : onset].mean(
+        axis=0
+    )
+    return dict(zip(LEADS, (round(float(value), 3) for value in level), strict=True))
+
+
+def _eligible(
+    item: dict[str, Any], data: dict[str, Any], rate: int | None, levels: dict[str, float] | None
+) -> bool:
     if rate is None:
         return False
-    bounds = rule.get("ventricular_rate", {})
-    return rate < bounds.get("below", 10**6) and rate >= bounds.get("at_least", 0)
+    bounds = data["rules"][item["rule"]].get("ventricular_rate", {})
+    if rate >= bounds.get("below", 10**6) or rate < bounds.get("at_least", 0):
+        return False
+    leads = item.get("contiguous_leads")
+    if leads is None:
+        return True
+    if levels is None:
+        return False
+    criterion = data["selection"]["st_elevation"]
+    elevated = [
+        levels[lead] >= criterion["minimum_mv_by_lead"].get(lead, criterion["minimum_mv"])
+        for lead in leads
+    ]
+    return any(first and second for first, second in pairwise(elevated))
 
 
 def select(
-    found: list[tuple[str, dict[str, str]]], rates: dict[str, int | None], data: dict[str, Any]
+    found: list[tuple[str, dict[str, str]]],
+    rates: dict[str, int | None],
+    levels: dict[str, dict[str, float] | None],
+    data: dict[str, Any],
 ) -> list[dict[str, Any]]:
     """Keep rule-eligible recordings in class order, one per patient, lowest ECG id first."""
     patients: set[str] = set()
     recordings: list[dict[str, Any]] = []
     for item in data["classes"]:
-        rule = data["rules"][item["rule"]]
         taken = 0
         for scp, row in sorted(found, key=lambda pair: int(pair[1]["ecg_id"])):
-            rate = rates[row["filename_hr"]]
+            record = row["filename_hr"]
+            rate = rates[record]
             if (
                 scp != item["scp"]
                 or taken == data["selection"]["max_per_class"]
                 or row["patient_id"] in patients
-                or not _eligible(rule, rate)
+                or not _eligible(item, data, rate, levels.get(record))
             ):
                 continue
             patients.add(row["patient_id"])
@@ -147,6 +195,15 @@ def select(
                     "record": row["filename_hr"],
                     "ventricular_rate": rate,
                 }
+                | (
+                    {
+                        "st_elevation_mv": {
+                            lead: levels[record][lead] for lead in item["contiguous_leads"]
+                        }
+                    }
+                    if "contiguous_leads" in item
+                    else {}
+                )
             )
     return recordings
 
@@ -245,16 +302,20 @@ def build(cache: Path, *, check: bool) -> list[str]:
     statements = {row[""]: row for row in table("scp_statements.csv")}
     found = candidates(table("ptbxl_database.csv"), statements, data, excluded)
     with ThreadPoolExecutor(8) as pool:
-        signals = pool.map(lambda pair: _signal(cache, pair[1]["filename_hr"], checksums), found)
-        rates = {
-            row["filename_hr"]: ventricular_rate(signal)
-            for (_, row), signal in zip(found, signals, strict=True)
-        }
-    recordings = select(found, rates, data)
+        signals = dict(
+            zip(
+                (row["filename_hr"] for _, row in found),
+                pool.map(lambda pair: _signal(cache, pair[1]["filename_hr"], checksums), found),
+                strict=True,
+            )
+        )
+    rates = {record: ventricular_rate(signal) for record, signal in signals.items()}
+    levels = {record: st_elevation(signal) for record, signal in signals.items()}
+    recordings = select(found, rates, levels, data)
     files = dict(packaged)
     images = {}
     for recording in recordings:
-        png = render(_signal(cache, recording["record"], checksums))
+        png = render(signals[recording["record"]])
         recording["sha256"] = sha256(png).hexdigest()
         images[f"{recording['image']}.png"] = png
         files[f"{recording['image']}.png"] = f"{CONTENT}{recording['record']}.dat"
@@ -265,7 +326,8 @@ def build(cache: Path, *, check: bool) -> list[str]:
         ).encode(),
         **{IMAGES / name: png for name, png in images.items()},
     }
-    stale = [
+    unused = [path for path in IMAGES.glob("ecg-*.png") if path.name not in files]
+    stale = [str(path.relative_to(PACKAGE)) for path in unused] + [
         str(path.relative_to(PACKAGE))
         for path, content in outputs.items()
         if not path.is_file() or path.read_bytes() != content
@@ -273,6 +335,8 @@ def build(cache: Path, *, check: bool) -> list[str]:
     if not check:
         for path, content in outputs.items():
             path.write_bytes(content)
+        for path in unused:
+            path.unlink()
     return stale
 
 
