@@ -190,7 +190,8 @@
       const words = fit(name, 92), at = x + (words ? measure(words) + 6 : 0);
       text(words, x, y, "faint");
       g.fillStyle = "#909098"; g.fillRect(at, y + 1, 226 - at, 14); g.fillStyle = "#fff"; g.fillRect(at + 1, y + 2, 224 - at, 12);
-      text(fit(row.value, 218 - at), at + 4, y);
+      // While it is typed, a long entry keeps its end in view.
+      text(row.typing ? tail(row.value, 218 - at) : fit(row.value, 218 - at), at + 4, y);
     } else text(fit(name, 196), x, y);
   }
   const hand = (x, y) => g.drawImage(IMG.computer_hand, 0, 0, 32, 32, x, y, 32, 32);
@@ -267,7 +268,7 @@
       computer_page(beat) {
         desk(beat.title || "EHR", tail(beat.path, 100));
         beat.rows.forEach((row, n) => part(beat.typed != null && n === beat.pick && row.value !== undefined
-          ? { ...row, value: beat.typed.slice(0, Math.floor(elapsed() / PACE.letter)) } : row, 30, 24 + n * 16));
+          ? { ...row, typing: true, value: beat.typed.slice(0, Math.floor(elapsed() / PACE.letter)) } : row, 30, 24 + n * 16));
         if (beat.mark === "hand") hand(2, 12 + beat.pick * 16);
         if (beat.mark === "new") text("\u25b6", 18, 24 + beat.pick * 16, "red");
         if (beat.mark in WAYS) arrow(beat.mark);
