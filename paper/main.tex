@@ -10,8 +10,11 @@
 \usepackage{xcolor}
 \usepackage{hyperref}
 
-\definecolor{gymInk}{HTML}{16334B}
-\definecolor{gymBlue}{HTML}{DCEBF7}
+\definecolor{gymInk}{HTML}{111113}
+\definecolor{gymMist}{HTML}{E9E9EC}
+\definecolor{gymDim}{HTML}{7C7C84}
+\definecolor{gymAccent}{HTML}{8236FF}
+\newcommand{\figstep}[2]{{\ttfamily\footnotesize\textcolor{gymAccent}{#1}\hspace{.6em}\textcolor{gymDim}{\MakeUppercase{#2}}}}
 
 \hypersetup{
   colorlinks=true,
@@ -54,42 +57,50 @@ aggregates remain unmeasured.
 
 \begin{figure}[!ht]
   \centering
-  \begin{tikzpicture}[x=.042cm,y=1.55cm,font=\sffamily\small,text=gymInk]
-    \draw[->] (-168,6.2) -- (113,6.2) node[right] {};
-    \draw[->] (-168,6.2) -- (-168,7.85) node[above,anchor=west] {HbA1c (\%)};
+  \begin{tikzpicture}[x=.042cm,y=1.7cm,font=\sffamily\small,text=gymInk]
+    \fill[gymMist!55] (0,6.2) rectangle (140,7.9);
     \foreach \value in {6.5,7,7.5} {
-      \node[left] at (-168,\value) {\value};
-      \draw[gymInk!15] (-168,\value) -- (110,\value);
+      \draw[gymInk!10] (-165,\value) -- (140,\value);
+      \node[left,text=gymDim] at (-165,\value) {\value};
     }
-    \foreach \day in {-150,-90,-30,0,30,90}
-      \node[below] at (\day,6.2) {\day};
-    \node[below] at (-27,5.99) {Days from forecast cutoff};
-    \draw[dashed,gymInk!75] (0,6.2) -- (0,7.78)
-      node[above] {Forecast cutoff};
-    \node at (-91,7.49) {Prior measurements};
+    \draw[gymInk] (-165,6.2) -- (140,6.2);
+    \draw[gymInk] (-165,6.2) -- (-165,7.9);
+    \node[anchor=south west,text=gymDim] at (-165,7.9) {HbA1c (\%)};
+    \foreach \day in {-150,-100,-50} {
+      \draw[gymInk] (\day,6.2) -- (\day,6.16);
+      \node[below,text=gymDim] at (\day,6.16) {\day};
+    }
+    \draw[gymInk] (0,6.2) -- (0,7.9);
+    \node[below] at (0,6.16) {Cutoff};
+    \node[below,text=gymDim] at (-75,5.93) {Days before the forecast cutoff};
+    \node[anchor=north west] at (-161,7.87) {\figstep{01}{History the model sees}};
+    \node[anchor=north west] at (4,7.87) {\figstep{02}{Forecast, scored later}};
     \newcommand{\ForecastHistory}[1]{%
-      \draw[semithick,gymInk] plot[mark=*,mark size=1.7pt] coordinates {#1};}
+      \draw[semithick,gymInk] plot[mark=*,mark size=1.7pt] coordinates {#1}
+        coordinate (last);}
     \newcommand{\ForecastIntervals}[6]{%
-      \draw[gymBlue!55!gymInk,line width=22pt] (#1,#2) -- (#1,#6);
-      \draw[gymBlue!25!gymInk,line width=12pt] (#1,#3) -- (#1,#5);
-      \draw[gymInk,semithick] ([xshift=-6pt]#1,#4) -- ([xshift=6pt]#1,#4);
-      \node[left] at ([xshift=-11pt]#1,#6) {90\% interval};
-      \node[left] at ([xshift=-11pt]#1,#5) {50\% interval};
-      \node[left] at ([xshift=-11pt]#1,#4) {Median};}
+      \fill[gymAccent!16] (last) -- (#1,#6) -- (#1,#2) -- cycle;
+      \fill[gymAccent!36] (last) -- (#1,#5) -- (#1,#3) -- cycle;
+      \draw[gymInk,densely dashed] (last) -- (#1,#4);
+      \draw[gymInk] (#1,6.2) -- (#1,6.16);
+      \node[below] at (#1,6.16) {Day #1};
+      \node[right,text=gymDim] at ([xshift=4pt]#1,#2) {90\% interval};
+      \node[right,text=gymDim] at ([xshift=4pt]#1,#3) {50\% interval};
+      \node[right,text=gymDim] at ([xshift=4pt]#1,#4) {Median};}
     \newcommand{\ForecastObserved}[2]{%
-      \node[inner sep=1pt,font=\large,text=gymInk] at (#1,#2) {$\blacklozenge$};
-      \node[right] at ([xshift=5pt]#1,#2) {Observed};}
+      \fill[gymAccent] (#1,#2) circle[radius=2.6pt];
+      \node[right,text=gymAccent] at ([xshift=4pt]#1,#2) {\textbf{Observed #2}};}
     \input{forecast-example.tex}
   \end{tikzpicture}
-  \caption{How a forecast is scored: one simulated patient's
-  glycated hemoglobin (HbA1c, in percent). Dots show measurements available
-  at or before the cutoff (dashed line). The simulator's reference
-  distribution gives the median (short line) and central 50\% and 90\%
-  prediction intervals (25th--75th and 5th--95th percentiles).
-  The diamond is the simulated follow-up result; it lies on the upper
-  edge of the narrower interval. Scoring uses this later outcome;
-  forecasting uses only the earlier history. Layout inspired by
-  Figure~1 of \citet{braun2026epicl}.}
+  \caption{A forecast is a range, and the later result scores it. Dots
+  are one simulated patient's glycated hemoglobin (HbA1c) measurements
+  up to the cutoff. The shaded fan is the simulator's reference forecast
+  for the follow-up day: the dashed line is the median, the darker band
+  holds the central 50\% of outcomes (25th--75th percentiles), and the
+  lighter band the central 90\% (5th--95th). The purple dot is the
+  simulated follow-up result, on the upper edge of the 50\% band.
+  Forecasting uses only the history; scoring uses only the later
+  result. Layout inspired by Figure~1 of \citet{braun2026epicl}.}
   \label{fig:forecast-example}
 \end{figure}
 
@@ -311,7 +322,7 @@ forecast from what later supplies the outcome.
 \begin{figure}[ht]
   \centering
   \begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\small,text=gymInk]
-    \fill[gymBlue] (0,.03) rectangle (2.7,-1.09);
+    \fill[gymMist] (0,.03) rectangle (2.7,-1.09);
     \draw[->,semithick,gymInk] (0,0) -- (10.7,0);
     \foreach \x/\day in {0/Day $-365$,2.7/Cutoff,6.35/Day 90,10.05/Day 180} {
       \draw[gymInk] (\x,.09) -- (\x,-.09);
@@ -477,22 +488,55 @@ have a next observed HbA1c below 7\% (Figure~\ref{fig:cohort-count}).
 
 \begin{figure}[ht]
   \centering
-  \begin{tikzpicture}[x=.27cm,y=1cm,font=\sffamily\small,text=gymInk]
-    \draw[->,gymInk] (0,0) -- (31,0);
-    \foreach \count in {0,10,20,30} {
-      \draw[gymInk] (\count,.07) -- (\count,-.07) node[below] {\count};
-    }
-    \node[below] at (15,-.37) {Patients with a next observed HbA1c below 7\%};
-    \draw[very thick,gymInk] (12,.78) -- (23,.78);
-    \foreach \bound in {12,23}
-      \draw[gymInk,thick] (\bound,.69) -- (\bound,.87);
-    \node[above] at (17.5,.94) {90\% forecast interval: 12 to 23};
-    \fill[gymInk] (19,.34) circle[radius=2pt] node[right] {Observed: 19};
+  \begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\small,text=gymInk]
+    \node[anchor=west] at (0,2.75) {\figstep{01}{Cohort at the cutoff}};
+    \foreach \col in {0,...,9}
+      \foreach \row in {0,...,2}
+        \fill[gymDim!45] (.18+.3*\col,1.55+.3*\row) circle[radius=2.6pt];
+    \node[anchor=west,text=gymDim] at (0,1.05) {30 patients in one clinic};
+
+    \draw[->,gymDim] (3.45,1.85) -- (4.15,1.85);
+    \node[anchor=west] at (4.5,2.75) {\figstep{02}{Forecast}};
+    \node[anchor=west,font=\sffamily\LARGE] at (4.45,1.9) {12--23};
+    \node[anchor=west,text=gymDim,align=left] at (4.5,1.05)
+      {patients below 7\%, 90\% interval};
+
+    \draw[->,gymDim] (8.75,1.85) -- (9.45,1.85);
+    \node[anchor=west] at (9.8,2.75) {\figstep{03}{Next HbA1c results}};
+    \foreach \col in {0,...,9}
+      \foreach \row in {0,...,2} {
+        \pgfmathtruncatemacro{\index}{\col+10*(2-\row)}
+        \ifnum\index<19
+          \fill[gymAccent] (9.98+.3*\col,1.55+.3*\row) circle[radius=2.6pt];
+        \else
+          \fill[gymDim!45] (9.98+.3*\col,1.55+.3*\row) circle[radius=2.6pt];
+        \fi
+      }
+    \node[anchor=west,text=gymAccent] at (9.8,1.05) {\textbf{19 below 7\%}};
+
+    \begin{scope}[shift={(.18,-.55)},x=.415cm]
+      \fill[gymAccent!18] (12,-.16) rectangle (23,.16);
+      \draw[gymInk] (0,0) -- (30,0);
+      \foreach \count in {0,10,20,30} {
+        \draw[gymInk] (\count,.07) -- (\count,-.07);
+        \node[below,text=gymDim] at (\count,-.16) {\count};
+      }
+      \foreach \bound in {12,23} {
+        \draw[gymInk,thick] (\bound,-.16) -- (\bound,.16);
+        \node[above] at (\bound,.16) {\bound};
+      }
+      \fill[gymAccent] (19,0) circle[radius=2.6pt];
+      \node[above,text=gymAccent] at (19,.16) {\textbf{19}};
+      \node[below,text=gymDim] at (15,-.6)
+        {Patients with a next observed HbA1c below 7\%};
+    \end{scope}
   \end{tikzpicture}
-  \caption{A cohort forecast interval covers a count, not one patient's
-    lab result. In this invented example the observed count of 19 falls
-    within the 90\% forecast interval. The assessment uses many cohort
-    cutoffs to measure coverage.}
+  \caption{A cohort forecast predicts a count for a group of patients.
+    In this invented example the forecast says that 12 to 23 of 30
+    patients will have a next HbA1c below 7\%, with 90\% confidence.
+    The observed count is 19, inside the shaded range, so this forecast
+    counts as covered. Coverage is the share of covered forecasts over
+    many cohorts and cutoffs.}
   \label{fig:cohort-count}
 \end{figure}
 
@@ -523,7 +567,7 @@ so differences in scores reflect the parameter changes.
   \centering
   \begin{tikzpicture}[font=\sffamily\small,text=gymInk,
       stepbox/.style={draw=gymInk,align=center,minimum height=1cm,inner sep=4pt}]
-    \fill[gymBlue] (-1.05,-.75) rectangle (8.17,1.15);
+    \fill[gymMist] (-1.05,-.75) rectangle (8.17,1.15);
     \node[anchor=west] at (-.94,.86) {\textbf{Secure research environment}};
     \node[stepbox] (records) at (0,0) {Patient\\records};
     \node[stepbox] (scores) at (2.42,0) {Scores and\\aggregates};
