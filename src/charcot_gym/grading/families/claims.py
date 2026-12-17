@@ -655,7 +655,7 @@ def _claim_spec(task: Task, sources: tuple[Assertion, ...]) -> GradingSpec:
             for assertion in assertions
             if assertion.name.startswith("item_") or assertion.name == "total"
         }
-    return GradingSpec(tuple(assertions) + sources, score, gates=gates)
+    return GradingSpec(tuple(assertions) + sources, score, gates=dict.fromkeys(gates, "zero"))
 
 
 def _match_items(

@@ -80,10 +80,26 @@ const SCORE = (() => {
   const ROOMS = 6;
   const boss = run => clinical(run) ? parts(run).find(([name]) => name === "diagnosis") : null;
   const rooms = run => pagesOf(parts(run).filter(([name]) => name !== boss(run)?.[0]), ROOMS);
-  const seals = run => (run.task.gates || []).flatMap(name => {
-    const check = run.end.score.checks.find(found => found.name === name);
-    return check ? [[name, check.passed]] : [];
+  // One item ball for each effect a gate has on the score, the stronger the ball the harder the effect.
+  const EFFECTS = [["zero", "master"], ["factor", "ultra"], ["cap", "great"], ["fail", "poke"]];
+  // For each effect the task's gates have, how many of the gates the grader checked held.
+  const gates = run => EFFECTS.flatMap(([effect, item]) => {
+    const names = (run.task.gates || []).filter(gate => gate.effect === effect).map(gate => gate.name);
+    const checked = run.end.score.checks.filter(check => names.includes(check.name));
+    const failed = checked.filter(check => !check.passed).map(check => check.name);
+    return checked.length ? [{ effect, item, held: checked.length - failed.length, total: checked.length, failed }] : [];
   });
+  // The balls with their counts and, in what is left of the row up to `edge`, the first gate that failed.
+  function sealed(run, y, edge) {
+    const groups = gates(run), failed = groups.flatMap(group => group.failed);
+    groups.forEach(({ item, held, total }, n) => {
+      g.drawImage(IMG.score_items, ITEMS.indexOf(item) * 24, 0, 24, 24, 4 + n * 56, y, 24, 24);
+      text(`${held}/${total}`, 28 + n * 56, y + 5, held < total ? "red" : "dark");
+    });
+    if (!failed.length) return;
+    const more = failed.length > 1 ? ` +${failed.length - 1}` : "", x = 8 + groups.length * 56;
+    text(fit(label(failed[0]), edge - x - measure(more)) + more, x, y + 5, "red");
+  }
   function fill(x, y, w, h, amount, colour) {
     const level = Math.round((h - 2) * Math.max(0, Math.min(1, amount)));
     g.fillStyle = "#383838"; g.fillRect(x, y, w, h);
@@ -107,9 +123,9 @@ const SCORE = (() => {
       text(door[1].toFixed(2), 208 - Math.floor(measure(door[1].toFixed(2)) / 2), 37);
       text("BOSS", 208 - Math.floor(measure("BOSS") / 2), 62, "red");
     }
-    seals(run).forEach(([, passed], n) => ball(passed ? LIVE : OUT, 8 + n * 10, 84));
-    const gates = clinical(run) ? record(score.components).gates : null;
-    if (typeof gates === "number") right(`GATES x${gates.toFixed(2)}`, 232, 80, gates < 1 ? "red" : "green");
+    const factor = clinical(run) ? record(score.components).gates : null, times = typeof factor === "number" ? `x${factor.toFixed(2)}` : "";
+    sealed(run, 74, 228 - measure(times));
+    if (times) right(times, 232, 79, factor < 1 ? "red" : "green");
     text("SCORE", 8, 100, "blue");
     if (typeof score.value === "number") {
       fill(52, 105, 132, 7, 0, "#30a048");
@@ -124,6 +140,7 @@ const SCORE = (() => {
   function plain(run) {
     const score = run.end.score;
     tray(run, score.checks.length);
+    if (gates(run).length) { box(0, 80, 240, 32); sealed(run, 84, 230); }
     box(0, 112, 240, 48);
     text(head(score), 10, 118, score.passed ? "green" : "red"); right(value(score), 230, 118);
     text(moves(run), 10, 134);
@@ -265,5 +282,5 @@ const SCORE = (() => {
       score_note(beat) { under(current, beat); window4(beat.lines, beat.more, current.end.score.passed ? "green" : "red"); },
     },
   });
-  return { inspect, result, card, balls, seals, blackout };
+  return { inspect, result, card, balls, gates, blackout };
 })();

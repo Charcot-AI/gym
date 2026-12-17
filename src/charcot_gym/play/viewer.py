@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from base64 import b64encode
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -24,12 +24,12 @@ _SPENT_KEYS = ("cost_usd", "usage", "wall_time_s")
 _RECORD_KEYS = ("mean_score", "pass_rate", "pass_at_k", "pass_power_k", "ci_95", "task_count")
 
 
-def task_card(view: dict[str, Any], gates: Sequence[str]) -> dict[str, Any]:
+def task_card(view: dict[str, Any], gates: Mapping[str, str]) -> dict[str, Any]:
     """Return what the page shows of a task, with the limits and score gates the Gym enforces."""
     return {
         **{key: view[key] for key in _TASK_KEYS},
         "invalid_action_limit": INVALID_ACTION_LIMIT,
-        "gates": list(gates),
+        "gates": [{"name": name, "effect": effect} for name, effect in gates.items()],
     }
 
 

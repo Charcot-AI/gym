@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from charcot_gym.grading.matchers import Matcher, Verdict
 from charcot_gym.grading.results import Check, Score
@@ -31,17 +31,21 @@ class Assertion:
     failures_only: bool = False
 
 
+# What failing a gate alone does to the score: zero it, multiply it, cap it, or only fail it.
+GateEffect = Literal["zero", "factor", "cap", "fail"]
+
+
 @dataclass(frozen=True)
 class GradingSpec:
     """Assertions in check order, selector variables and the rule that scores the checks.
 
-    `gates` names the checks whose failure alone takes the whole score, to zero or by a factor.
+    `gates` maps each check whose failure alone weighs on the whole score to what it does to it.
     """
 
     assertions: tuple[Assertion, ...]
     score: ScoreRule
     variables: Mapping[str, Any] = field(default_factory=dict)
-    gates: Collection[str] = ()
+    gates: Mapping[str, GateEffect] = field(default_factory=dict)
 
     @property
     def requires_audit(self) -> bool:
@@ -70,11 +74,18 @@ class CompiledSpec:
         )
 
     @property
-    def gates(self) -> tuple[str, ...]:
-        """Names of the checks that gate the whole score, in check order."""
+    def gates(self) -> dict[str, GateEffect]:
+        """The checks that gate the whole score and their effect on it, in check order."""
         steps = [assertion for assertion, _ in self._steps]
-        named = {*self.spec.gates, *(step.gate for step in steps)}
-        return tuple(step.name for step in steps if step.halt or step.name in named)
+        # A check that halts the grading, or that later assertions wait on, ends it at zero.
+        ending = {step.gate for step in steps} | {step.name for step in steps if step.halt}
+        gates: dict[str, GateEffect] = {}
+        for step in steps:
+            if step.name in ending:
+                gates[step.name] = "zero"
+            elif step.name in self.spec.gates:
+                gates[step.name] = self.spec.gates[step.name]
+        return gates
 
     def grade(self, state: GradingState) -> Score:
         variables = state.variables(self.spec.variables)
