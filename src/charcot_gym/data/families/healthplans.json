@@ -3,6 +3,8 @@
     {
       "healthplan_id": "healthplan-northstar",
       "name": "Northstar Community Health",
+      "appeal_filing_days": 180,
+      "cost_sharing": {"basis": "synthetic", "annual_deductible": "500.00", "coinsurance_rate": "0.10"},
       "cms_jw_jz": true,
       "fee_schedule": {
         "G0438": "147.00",
@@ -117,6 +119,8 @@
     {
       "healthplan_id": "healthplan-cedar",
       "name": "Cedar Ridge Health",
+      "appeal_filing_days": 90,
+      "cost_sharing": {"basis": "synthetic", "annual_deductible": "1500.00", "coinsurance_rate": "0.30"},
       "cms_jw_jz": false,
       "fee_schedule": {
         "G0438": "153.00",
@@ -230,6 +234,8 @@
     {
       "healthplan_id": "healthplan-meridian",
       "name": "Meridian Valley Health",
+      "appeal_filing_days": 365,
+      "cost_sharing": {"basis": "synthetic", "annual_deductible": "250.00", "coinsurance_rate": "0.15"},
       "fee_schedule": {
         "G0438": "139.00",
         "G0439": "109.00",
@@ -341,6 +347,8 @@
     {
       "healthplan_id": "healthplan-northstar-select",
       "name": "Northstar Select",
+      "appeal_filing_days": 180,
+      "cost_sharing": {"basis": "synthetic", "annual_deductible": "750.00", "coinsurance_rate": "0.20"},
       "hard_only": true,
       "cms_jw_jz": true,
       "ndc_reporting_required": true,
@@ -377,11 +385,29 @@
     {
       "healthplan_id": "healthplan-medicare",
       "name": "Medicare",
+      "appeal_filing_days": 120,
+      "cost_sharing": {"basis": "public", "source_url": "https://www.medicare.gov/basics/costs/medicare-costs", "annual_deductible": "283.00", "coinsurance_rate": "0.20"},
       "hard_only": true,
       "cms_jw_jz": true,
       "fee_schedule": {
         "G0438": "180.00",
         "G0439": "130.00",
+        "J0640": "0.42",
+        "J1100": "0.099",
+        "J1453": "0.114",
+        "J1626": "0.160",
+        "J1815": "0.30",
+        "J1817": "3.116",
+        "J3480": "0.130",
+        "J7030": "2.263",
+        "J7040": "1.385",
+        "J7050": "0.717",
+        "J9045": "3.101",
+        "J9190": "0.15",
+        "J9206": "1.569",
+        "J9217": "188.849",
+        "J9263": "0.087",
+        "J9267": "0.108",
         "J9171": "0.471",
         "J9075": "0.692",
         "J9355": "68.871",
@@ -405,5 +431,5 @@
       }
     }
   ],
-  "note": "Drug fees are CMS Medicare Part B payment limits; visit fees and drugs CMS does not list are synthetic."
+  "note": "Drug fees are CMS Medicare Part B payment limits; visit fees and drugs CMS does not list are synthetic. Medicare cost sharing is the 2026 Part B deductible and coinsurance and its appeal window is the CMS redetermination window (https://www.cms.gov/medicare/appeals-grievances/fee-for-service/first-level-appeal-redetermination-medicare-contractor); cost sharing and appeal windows of the other plans are synthetic."
 }
