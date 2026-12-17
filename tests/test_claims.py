@@ -279,8 +279,13 @@ def test_hcpcs_dates_active_fees_and_inactive_codes() -> None:
     healthplans = json.loads(
         (ROOT / "src" / "charcot_gym" / "data" / "families" / "healthplans.json").read_text()
     )
-    assert healthplans["note"] == "Synthetic fee schedule; not real reimbursement rates."
+    payment_limits = json.loads(
+        (ROOT / "src" / "charcot_gym" / "data" / "cms_part_b_payment_limits.json").read_text()
+    )["payment_limits"]
     for plan in healthplans["plans"]:
+        assert {
+            code: fee for code, fee in plan["fee_schedule"].items() if code in payment_limits
+        } == {code: payment_limits[code] for code in plan["fee_schedule"] if code in payment_limits}
         assert "J9070" not in plan["fee_schedule"] and "J9265" not in plan["fee_schedule"]
         assert "J9070" not in plan["coverage_rules"] and "J9265" not in plan["coverage_rules"]
         for code in plan["fee_schedule"]:
