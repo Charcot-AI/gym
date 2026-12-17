@@ -393,15 +393,15 @@ PIXEL_ACTION_TYPES = frozenset(
 )
 
 
-def replay_actions(task: Task, seed: int, actions: Sequence[dict[str, Any]]) -> Score:
+def replay_actions(
+    task: Task, seed: int, actions: Sequence[dict[str, Any]], *, action_mode: str = "typed"
+) -> Score:
     """Take recorded browser actions again from a fresh reset and return the resulting score.
 
-    The action mode is the one the recorded actions belong to.
+    The action mode must be the one the episode ran in: a run also records the actions it
+    refused for belonging to the other mode.
     """
-    taken = {action.get("type") for action in actions}
-    config = EhrWebConfig(
-        action_mode="pixel" if taken & PIXEL_ACTION_TYPES else "typed", observation=("a11y",)
-    )
+    config = EhrWebConfig(action_mode=action_mode, observation=("a11y",))
     with EhrWebEnv([task], config=config) as environment:
         environment.reset(task.id, seed=seed)
         for action in actions:
