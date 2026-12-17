@@ -147,7 +147,8 @@ def _effects_spec(task: Task) -> GradingSpec:
             value = 0.0
         return Score(value=value, passed=value == 1.0, checks=list(checks))
 
-    return GradingSpec(tuple(assertions), score)
+    gates = [assertion.name for assertion in assertions[len(items) :]]
+    return GradingSpec(tuple(assertions), score, gates=gates)
 
 
 def _chart_spec(task: Task) -> GradingSpec:

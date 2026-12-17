@@ -11,7 +11,7 @@ from test_live import follow, oracle_model, public_task
 
 from charcot_gym import load_tasks
 from charcot_gym.env import INVALID_ACTION_LIMIT
-from charcot_gym.grading import Check, Score
+from charcot_gym.grading import GRADERS, Check, Score
 from charcot_gym.grading.families.clinical_reasoning import GATES
 from charcot_gym.play import (
     Badge,
@@ -25,6 +25,7 @@ from charcot_gym.play import (
 TASKS = {task.id: task for task in load_tasks()}
 CLINICAL = "clinical-reasoning-hard-public-001"
 CLAIMS = "claims-hard-mm-public-001"
+PANEL = next(task.id for task in TASKS.values() if task.family == "care_panel")
 DETAIL = (
     "Needed facts 3/8; excess test cost $0 over $65 needed; 0 unnecessary acquisitions; "
     "the reassessment was recorded before the result of the last test had arrived."
@@ -103,6 +104,7 @@ def test_live_match_reports_the_limit_and_what_it_spent(tmp_path: Path) -> None:
     events = follow(task, oracle_model(task), tmp_path)
 
     assert events[0]["task"]["invalid_action_limit"] == INVALID_ACTION_LIMIT
+    assert events[0]["task"]["gates"] == list(GRADERS.gates(task))
     ended = next(event for event in events if event["type"] == "ended")
     record = json.loads((tmp_path / "episodes.jsonl").read_text().splitlines()[0])
     assert ended["cost_usd"] == record["cost_usd"]
@@ -185,15 +187,18 @@ def test_result_seals_each_gate_the_grader_checked(browser_page: Any, tmp_path: 
         for check in played.score.checks
     ]
     score = played.score.model_copy(update={"value": 0.0, "passed": False, "checks": checks})
-    html = render_html([scored(CLINICAL, score), scored(CLAIMS)])
+    html = render_html([scored(CLINICAL, score), scored(CLAIMS), scored(PANEL)])
     opened(browser_page, tmp_path, html)
 
-    clinical, claims = (browser_page.evaluate(f"SCORE.seals(RUNS[{n}])") for n in range(2))
+    clinical, claims, panel = (browser_page.evaluate(f"SCORE.seals(RUNS[{n}])") for n in range(3))
 
     assert [name for name, _ in clinical] == list(GATES)
     assert [name for name, passed in clinical if not passed] == ["grounded"]
-    # A family whose grader has no gates shows no seals.
-    assert claims == []
+    # A claim is sealed with the gates of its own task.
+    assert [name for name, _ in claims] == list(GRADERS.gates(TASKS[CLAIMS]))
+    assert all(passed for _, passed in claims)
+    # A grader with no gates shows no seals.
+    assert panel == []
     assert browser_page.errors == []
 
 

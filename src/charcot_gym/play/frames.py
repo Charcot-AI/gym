@@ -9,7 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from charcot_gym.env import StepResult
-from charcot_gym.grading import Score
+from charcot_gym.grading import GRADERS, Score
 from charcot_gym.task import Task
 from charcot_gym.trajectory import Trajectory, replay
 
@@ -40,6 +40,8 @@ class Playthrough(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     task: dict[str, Any]
+    # The checks the task's grader treats as gates on the whole score.
+    gates: tuple[str, ...] = ()
     seed: int
     player: Player
     frames: tuple[Frame, ...]
@@ -67,6 +69,7 @@ def playthrough(
     actions = [None, *trajectory.actions()]
     return Playthrough(
         task=task.public_view(),
+        gates=GRADERS.gates(task),
         seed=episode_seed,
         player=player,
         frames=tuple(
@@ -122,6 +125,7 @@ def browser_playthrough(
         score = environment.score()
     return Playthrough(
         task=task.public_view(),
+        gates=GRADERS.gates(task),
         seed=episode_seed,
         player=player,
         frames=tuple(frames),

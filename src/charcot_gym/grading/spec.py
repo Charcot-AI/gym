@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -33,11 +33,15 @@ class Assertion:
 
 @dataclass(frozen=True)
 class GradingSpec:
-    """Assertions in check order, selector variables and the rule that scores the checks."""
+    """Assertions in check order, selector variables and the rule that scores the checks.
+
+    `gates` names the checks whose failure alone takes the whole score, to zero or by a factor.
+    """
 
     assertions: tuple[Assertion, ...]
     score: ScoreRule
     variables: Mapping[str, Any] = field(default_factory=dict)
+    gates: Collection[str] = ()
 
     @property
     def requires_audit(self) -> bool:
@@ -64,6 +68,13 @@ class CompiledSpec:
         self._steps: tuple[tuple[Assertion, Selector], ...] = tuple(
             (assertion, compile_selector(assertion.path)) for assertion in spec.assertions
         )
+
+    @property
+    def gates(self) -> tuple[str, ...]:
+        """Names of the checks that gate the whole score, in check order."""
+        steps = [assertion for assertion, _ in self._steps]
+        named = {*self.spec.gates, *(step.gate for step in steps)}
+        return tuple(step.name for step in steps if step.halt or step.name in named)
 
     def grade(self, state: GradingState) -> Score:
         variables = state.variables(self.spec.variables)
