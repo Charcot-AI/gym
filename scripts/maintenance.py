@@ -749,7 +749,8 @@ def bands(tasks_dir: Path, results: Path | None, *, models: list[str] | None, ch
             failures.append(f"{path}: band differs")
             continue
         data.pop("band", None)
-        if band is not None:
+        # A panel task file is a full task dump, where a task without a band holds null.
+        if band is not None or path.name == GYM_FILE:
             data["band"] = band
         path.write_text(_serialize(data), encoding="utf-8")
     if failures:
