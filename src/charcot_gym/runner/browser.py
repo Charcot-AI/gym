@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel
 
 from charcot_gym.ehr_web import actions
-from charcot_gym.ehr_web.env import EhrObservation, EhrWebConfig, EhrWebEnv
+from charcot_gym.ehr_web.env import EhrObservation, EhrWebConfig, EhrWebEnv, page_view
 from charcot_gym.runner.episode import SUBMIT_SCHEMA, EpisodeResult, _count_turn, _failure
 from charcot_gym.runner.model import (
     EpisodeDeadlineError,
@@ -84,11 +84,6 @@ def action_tools(mode: str) -> list[dict[str, Any]]:
     return [*tools, SUBMIT_SCHEMA]
 
 
-def page_view(observation: EhrObservation) -> dict[str, Any]:
-    """Return the address, visible parts and error of a page, without its screenshot."""
-    return {"url": observation.url, "a11y": observation.a11y, "error": observation.error}
-
-
 def run_browser_episode(  # noqa: PLR0913
     task: Task,
     config: ModelConfig,
@@ -155,7 +150,8 @@ def run_browser_episode(  # noqa: PLR0913
             history.append(HumanMessage(content=content))
             return
         picture = observation.screenshot or b""
-        text = lead + json.dumps({"url": observation.url, "error": observation.error})
+        seen = page_view(observation)
+        text = lead + json.dumps({"url": seen["url"], "error": seen["error"]})
         url = "data:image/png;base64," + base64.b64encode(picture).decode("ascii")
         message = HumanMessage(
             content=[
@@ -248,8 +244,8 @@ def run_browser_episode(  # noqa: PLR0913
             history.append(response)
             messages.append(assistant)
             for call in calls:
-                if done:
-                    # Every call of a turn needs an answer, even after the episode ended.
+                if done or time.monotonic() >= deadline:
+                    # Every call of a turn needs an answer, even one that is not taken.
                     content = "The episode is over."
                 else:
                     arguments = call["args"] if isinstance(call["args"], dict) else {}
@@ -278,6 +274,8 @@ def run_browser_episode(  # noqa: PLR0913
             if not done:
                 lead = "" if calls else "Call a tool to act, or call `submit` to finish.\n\n"
                 show(observation, lead)
+        if time.monotonic() >= deadline:
+            raise EpisodeDeadlineError("episode deadline exceeded")
         score = env.score()
         termination = env.trajectory[-1]["info"].get("termination", "submitted")
     except Exception as exc:  # API and response failures are not scored as zeros.

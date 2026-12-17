@@ -14,7 +14,7 @@
   const isObject = v => v && typeof v === "object" && !Array.isArray(v);
   const isPage = v => isObject(v) && (typeof v.a11y === "string" || typeof v.url === "string");
   const short = (words, n = 2) => wrap(String(words), 208).slice(0, n);
-  const pathOf = result => { try { return new URL(result.url).pathname; } catch { return ""; } };
+  const pathOf = result => { try { return new URL(result.url, "http://ehr").pathname; } catch { return ""; } };
   const base = path => String(path).replace(/\/+$/, "").split("/").pop() || String(path);
   function tail(s, width) {
     s = clean(s);
