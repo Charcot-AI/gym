@@ -170,5 +170,6 @@ def require_written_history(task: Task, written: Any) -> None:
     """
     built = PanelHistory(task).source
     for member in ("profile", "cut", "availability", "coverage", "items", "samples"):
-        if getattr(written, member) != getattr(built, member):
+        # The digest tells 1 from 1.0, so the comparison must too.
+        if json.dumps(getattr(written, member)) != json.dumps(getattr(built, member)):
             raise ValueError(f"the {member} of dataset {task.id} differ from its task")

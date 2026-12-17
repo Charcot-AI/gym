@@ -266,6 +266,33 @@ def test_dataset_is_refused_when_an_item_carries_a_mark_the_task_does_not_give(
         load_tasks(tmp_path)
 
 
+def test_dataset_is_refused_when_gym_delivers_another_version_with_an_equal_number(
+    tmp_path: Path,
+) -> None:
+    def result(value: float) -> dict[str, Any]:
+        return {
+            "resourceType": "Observation",
+            "id": "fixture-result",
+            "status": "final",
+            "code": {"text": "Potassium"},
+            "subject": {"reference": "Patient/fixture-a"},
+            "valueQuantity": {"value": value, "unit": "mmol/L"},
+        }
+
+    def correct(data: dict[str, Any]) -> None:
+        data["initial_state"]["entry"].append({"resource": result(4)})
+        data["panel"]["events"][1]["resources"] = [result(4.0)]
+
+    task = _edited(correct)
+    directory = tmp_path / task.family / task.id
+    write_panel_dataset(task, directory)
+    design = json.loads((directory / GYM_FILE).read_text(encoding="utf-8"))
+    design["panel"]["events"][1]["resources"][0]["version"] = "1"
+    (directory / GYM_FILE).write_text(json.dumps(design), encoding="utf-8")
+    with pytest.raises(ValueError, match="the items of dataset fixture-care-panel differ"):
+        load_tasks(tmp_path)
+
+
 def test_dataset_is_refused_when_gym_delivers_a_version_it_does_not_hold(tmp_path: Path) -> None:
     task = panel_task()
     directory = tmp_path / task.family / task.id
