@@ -1,5 +1,7 @@
 // The telephone: each question to the health plan is a short call, and its rules are a booklet kept by the phone.
 {
+  // Milliseconds the telephone rings before the health plan picks up, and a page of the booklet takes to turn.
+  const RING = 1800, TURN = 900;
   const span = (from, to) => from && to ? `${from} to ${to}` : from ? `from ${from}` : to ? `until ${to}` : "";
   const some = v => v != null && v !== "" && typeof v !== "object";
   const is = v => !!v && typeof v === "object" && !Array.isArray(v);
@@ -39,21 +41,37 @@
     }
   };
 
+  // A handset resting on its cradle, "k" screen pixels to each of its own.
+  const telephone = (x, y, k = 1, shake = 0) => {
+    const part = (ink, px, py, w, h, dx = 0) => { g.fillStyle = ink; g.fillRect(x + px * k + dx, y + py * k, w * k, h * k); };
+    part("#c03030", 1, 0, 14, 3, shake); part("#c03030", 0, 0, 4, 7, shake); part("#c03030", 12, 0, 4, 7, shake);
+    part("#585858", 2, 9, 12, 9); part("#e8e0c8", 3, 10, 10, 7);
+    for (let n = 0; n < 6; n++) part("#585858", 5 + (n % 3) * 3, 12 + (n > 2) * 3, 1, 1);
+  };
+  const spread = () => {
+    g.fillStyle = "#806848"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#283860"; g.fillRect(4, 4, 232, 152);
+    g.fillStyle = "#fff8e0"; g.fillRect(8, 7, 111, 146); g.fillRect(121, 7, 111, 146);
+    g.fillStyle = "#d8c898"; g.fillRect(117, 7, 2, 146); g.fillRect(121, 7, 2, 146);
+  };
+
   device({
     name: "payer",
     handles: frame => frame.place === "payer",
     play(run, frame, { args, asked, result }) {
       const name = frame.action.name, topic = label(name.replace(/^portal_/, "")), call = { over: "phone", topic };
       if (name === "healthplan_rules") {
-        say(run, "", `${run.name} opens the plan booklet by the telephone.`);
+        add(run, { kind: "booklet_cover", head: asked, note: `${run.name} opens the plan booklet by the telephone.` });
+        add(run, { kind: "booklet_turn", hold: 300 });
         booklet(run, is(result) && some(result.name) ? result.name : asked, result);
         return;
       }
       // Questions asked one after the other share a single call.
-      if (run.memo.onCall !== run.frames.length - 2) say(run, "", `${run.name} dials the HEALTH PLAN\u2026`, call);
+      if (run.memo.onCall !== run.frames.length - 2) add(run, { kind: "ring", topic, hold: 300, note: `${run.name} dials the HEALTH PLAN\u2026` });
       run.memo.onCall = run.frames.length - 1;
       if (name === "portal_plan_rules" && typeof result === "string") {
         say(run, run.name, "Please read me the plan rules.", call);
+        add(run, { kind: "booklet_turn", hold: 300 });
         const [head, ...rest] = result.split("\n");
         booklet(run, rest.length ? head.replace(/^Healthplan rules for /, "").replace(/\.$/, "") : asked, rest.length ? rest.join("\n") : result);
         return;
@@ -61,14 +79,39 @@
       const [question, answers] = CALLS[name] && is(result) ? CALLS[name](args, result) : [];
       const said = (answers || []).filter(Boolean);
       say(run, run.name, question || `${topic}, please. ${asked}`, call);
+      awaits(run);
       (said.length ? said : [tell(result)]).forEach(words => say(run, "HEALTH PLAN", words, call));
     },
+    takes: { ring: () => RING, booklet_turn: () => TURN },
     screens: {
-      booklet(beat) {
+      // The telephone rings at the other end: the handset rattles in bursts until the health plan picks up.
+      ring(beat) {
+        const t = elapsed(), ringing = t < RING && t % 600 < 380, shake = ringing ? (Math.floor(t / 60) % 2 ? 2 : -2) : 0;
+        g.fillStyle = "#806848"; g.fillRect(0, 0, W, H); box(56, 14, 128, 132);
+        text("HEALTH PLAN", 120 - measure("HEALTH PLAN") / 2, 22, "blue");
+        telephone(88, 46, 4, shake);
+        g.fillStyle = "#c03030";
+        if (ringing) for (const [x, lean] of [[74, -1], [164, 1]]) for (let n = 0; n < 3; n++) g.fillRect(x + lean * n * 4, 46 + n * 8, 4, 4);
+        text(fit(beat.topic, 112), 120 - measure(fit(beat.topic, 112)) / 2, 122);
+      },
+      // The booklet as it lies by the telephone, closed, with the plan it was taken out for on its cover.
+      booklet_cover(beat) {
         g.fillStyle = "#806848"; g.fillRect(0, 0, W, H);
-        g.fillStyle = "#283860"; g.fillRect(4, 4, 232, 152);
-        g.fillStyle = "#fff8e0"; g.fillRect(8, 7, 111, 146); g.fillRect(121, 7, 111, 146);
-        g.fillStyle = "#d8c898"; g.fillRect(117, 7, 2, 146); g.fillRect(121, 7, 2, 146); g.fillRect(8, 24, 109, 1); g.fillRect(123, 24, 109, 1);
+        g.fillStyle = "#182848"; g.fillRect(62, 10, 120, 144); g.fillStyle = "#283860"; g.fillRect(60, 8, 120, 144);
+        g.fillStyle = "#182848"; g.fillRect(60, 8, 6, 144);
+        g.fillStyle = "#fff8e0"; g.fillRect(74, 30, 98, 54);
+        text("PLAN RULES", 123 - measure("PLAN RULES") / 2, 34, "blue");
+        wrap(beat.head, 90).slice(0, 2).forEach((line, n) => text(line, 123 - measure(line) / 2, 52 + n * 14));
+      },
+      // A page turns from the right side to the left.
+      booklet_turn() {
+        spread();
+        const k = Math.min(1, elapsed() / TURN), w = Math.round(111 * Math.abs(1 - 2 * k));
+        g.fillStyle = "#f0e4c0"; g.fillRect(k < .5 ? 121 : 119 - w, 7, w, 146);
+        g.fillStyle = "#d8c898"; g.fillRect(k < .5 ? 121 + w - 1 : 119 - w, 7, 1, 146);
+      },
+      booklet(beat) {
+        spread(); g.fillStyle = "#d8c898"; g.fillRect(8, 24, 109, 1); g.fillRect(123, 24, 109, 1);
         text(fit(beat.head, 104), 12, 8, "blue"); text(fit(beat.section, 80), 127, 8, "red");
         if (beat.of > 1) pageMark(beat, 228, 8);
         beat.lines.forEach((line, n) => text(line, n < 7 ? 12 : 127, 27 + (n % 7) * 17));
@@ -78,10 +121,7 @@
       phone(beat) {
         const w = 36 + Math.max(measure("PHONE"), measure(beat.topic)), x = W - 4 - w;
         box(x, 4, w, 42); text("PHONE", x + 26, 8, "blue"); text(beat.topic, x + 26, 24);
-        // A handset resting on its cradle.
-        g.fillStyle = "#c03030"; g.fillRect(x + 8, 14, 14, 3); g.fillRect(x + 7, 14, 4, 7); g.fillRect(x + 19, 14, 4, 7);
-        g.fillStyle = "#585858"; g.fillRect(x + 9, 23, 12, 9); g.fillStyle = "#e8e0c8"; g.fillRect(x + 10, 24, 10, 7);
-        g.fillStyle = "#585858"; for (let k = 0; k < 6; k++) g.fillRect(x + 12 + (k % 3) * 3, 26 + (k > 2) * 3, 1, 1);
+        telephone(x + 7, 14);
       },
     },
   });
