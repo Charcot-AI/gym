@@ -19,8 +19,8 @@ from charcot_gym.grading.families.case_narrative import NARRATIVE_GATE
 from charcot_gym.grading.families.claims import claim_billability_gates
 from charcot_gym.runner.evaluation import CALL_METRICS, PublicCounts, public_pass_counts
 from charcot_gym.runner.metrics import pass_at_k
-from scripts.control_replay import DeterminismBrowser, reasoning_gate_controls, replay_controls
 from scripts.claim_controls import violations as claim_violations
+from scripts.control_replay import DeterminismBrowser, reasoning_gate_controls, replay_controls
 from scripts.record_controls import violations
 
 ATTEMPTS = 5

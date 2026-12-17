@@ -127,9 +127,7 @@ def _line_change(task: Task, index: int, field: str, claim: Claim) -> Change:
         other = next(code for code in sorted(task.gold["coverage_rules"]) if code not in billed)
         return lambda item: _coding(line(item)).update(code=other)
     if field == "quantity":
-        return lambda item: line(item)["quantity"].update(
-            value=line(item)["quantity"]["value"] + 1
-        )
+        return lambda item: line(item)["quantity"].update(value=line(item)["quantity"]["value"] + 1)
     if field == "price":
         return lambda item: _raise(line(item)["unitPrice"])
     if field == "net":
