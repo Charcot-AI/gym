@@ -1,7 +1,7 @@
 """Game view of public episodes: who played, what they did, and how it was scored."""
 
 from charcot_gym.play.badges import Badge, Stamp, TrainerCard, trainer_cards
-from charcot_gym.play.frames import Frame, Player, Playthrough, playthrough
+from charcot_gym.play.frames import Frame, Player, Playthrough, browser_playthrough, playthrough
 from charcot_gym.play.viewer import (
     load_record,
     load_run,
@@ -18,6 +18,7 @@ __all__ = [
     "Playthrough",
     "Stamp",
     "TrainerCard",
+    "browser_playthrough",
     "load_record",
     "load_run",
     "playthrough",

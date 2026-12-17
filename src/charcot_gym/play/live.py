@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 
+from charcot_gym.grading import GRADERS
 from charcot_gym.play.badges import trainer_cards
 from charcot_gym.play.frames import Frame, Player
 from charcot_gym.play.stage import place, verb
@@ -80,7 +81,7 @@ def recorder(
                 "type": "opened",
                 "player": player.model_dump(mode="json"),
                 "attempt": attempt,
-                "task": task_card(view),
+                "task": task_card(view, GRADERS.gates(task)),
                 "stations": list(dict.fromkeys(place(tool) for tool in view["tools"])),
                 **_pictured(_frame(None, result, {}, done=False), tasks_dir),
             }

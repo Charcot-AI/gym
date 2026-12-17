@@ -8,16 +8,16 @@
   const words = v => typeof v === "string" ? v : tell(v);
   const names = v => list(v).map(item => label(words(item))).join(", ");
   const upper = v => label(words(v)).toUpperCase();
-  // Facts carry a citation tag; it is shown as a small note, apart from the sentence.
+  // Facts carry a citation tag; it is kept as a note, apart from the sentence.
   const cited = v => { const m = /^\s*\[fact:([^\]]+)\]\s*/.exec(words(v)); return m ? [words(v).slice(m[0].length), m[1]] : [words(v), ""]; };
   // A reading without its unit, to fit the monitor.
   const figure = v => (/^[\d./]*\d%?/.exec(words(v)) || [words(v).split(" ")[0]])[0];
   const spaced = v => words(v).split("/")[0].replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
 
   // Only what the environment reported so far: the phase, the vital signs, the end of the encounter.
-  function reported(run) {
+  function reported(frames) {
     const state = { phase: "", vitals: [], over: false };
-    for (const frame of run.frames) {
+    for (const frame of frames) {
       const result = record(frame.result);
       if (typeof result.phase === "string") state.phase = result.phase;
       const vitals = Object.entries(record(result.vital_signs));
@@ -37,30 +37,38 @@
   function opens(run, frame) {
     const shown = record(frame.result);
     if (shown.chief_complaint == null && !Object.keys(record(shown.vital_signs)).length) return false;
+    // What the last shift wrote about the patient comes as a note from the leader, not as speech.
+    const note = [shown.chief_complaint, shown.context].filter(v => v != null).map(words).join("\n");
+    if (note) {
+      say(run, "", `The LEADER hands ${run.name} the note from the last shift.`); read(run, "letter", "HANDOFF NOTE", note);
+    }
     walk(run, run.room.spots.bedside ? "bedside" : "terminal");
-    const base = { state: reported(run) };
+    const base = { state: reported(run.frames) };
     line(run, base, "", "A PATIENT is waiting.");
-    if (shown.chief_complaint != null) line(run, base, "PATIENT", words(shown.chief_complaint));
-    if (shown.context != null) line(run, base, "", words(shown.context));
     const records = list(shown.prior_records).length;
     if (records) line(run, base, "", `${records} prior record${records === 1 ? " is" : "s are"} on file.`);
     return true;
   }
 
   function play(run, frame, { args, asked, result }) {
-    const move = PICK[frame.action.name], state = reported(run), out = record(result), base = { move, state };
+    // The move is chosen and made on the bedside as it stood; only the answer shows what the move changed.
+    const move = PICK[frame.action.name], out = record(result), base = { move, state: reported(run.frames.slice(0, -1)) };
     const asks = wrap(`What will ${run.name} do?`, 104), ask = asks.length > 2 ? ["What will the", "trainer do?"] : asks;
     const say = (who, said, extra) => line(run, base, who, said, extra);
     const card = move === 3 ? { head: upper(args.score ?? "score"), rows: Object.entries(record(args.inputs)).map(([k, v]) => `${label(k)} ${words(v)}`) } : null;
     add(run, { kind: "bedside", menu: true, lines: ask, ...base, card });
+    // The answer comes after a pause, on the bedside as the environment reported it afterwards.
+    const reply = extra => { add(run, { kind: "bedside", wait: true, hold: 1500, lines: [], ...base, ...extra }); base.state = reported(run.frames); };
     if (move === 0) {
       say(run.name, args.question ? words(args.question) : `Tell me about ${names(args.topics ?? asked).toLowerCase()}.`);
       const answers = list(out.answers ?? result);
+      reply();
       for (const item of answers) { const [said, note] = cited(record(item).answer ?? item); say("PATIENT", said, { note }); }
       if (!answers.length) say("", "The patient gave no answer.");
     } else if (move === 1) {
       say("", `${run.name} examines: ${names(args.systems ?? asked).toLowerCase()}.`);
       const findings = list(out.findings ?? result);
+      reply();
       for (const item of findings) {
         const [found, note] = cited(record(item).finding ?? item), system = record(item).system;
         say(system ? label(words(system)) : "", found, { note });
@@ -69,11 +77,13 @@
     } else if (move === 2) {
       say("", `${run.name} used ${upper(args.kind ?? "intervene")}!`);
       if (args.reason ?? args.code) say(run.name, words(args.reason ?? args.code));
-      if (out.request) say("", `A ${spaced(out.request)} was written.`);
+      reply();
+      if (out.request) say("", `A ${spaced(out.request)} was written.`, { card: slip(out.request) });
       else if (!out.updates && !out.episode_over) say("", words(result));
     } else {
       const got = { ...card, value: out.value == null ? "" : `${words(out.value)} ${words(out.units ?? "")}`.trim(), band: out.band == null ? "" : label(words(out.band)) };
       say("", `${run.name} takes out the ${card.head} score card.`, { card });
+      reply({ card });
       if (got.value) say("", `The card reads ${got.value}${got.band ? ": " + got.band.toLowerCase() : ""}.`, { card: got });
       else if (Array.isArray(out.fields)) say("", `The card asks for ${out.fields.length} values.`, { card: { head: card.head, rows: out.fields.map(f => label(words(record(f).name ?? f))) } });
       else say("", words(result), { card });
@@ -81,6 +91,12 @@
     // What the environment reported as the effect: new facts, and the end of the encounter.
     for (const item of list(out.updates)) { const [said, note] = cited(record(item).text ?? record(item).finding ?? record(item).answer ?? item); say("", said, { note }); }
     if (out.episode_over) say("", `The encounter is over. ${words(record(out.episode_over).detail ?? record(out.episode_over).reason ?? "")}`.trim());
+  }
+
+  // What was written for an intervention, as a paper slip: the kind of request and the number it was given.
+  function slip(request) {
+    const [kind, ...rest] = spaced(request).split(" ");
+    return { head: kind.toUpperCase(), rows: [label(rest.join(" "))].filter(Boolean) };
   }
 
   function plate(x, y, w, h) {
@@ -99,7 +115,8 @@
   function screen(beat) {
     const { state } = beat;
     g.drawImage(IMG.bedside_ward, 0, 0); g.drawImage(IMG.bedside_trainer, 24, 48); g.drawImage(IMG.bedside_text, 0, 112);
-    if (beat.card) paper(beat.card);
+    const dots = beat.wait ? "\u2026".repeat(1 + Math.floor(elapsed() / 400) % 3) : "";
+    if (beat.card) { paper(beat.card); text(dots, 12, 120, "light"); }
     else {
       g.drawImage(IMG.bedside_patient, 152, 8);
       plate(10, 12, 136, 20); text("PATIENT", 16, 14);
@@ -113,10 +130,10 @@
         plate(110, 74, 126, state.vitals.length > 2 ? 36 : 20);
         on.forEach((vital, n) => text(fit(vital, 58), 115 + (n % 2) * 60, 76 + (n >> 1) * 16, n % 2 ? "blue" : "dark"));
       }
+      if (beat.wait) { plate(114, 40, 34, 20); text(dots, 120, 40); }
     }
-    let left = Math.floor(elapsed() / 22);
+    let left = Math.floor(elapsed() / PACE.letter);
     beat.lines.forEach((row, n) => { text(beat.menu ? row : row.slice(0, Math.max(0, left)), 12, 120 + n * 16, "light"); left -= row.length; });
-    if (beat.note) text(fit(beat.note, 130), 16, 32, "faint");
     if (beat.menu) {
       box(120, 112, 120, 48);
       MOVES.forEach((move, n) => {
@@ -133,5 +150,6 @@
     opens,
     play,
     screens: { bedside: screen },
+    takes: { bedside: beat => beat.menu ? 0 : beat.lines.join("").length * PACE.letter },
   });
 })();

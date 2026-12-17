@@ -51,7 +51,7 @@
           {
             "effective_from": "2025-07-17",
             "effective_to": null,
-            "price": 65.0
+            "price": 45.937
           }
         ]
       },
@@ -172,7 +172,7 @@
           ],
           "net": {
             "currency": "USD",
-            "value": 4875.0
+            "value": 3445.275
           },
           "productOrService": {
             "coding": [
@@ -189,7 +189,7 @@
           "servicedDate": "2025-07-17",
           "unitPrice": {
             "currency": "USD",
-            "value": 65.0
+            "value": 45.937
           }
         }
       ],
@@ -203,7 +203,7 @@
       "status": "active",
       "total": {
         "currency": "USD",
-        "value": 4875.0
+        "value": 3445.275
       },
       "type": {
         "coding": [
@@ -432,5 +432,5 @@
     "portal_claim_status"
   ],
   "verifier": "claims",
-  "version": "1"
+  "version": "2"
 }

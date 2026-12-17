@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -303,3 +304,24 @@ def test_heldout_scenario_groups_are_new():
     assert generated_groups == groups
     assert not groups & existing_groups
     assert counts == {group: 16 if group in multimodal_groups else 8 for group in groups}
+
+
+def test_bands_command_writes_a_panel_band_in_its_dataset(tmp_path):
+    tasks_dir = tmp_path / "tasks"
+    name = "care_panel-public-001"
+    shutil.copytree(maintenance.TASKS_ROOT / "care_panel" / name, tasks_dir / "care_panel" / name)
+    task_file = tasks_dir / "care_panel" / name / "gym.json"
+    generated = task_file.read_text()
+    results = tmp_path / "results" / "run"
+    results.mkdir(parents=True)
+    (results / "summary.json").write_text(json.dumps({"model": "model-a"}))
+    (results / "episodes.jsonl").write_text(
+        "\n".join(json.dumps({"task_id": name, "score": 1.0, "passed": True}) for _ in range(4))
+    )
+
+    assert maintenance.bands(tasks_dir, results.parent, models=None, check=False) == 0
+    assert [task.band for task in load_tasks(tasks_dir)] == ["d0"]
+
+    (tasks_dir / "bands.json").unlink()
+    assert maintenance.bands(tasks_dir, None, models=None, check=False) == 0
+    assert task_file.read_text() == generated
