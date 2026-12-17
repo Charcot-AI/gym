@@ -1,4 +1,4 @@
-// How the trainer did: the counter window during play, the leader's inspection, the results board and the trainer card.
+// How the trainer did: the counter window during play, the blackout, the leader's inspection, the level trail and the trainer card.
 // Every number drawn is one the environment reported; nothing is worked out here.
 const SCORE = (() => {
   const record = v => v && typeof v === "object" && !Array.isArray(v) ? v : {};
@@ -75,28 +75,72 @@ const SCORE = (() => {
   // ---------- the result ----------
   const head = score => score.passed ? "CASE CLEARED!" : "CASE NOT CLEARED";
   const value = score => typeof score.value === "number" ? `SCORE ${score.value.toFixed(2)}` : "";
-  // The contest results board: one row for each component the grader reported.
+  // The level trail: one room for each component the grader reported, filled as far as its value, with the boss
+  // door at the end, a seal for each gate and the score they add up to.
+  const ROOMS = 6;
+  const boss = run => clinical(run) ? parts(run).find(([name]) => name === "diagnosis") : null;
+  const rooms = run => pagesOf(parts(run).filter(([name]) => name !== boss(run)?.[0]), ROOMS);
+  // One item ball for each effect a gate has on the score, the stronger the ball the harder the effect.
+  const EFFECTS = [["zero", "master"], ["factor", "ultra"], ["cap", "great"], ["fail", "poke"]];
+  // For each effect the task's gates have, how many of them did not fail. A gate the grader reports only when it
+  // fails, or never reached, is absent from the checks and has not failed.
+  const gates = run => EFFECTS.flatMap(([effect, item]) => {
+    const names = (run.task.gates || []).filter(gate => gate.effect === effect).map(gate => gate.name);
+    const failed = run.end.score.checks.filter(check => names.includes(check.name) && !check.passed).map(check => check.name);
+    return names.length ? [{ effect, item, held: names.length - failed.length, total: names.length, failed }] : [];
+  });
+  // The balls with their counts and, in what is left of the row up to `edge`, the first gate that failed.
+  function sealed(run, y, edge) {
+    const groups = gates(run), failed = groups.flatMap(group => group.failed);
+    groups.forEach(({ item, held, total }, n) => {
+      g.drawImage(IMG.score_items, ITEMS.indexOf(item) * 24, 0, 24, 24, 4 + n * 56, y, 24, 24);
+      text(`${held}/${total}`, 28 + n * 56, y + 5, held < total ? "red" : "dark");
+    });
+    if (!failed.length) return;
+    const more = failed.length > 1 ? ` +${failed.length - 1}` : "", x = 8 + groups.length * 56;
+    text(fit(label(failed[0]), edge - x - measure(more)) + more, x, y + 5, "red");
+  }
+  function fill(x, y, w, h, amount, colour) {
+    const level = Math.round((h - 2) * Math.max(0, Math.min(1, amount)));
+    g.fillStyle = "#383838"; g.fillRect(x, y, w, h);
+    g.fillStyle = "#d8d8d0"; g.fillRect(x + 1, y + 1, w - 2, h - 2);
+    g.fillStyle = colour; g.fillRect(x + 1, y + h - 1 - level, w - 2, level);
+  }
   function board(run, page) {
-    const score = run.end.score, all = pagesOf(parts(run), 4);
+    const score = run.end.score, all = rooms(run), shown = all[page] || [], door = boss(run);
     g.drawImage(IMG.score_board, 0, 0);
     text(head(score), 44, 4, "light"); right(value(score), 232, 4, "light");
-    all[page].forEach(([name, amount], n) => {
-      const y = 32 + n * 24, boss = clinical(run) && name === "diagnosis";
-      g.drawImage(IMG.score_row, 0, y);
-      if (boss) text("BOSS", 12, y - 1, "red");
-      text(fit(label(name), 130), boss ? 12 + measure("BOSS ") : 12, y - 1);
-      right(amount.toFixed(2), 228, y + 2, "blue");
-      g.fillStyle = "#40c8f8"; g.fillRect(55, y + 17, Math.round(90 * Math.max(0, Math.min(1, amount))), 3);
+    box(0, 24, 240, 104);
+    const width = Math.floor((door ? 172 : 224) / Math.max(1, shown.length));
+    shown.forEach(([name, amount], n) => {
+      const x = 8 + n * width;
+      fill(x, 32, width - 4, 30, amount, "#40c8f8");
+      text(amount.toFixed(2), x + Math.max(1, Math.floor((width - 4 - measure(amount.toFixed(2))) / 2)), 39);
+      text(fit(label(name), width - 2), x, 62, "faint");
     });
+    if (door) {
+      fill(184, 28, 48, 34, door[1], "#d070e0");
+      text(door[1].toFixed(2), 208 - Math.floor(measure(door[1].toFixed(2)) / 2), 37);
+      text("BOSS", 208 - Math.floor(measure("BOSS") / 2), 62, "red");
+    }
+    const factor = clinical(run) ? record(score.components).gates : null, times = typeof factor === "number" ? `x${factor.toFixed(2)}` : "";
+    sealed(run, 74, 228 - measure(times));
+    if (times) right(times, 232, 79, factor < 1 ? "red" : "green");
+    text("SCORE", 8, 100, "blue");
+    if (typeof score.value === "number") {
+      fill(52, 105, 132, 7, 0, "#30a048");
+      g.fillStyle = score.passed ? "#30a048" : "#e0a020"; g.fillRect(53, 106, Math.round(130 * score.value), 5);
+      right(score.value.toFixed(2), 232, 100);
+    }
     box(0, 128, 240, 32);
-    const gates = clinical(run) ? record(score.components).gates : null;
-    text(moves(run) + (typeof gates === "number" ? `   GATES x${gates.toFixed(2)}` : ""), 10, 134);
+    text(moves(run), 10, 134);
     if (all.length > 1) right(`${page + 1}/${all.length}`, 230, 134, "faint");
   }
   // A grader that reports no components leaves only the inspection and the verdict.
   function plain(run) {
     const score = run.end.score;
     tray(run, score.checks.length);
+    if (gates(run).length) { box(0, 80, 240, 32); sealed(run, 84, 230); }
     box(0, 112, 240, 48);
     text(head(score), 10, 118, score.passed ? "green" : "red"); right(value(score), 230, 118);
     text(moves(run), 10, 134);
@@ -105,6 +149,23 @@ const SCORE = (() => {
   function result() {
     pages(current);
     if (parts(current).length) board(current, 0); else plain(current);
+  }
+  // ---------- the blackout ----------
+  // Endings the trainer did not choose: the patient died or a limit of the environment stopped the episode.
+  const STOPPED = new Set(["death", "max_steps", "invalid_action_limit", "invalid_actions", "horizon", "timeout"]);
+  const ending = run => run.end.termination || run.frames.findLast(frame => frame.info?.termination)?.info.termination;
+  // The screen goes black before the leader speaks, with the reason as the environment reported it.
+  function blackout(run) {
+    const end = run.end, ended = ending(run), death = run.frames.findLast(frame => frame.info?.death)?.info.death;
+    if (end.score && !STOPPED.has(ended)) return;
+    const why = end.score ? label(ended) : "The match ended";
+    const said = end.score ? (death ? tell(death) : "") : String(end.error || ended || end.status || "");
+    add(run, { kind: "score_blackout", hold: 3200, lines: [why, ...wrap(said, 208).slice(0, 5), moves(run)] });
+  }
+  function black(beat) {
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    const top = Math.max(8, 72 - beat.lines.length * 8);
+    beat.lines.forEach((line, n) => text(line, 16, top + n * 16 + (n ? 8 : 0), n === 0 ? "light" : "faint"));
   }
   function spending(end) {
     const usage = record(end.usage), tokens = [usage.prompt_tokens, usage.completion_tokens];
@@ -124,16 +185,14 @@ const SCORE = (() => {
     if (run.scored) return;
     run.scored = true;
     const score = run.end.score;
-    pagesOf(parts(run), 4).slice(1).forEach((rows, n) =>
+    rooms(run).slice(1).forEach((rows, n) =>
       add(run, { kind: "score_board", page: n + 1, lines: rows.map(([name, amount]) => `${label(name)} ${amount.toFixed(2)}`) }));
     for (const check of failed(run)) {
       const all = pagesOf(wrap(dollars(check.detail || ""), 220), 3);
       all.forEach((lines, n) => add(run, { kind: "score_check", lines: [label(check.name), ...lines], more: n < all.length - 1 }));
     }
-    const ended = run.end.termination || run.frames.findLast(frame => frame.info?.termination)?.info.termination;
-    const death = run.frames.findLast(frame => frame.info?.death)?.info.death;
-    const notes = [...stamped(run), ...(ended ? [`Ended by: ${label(ended).toLowerCase()}`] : []), ...(death ? wrap(tell(death), 220) : []),
-      ...spending(run.end)];
+    const ended = ending(run);
+    const notes = [...stamped(run), ...(ended && !STOPPED.has(ended) ? [`Ended by: ${label(ended).toLowerCase()}`] : []), ...spending(run.end)];
     if (notes.length) pagesOf(notes, 3).forEach((lines, n, all) =>
       add(run, { kind: "score_note", lines: [head(score), ...lines], more: n < all.length - 1 }));
   }
@@ -218,9 +277,10 @@ const SCORE = (() => {
     play() {},
     screens: {
       score_board(beat) { board(current, beat.page); },
+      score_blackout(beat) { black(beat); },
       score_check(beat) { under(current, beat); window4(beat.lines, beat.more, "red"); },
       score_note(beat) { under(current, beat); window4(beat.lines, beat.more, current.end.score.passed ? "green" : "red"); },
     },
   });
-  return { inspect, result, card, balls };
+  return { inspect, result, card, balls, gates, blackout };
 })();

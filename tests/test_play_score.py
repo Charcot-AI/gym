@@ -11,7 +11,8 @@ from test_live import follow, oracle_model, public_task
 
 from charcot_gym import load_tasks
 from charcot_gym.env import INVALID_ACTION_LIMIT
-from charcot_gym.grading import Check, Score
+from charcot_gym.grading import GRADERS, Check, Score
+from charcot_gym.grading.families.clinical_reasoning import GATES
 from charcot_gym.play import (
     Badge,
     Stamp,
@@ -24,6 +25,10 @@ from charcot_gym.play import (
 TASKS = {task.id: task for task in load_tasks()}
 CLINICAL = "clinical-reasoning-hard-public-001"
 CLAIMS = "claims-hard-mm-public-001"
+PANEL = next(task.id for task in TASKS.values() if task.family == "care_panel")
+UNGATED = next(
+    task.id for task in TASKS.values() if task.family == "claims" and not GRADERS.gates(task)
+)
 DETAIL = (
     "Needed facts 3/8; excess test cost $0 over $65 needed; 0 unnecessary acquisitions; "
     "the reassessment was recorded before the result of the last test had arrived."
@@ -89,6 +94,10 @@ def test_page_carries_the_limits_and_what_the_attempt_spent() -> None:
 
     case = data["cases"][0]
     assert case["task"]["invalid_action_limit"] == INVALID_ACTION_LIMIT
+    assert case["task"]["gates"] == [
+        {"name": name, "effect": "factor" if name == "no_premature_closure" else "zero"}
+        for name in GATES
+    ]
     assert case["runs"][0]["cost_usd"] == 0.5
     assert case["runs"][0]["usage"] == {"prompt_tokens": 9, "completion_tokens": 3}
     assert "wall_time_s" not in case["runs"][0]
@@ -101,6 +110,9 @@ def test_live_match_reports_the_limit_and_what_it_spent(tmp_path: Path) -> None:
     events = follow(task, oracle_model(task), tmp_path)
 
     assert events[0]["task"]["invalid_action_limit"] == INVALID_ACTION_LIMIT
+    assert events[0]["task"]["gates"] == [
+        {"name": name, "effect": effect} for name, effect in GRADERS.gates(task).items()
+    ]
     ended = next(event for event in events if event["type"] == "ended")
     record = json.loads((tmp_path / "episodes.jsonl").read_text().splitlines()[0])
     assert ended["cost_usd"] == record["cost_usd"]
@@ -163,18 +175,89 @@ def test_leader_tells_each_failed_check_in_full(browser_page: Any, tmp_path: Pat
 def test_result_lists_every_component_the_grader_reported(
     browser_page: Any, tmp_path: Path
 ) -> None:
-    played = scored(CLINICAL)
-    assert len(played.score.components) > 4
-    opened(browser_page, tmp_path, render_html([played]))
+    components = {f"part_{n}": n / 10 for n in range(10)}
+    score = Score(value=0.5, passed=False, checks=[], components=components)
+    opened(browser_page, tmp_path, render_html([scored(CLAIMS, score)]))
 
     told = " ".join(told_after_result(browser_page))
 
-    # The board holds four rows; the rest follow on its next page.
-    later = [name for name in played.score.components if name != "gates"][4:]
-    assert later
-    for name in later:
-        assert name.capitalize() in told
+    # The trail holds six rooms; the rest follow on its next page.
+    for name in list(components)[6:]:
+        assert name.capitalize().replace("_", " ") in told
     assert "Model cost" not in told
+    assert browser_page.errors == []
+
+
+def test_result_counts_the_gates_held_under_each_effect(browser_page: Any, tmp_path: Path) -> None:
+    played = scored(CLINICAL)
+    checks = [
+        check.model_copy(update={"passed": check.name != "grounded"})
+        for check in played.score.checks
+    ]
+    score = played.score.model_copy(update={"value": 0.0, "passed": False, "checks": checks})
+    html = render_html([scored(CLINICAL, score), scored(CLAIMS), scored(PANEL), scored(UNGATED)])
+    opened(browser_page, tmp_path, html)
+
+    clinical, claims, panel, ungated = (
+        browser_page.evaluate(f"SCORE.gates(RUNS[{n}])") for n in range(4)
+    )
+
+    assert clinical == [
+        {"effect": "zero", "item": "master", "held": 4, "total": 5, "failed": ["grounded"]},
+        {"effect": "factor", "item": "ultra", "held": 1, "total": 1, "failed": []},
+    ]
+    # A claim counts the gates of its own task, however many they are.
+    total = len(GRADERS.gates(TASKS[CLAIMS]))
+    assert total > 23
+    assert claims == [
+        {"effect": "zero", "item": "master", "held": total, "total": total, "failed": []}
+    ]
+    critical = len(GRADERS.gates(TASKS[PANEL]))
+    assert panel == [
+        {"effect": "fail", "item": "poke", "held": critical, "total": critical, "failed": []}
+    ]
+    # A grader with no gates shows no ball.
+    assert ungated == []
+    assert browser_page.errors == []
+
+
+def test_episode_stopped_by_a_limit_goes_black_before_the_inspection(
+    browser_page: Any, tmp_path: Path
+) -> None:
+    played = scored(CLAIMS, Score(value=0.0, passed=False, checks=[]))
+    last = played.frames[-1]
+    stopped = last.model_copy(update={"info": {**last.info, "termination": "max_steps"}})
+    played = played.model_copy(update={"frames": (*played.frames[:-1], stopped)})
+    opened(browser_page, tmp_path, render_html([played, scored(CLAIMS)]))
+
+    kinds = browser_page.evaluate("RUNS[0].beats.map(beat => beat.kind)")
+    black = browser_page.evaluate(
+        "RUNS[0].beats.find(beat => beat.kind === 'score_blackout').lines"
+    )
+
+    assert kinds.index("score_blackout") < kinds.index("inspect")
+    assert black[0] == "Max steps"
+    browser_page.evaluate("enter(RUNS[0])")
+    told = " ".join(told_after_result(browser_page))
+    assert "Ended by" not in told
+    # A case the trainer handed in has no blackout.
+    assert "score_blackout" not in browser_page.evaluate("RUNS[1].beats.map(beat => beat.kind)")
+    assert browser_page.errors == []
+
+
+def test_match_without_a_score_ends_on_the_reported_error(
+    browser_page: Any, tmp_path: Path
+) -> None:
+    opened(browser_page, tmp_path, render_html([scored(CLAIMS)]))
+
+    browser_page.evaluate(
+        "RUNS[0].beats.length = 3;"
+        " endRun(RUNS[0], { status: 'errored', error: 'provider timeout', score: null })"
+    )
+    last = browser_page.evaluate("RUNS[0].beats.at(-1)")
+
+    assert last["kind"] == "score_blackout"
+    assert "provider timeout" in last["lines"]
     assert browser_page.errors == []
 
 

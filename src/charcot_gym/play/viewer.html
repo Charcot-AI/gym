@@ -126,12 +126,47 @@ function tell(v) {
   if (v == null) return "Nothing.";
   // Encoded files are named by size; the menu's details show them as recorded.
   if (typeof v === "string" && v.length > 200 && !/\s/.test(v)) return `(${v.length} characters of data)`;
-  if (typeof v !== "object") return String(v);
+  if (typeof v !== "object") return named(v);
   if (Array.isArray(v)) return v.length ? v.map(tell).join(v.every(i => typeof i !== "object") ? ", " : "\n") : "None.";
   const keys = Object.keys(v);
   if (keys.length === 2 && "start" in v && "end" in v) return `${v.start} to ${v.end}`;
-  return keys.map(k => `${label(k)}: ${tell(v[k]).replace(/\n/g, "; ")}`).join(". ") + ".";
+  return keys.map(k => typeof v[k] === "string" && /_id$/.test(k) ? `${label(k.slice(0, -3))}: ${called(`${k.slice(0, -3)}/${v[k]}`)}`
+    : `${label(k)}: ${tell(v[k]).replace(/\n/g, "; ")}`).join(". ") + ".";
 }
+// ---------- names ----------
+// The screen speaks in the words of the game: a record is called by what it is, never by its recorded id,
+// and a tool by what the trainer does with it. The menu's details keep both as recorded.
+const NOUNS = { patient: "the patient", encounter: "this visit", claim: "the claim", document: "the document",
+  documentreference: "the document", evidence: "a journal article", servicerequest: "the order",
+  medicationrequest: "the prescription", event: "the message", attachment: "the attachment" };
+// The run whose frame is being told, for the names its records were given.
+let telling = null;
+function called(ref) {
+  const [type, id = ""] = String(ref).split("/"), kind = type.replace(/_/g, "").toLowerCase();
+  const known = telling?.memo.names?.[`${kind}/${id}`];
+  if (known) return known;
+  // What an id says besides its kind and its place in a split.
+  const words = id.split("-").filter(w => w.length > 1 && w !== kind && !/^(\d+|public|private|hard|standard|claims)$/.test(w));
+  if (kind === "coverage") return ["the", ...words, "plan card"].join(" ");
+  if (kind === "organization" && words[0] === "healthplan") return [...words.slice(1), "health plan"].join(" ").toUpperCase();
+  if (kind === "organization" && words[0] === "provider") return "the clinic";
+  return NOUNS[kind] || `the ${type.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()}`;
+}
+// A sentence with every "Kind/id" in it called by name.
+const named = s => String(s).replace(/\b[A-Z][A-Za-z]+\/[A-Za-z0-9.]*[-\d][A-Za-z0-9.-]*/g, called);
+const VERBS = {
+  fhir_search: "search the chart", fhir_read: "pull a record", fhir_create: "file a record", fhir_update: "amend a record",
+  inbox_list: "check the mail", inbox_get: "read a letter", inbox_attachment_get: "open an attachment",
+  portal_eligibility: "ask about coverage", portal_prior_auth: "ask about approvals", portal_fee_schedule: "ask the fee",
+  portal_claim_status: "ask about a claim", portal_plan_rules: "ask the plan rules", healthplan_rules: "read the plan rules",
+  order_test: "order a test", wait: "wait by the clock", sleep_until_next_event: "rest until called",
+  ask_patient: "ask the patient", examine: "examine the patient", intervene: "treat the patient", clinical_score: "work out a score",
+  record_assessment: "write the assessment", memory_write: "write a memo", memory_read: "read the memos",
+  ask_clinician: "ask the clinician", reply: "answer a message",
+  terminology_search: "look up a code", search_references: "find a book", review_prior: "review old records", evidence_search: "search the journals",
+  select_patient: "open a chart", click: "click on the pc", fill: "type on the pc", goto: "go to a page", scroll: "scroll the page", screenshot: "look at the screen",
+};
+const verb = name => (Object.hasOwn(VERBS, name) ? VERBS[name] : `use ${label(name).toLowerCase()}`);
 // ---------- rooms ----------
 const roomOf = family => DATA.scenes[family] || DATA.scenes.office;
 function route(room, from, to) {
@@ -156,9 +191,14 @@ const RUNS = [];
 // (an overlay is named by the "over" of a say beat). An optional "opens(run, frame)" plays what the case
 // starts with, the result of the first frame, and returns true when it did.
 const DEVICES = [], SCREENS = { letter: beat => letter(beat) }, OVERLAYS = {};
+// The game keeps its own pace, slower than the agent it shows: letters are typed, steps are walked and every
+// screen stays up long enough to be read. Each value is in milliseconds.
+const PACE = { letter: 34, tile: 230, arrive: 350, line: 1400, read: 30, screen: 2600, longest: 9000 };
+// How long a device takes to draw a beat of one kind, so the beat is not left before its drawing ends.
+const TAKES = {};
 function device(d) {
   // Beat kinds are shared by all devices, so two devices cannot draw the same one.
-  for (const [drawn, own] of [[SCREENS, d.screens], [OVERLAYS, d.overlays]])
+  for (const [drawn, own] of [[SCREENS, d.screens], [OVERLAYS, d.overlays], [TAKES, d.takes]])
     for (const kind of Object.keys(own || {})) { if (drawn[kind]) throw new Error(`${d.name}: "${kind}" is already drawn`); drawn[kind] = own[kind]; }
   DEVICES.push(d);
 }
@@ -186,42 +226,57 @@ function say(run, who, words, extra = {}, most = SHOWN + 1) {
   const all = pagesOf(wrap((who ? who + ": " : "") + words, 208), 2), shown = all.slice(0, most);
   shown.forEach((lines, n) => add(run, { kind: "say", lines, more: n < shown.length - 1, ...extra }));
 }
+// Every tool call is shown in three parts, so a small action is not over in one screen: the trainer
+// turns to the station, what was asked is shown, and the answer comes after a wait.
+const turnTo = (run, place, tool) => add(run, { kind: "use", hold: 1300, note: tool });
+const awaits = (run, extra = {}) => add(run, { kind: "wait", hold: 1200, ...extra });
 function read(run, kind, head, body, extra = {}) {
   const all = pagesOf(wrap(body, kind === "letter" ? 216 : 220), kind === "letter" ? 8 : 4);
   all.slice(0, SHOWN).forEach((lines, n) => add(run, { kind, head, lines, page: n + 1, of: all.length, ...extra }));
 }
 function pushFrame(run, frame) {
-  run.frames.push(frame); run.thinking = false;
+  run.frames.push(frame); run.thinking = false; telling = run;
   const action = frame.action, result = frame.result;
   if (!action) {
     add(run, { kind: "enter" }); walk(run, "verifier");
-    say(run, "LEADER", `Welcome, ${run.name}. Here is today's case.`); say(run, "LEADER", run.task.prompt);
+    say(run, "LEADER", `Welcome, ${run.name}. Here is today's case.`);
+    // The task is handed over on paper and read there, as a case passed on at a shift change.
+    say(run, "", `The LEADER hands ${run.name} the case file.`); read(run, "letter", "CASE FILE", run.task.prompt);
+    say(run, "", `${run.name} puts the case file away.`);
     // What the case opens with (a complaint, vital signs, the first events) is told by the device that
     // knows it, or else by the leader.
     if (result != null && !DEVICES.some(d => d.opens?.(run, frame))) say(run, "LEADER", tell(result), {}, 8);
     return;
   }
-  if (action.type === "submit") { walk(run, "verifier"); run.used[run.frames.length - 1] = "verifier"; say(run, "", `${run.name} hands the case to the LEADER.`); return; }
+  if (action.type === "submit") {
+    walk(run, "verifier"); run.used[run.frames.length - 1] = "verifier";
+    // An answer in the wrong form is turned away and the episode goes on.
+    const refused = !frame.done && frame.info?.error;
+    say(run, "", refused ? `${run.name} tried to hand the case to the LEADER\u2026` : `${run.name} hands the case to the LEADER.`);
+    if (refused) say(run, "", `It was refused: ${tell(refused)}`);
+    return;
+  }
   // A refused call can carry arguments of any shape.
   const args = action.arguments && typeof action.arguments === "object" ? action.arguments : {};
-  const asked = tell(Object.values(args)), tool = label(action.name);
+  const asked = tell(Object.values(args)), named = action.name ?? action.type, tool = typeof named !== "string" || !named ? "act" : !action.name && named === "wait" ? "wait at the pc" : verb(named);
   const device = DEVICES.find(d => d.handles(frame));
   const place = device && run.room.spots[device.name] ? device.name : "terminal";
-  walk(run, place); run.used[run.frames.length - 1] = place;
+  walk(run, place); run.used[run.frames.length - 1] = place; turnTo(run, place, tool);
   if (result && typeof result === "object" && !Array.isArray(result) && result.error) {
-    say(run, "", `${run.name} tried ${tool}\u2026`); say(run, "", `It was refused: ${tell(result.error)}`);
+    say(run, "", `${run.name} tried to ${tool}\u2026`); awaits(run); say(run, "", `It was refused: ${tell(result.error)}`);
   } else if (device) {
     device.play(run, frame, { args, asked, tool, result });
   } else {
-    say(run, "", `${run.name} used ${tool} at the ${run.room.spots[place].name}. ${asked === "None." ? "" : asked}`);
-    say(run, "", tell(result));
+    say(run, "", `${run.name} went to the ${run.room.spots[place].name} to ${tool}. ${asked === "None." ? "" : asked}`);
+    awaits(run); say(run, "", tell(result));
   }
   // Any step can move the clock past a result that was due, so it still comes back through its own device.
   for (const other of DEVICES) if (other !== device && other.arrives?.(frame)) other.arrive(run, frame);
 }
 function endRun(run, end) {
   run.end = end; run.thinking = false;
-  if (!end.score) { say(run, "", `The match ended: ${end.error || end.termination || end.status}.`); return; }
+  SCORE.blackout(run);
+  if (!end.score) return;
   walk(run, "verifier"); say(run, "LEADER", "Let me inspect your work.");
   add(run, { kind: "inspect" }); add(run, { kind: "result" });
 }
@@ -258,15 +313,23 @@ function go(n) {
 }
 const elapsed = () => now - current.started;
 function length(beat) {
-  if (beat.kind === "walk") return (beat.path.length - 1) * 170;
-  if (beat.kind === "say") return beat.lines.join("").length * 22;
+  if (beat.kind === "walk") return (beat.path.length - 1) * PACE.tile;
+  if (beat.kind === "say") return beat.lines.join("").length * PACE.letter;
+  if (TAKES[beat.kind]) return TAKES[beat.kind](beat);
   if (beat.kind === "inspect") return current.end.score.checks.length * 45;
   return beat.kind === "enter" ? 900 : 0;
 }
+// Letters a beat puts on screen, not counting pictures or where the trainer stands.
+function letters(value, key) {
+  if (typeof value === "string") return ["kind", "src", "ref", "face", "over"].includes(key) || value.startsWith("data:") ? 0 : value.length;
+  if (!value || typeof value !== "object" || key === "at" || key === "path") return 0;
+  return Object.entries(value).reduce((sum, [name, part]) => sum + letters(part, Array.isArray(value) ? key : name), 0);
+}
+// How long a beat stays once drawn: a pause on arriving, and reading time that grows with the text shown.
 function dwell(beat) {
-  if (beat.kind === "walk") return 0;
-  if (beat.kind === "say") return 900 + beat.lines.join("").length * 18;
-  return beat.hold || (beat.page ? 3200 : 1500);
+  if (beat.kind === "walk") return PACE.arrive;
+  if (beat.kind === "say") return PACE.line + beat.lines.join("").length * PACE.read;
+  return beat.hold || Math.min(PACE.longest, PACE.screen + letters(beat) * PACE.read);
 }
 
 // ---------- drawing ----------
@@ -280,7 +343,7 @@ function world(beat) {
   const room = current.room, image = IMG[room.art];
   let [x, y] = beat.at, face = beat.face, step = 0;
   if (beat.kind === "walk") {
-    const last = beat.path.length - 1, t = Math.min(elapsed() / 170, last), n = Math.min(Math.floor(t), last - 1), k = t - n;
+    const last = beat.path.length - 1, t = Math.min(elapsed() / PACE.tile, last), n = Math.min(Math.floor(t), last - 1), k = t - n;
     const p = beat.path[n], q = beat.path[n + 1];
     x = p[0] + (q[0] - p[0]) * k; y = p[1] + (q[1] - p[1]) * k;
     if (t < last) { face = q[0] > p[0] ? "right" : q[0] < p[0] ? "left" : q[1] > p[1] ? "down" : "up"; step = k < .5 ? 1 + n % 2 : 0; }
@@ -292,11 +355,12 @@ function world(beat) {
   const cast = [[IMG.leader, room.leader[0], room.leader[1], "down", 0], [IMG.hero, x, y, face, step]].sort((a, b) => a[2] - b[2]);
   for (const [sprite, px, py, f, s] of cast) person(sprite, px * T - cx, py * T - cy, f, s);
   const waiting = current.thinking && current.beat === current.beats.length - 1 && elapsed() > length(beat);
-  if (waiting) { box(x * T - cx - 4, y * T - cy - 38, 24, 22); text("\u2026".slice(0, 1 + Math.floor(now / 400) % 2), x * T - cx + 3, y * T - cy - 37); }
+  // Dots over the trainer's head: the model is thinking, or the answer to a call is on its way.
+  if (waiting || beat.kind === "wait") { box(x * T - cx - 4, y * T - cy - 38, 24, 22); text("\u2026".slice(0, 1 + Math.floor(now / 400) % 2), x * T - cx + 3, y * T - cy - 37); }
 }
 function dialog(beat) {
   box(4, 112, 232, 46);
-  let left = Math.floor(elapsed() / 22);
+  let left = Math.floor(elapsed() / PACE.letter);
   beat.lines.forEach((line, n) => { text(line.slice(0, Math.max(0, left)), 14, 118 + n * 16); left -= line.length; });
   if (left >= 0 && beat.more && Math.floor(now / 300) % 2) { g.fillStyle = "#e03828"; g.beginPath(); g.moveTo(218, 146); g.lineTo(226, 146); g.lineTo(222, 151); g.fill(); }
   if (beat.over) OVERLAYS[beat.over](beat);
@@ -312,8 +376,8 @@ function letter(beat) {
 // The leader's inspection and the result are drawn by devices/score.js.
 function inspect() { SCORE.inspect(); }
 function result() { SCORE.result(); }
-function popup() {
-  const name = label(current.task.family).toUpperCase(), k = Math.min(1, elapsed() / 250);
+function popup(words) {
+  const name = fit(words.toUpperCase(), 208), k = Math.min(1, elapsed() / 250);
   box(2, -30 + 32 * k, 20 + measure(name), 28); text(name, 12, -24 + 32 * k);
 }
 // The rows of the list on screen, so a click or tap can pick one: [top, left, right, pick].
@@ -485,7 +549,8 @@ function draw() {
     if (beat.kind === "say") dialog(beat);
     if (beat.kind === "inspect") inspect();
     if (beat.kind === "result") result();
-    if (beat.kind === "enter") popup();
+    if (beat.kind === "enter") popup(label(current.task.family));
+    if (beat.kind === "use") popup(beat.note);
   }
   if (menu) menuDraw();
 }

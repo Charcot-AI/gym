@@ -7,7 +7,7 @@ from charcot_gym.fhir_store import PATIENT_REFERENCE_FIELDS
 from charcot_gym.grading.matchers import Predicate, Verdict
 from charcot_gym.grading.results import Check, Score
 from charcot_gym.grading.selectors import Selector, compile_selector
-from charcot_gym.grading.spec import Assertion, GradingSpec
+from charcot_gym.grading.spec import Assertion, GateEffect, GradingSpec
 from charcot_gym.grading.state import GradingState
 from charcot_gym.panel import (
     AuthzObjective,
@@ -48,7 +48,10 @@ def care_panel_spec(task: Task) -> GradingSpec:
             checks=list(checks),
         )
 
-    return GradingSpec(assertions, score)
+    critical: dict[str, GateEffect] = {
+        check_name(objective): "fail" for objective in panel.objectives if objective.critical
+    }
+    return GradingSpec(assertions, score, gates=critical)
 
 
 def _assertion(objective: PanelObjective, panel: Panel, events: dict[str, PanelEvent]) -> Assertion:

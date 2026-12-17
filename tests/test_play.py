@@ -115,7 +115,7 @@ def test_run_attempts_play_side_by_side_with_the_reference(tmp_path: Path) -> No
     assert all(item.score.passed for item in played)
 
     case = page_data(render_html([*played, reference_playthrough(task)]))["cases"][0]
-    assert [run["player"]["name"] for run in case["runs"]][2] == "Reference solution"
+    assert [run["player"]["name"] for run in case["runs"]][2] == "Prof. Oak"
     assert case["runs"][0]["frames"][1]["place"] == "inbox"
     assert "gold" not in case["task"]
 
@@ -188,7 +188,7 @@ def test_play_command_writes_the_page(tmp_path: Path, capsys: pytest.CaptureFixt
     assert main(["play", "--task", "smoke-precision", "--reference", "--out", str(out)]) == 0
 
     assert capsys.readouterr().out.strip() == str(out)
-    assert "Reference solution" in out.read_text(encoding="utf-8")
+    assert "Prof. Oak" in out.read_text(encoding="utf-8")
 
 
 def test_play_command_plays_every_scored_task_of_the_runs(tmp_path: Path) -> None:
