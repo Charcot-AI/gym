@@ -20,7 +20,7 @@ from charcot_gym.terminology import (
     ICD10CM_SYSTEM_URI,
     LOINC_SYSTEM_URI,
 )
-from charcot_gym.world.parameters import CLINICAL_CLOCK_PACK, pack_parameters
+from charcot_gym.world.parameters import CLINICAL_CLOCK_PACK, TEST_COSTS_PACK, pack_parameters
 
 HYPOTHESIS_STATUSES = ("differential", "provisional", "confirmed", "refuted")
 FACT_REFERENCE = re.compile(r"^fact:(.+)$")
@@ -33,8 +33,18 @@ ACTION_MINUTES = {
 DEFAULT_RESULT_MINUTES = CLOCK["default_result_minutes"]
 REFERENCE_LIMIT = 3
 ACQUISITION_TOOLS = ("ask_patient", "examine", "order_test", "review_prior")
-RISK_COST_USD = {"none": 0.0, "low": 5.0, "moderate": 50.0, "high": 200.0}
-UNLISTED_TEST_COST_USD = 25.0
+COSTS: dict[str, float] = pack_parameters(TEST_COSTS_PACK).values()
+RISK_COST_BRL = {
+    key.removeprefix("risk_cost."): cost
+    for key, cost in COSTS.items()
+    if key.startswith("risk_cost.")
+}
+UNLISTED_TEST_COST_BRL = COSTS["unlisted_test_cost"]
+
+
+def tabled_test_cost(code: str) -> float:
+    """Public health system price of a test, in Brazilian reais."""
+    return COSTS[f"sus_brl.{code}"]
 
 
 def acquisition_phase(fact: CaseFact, phases: tuple[CasePhase, ...] = CASE_PHASES) -> int:
@@ -53,11 +63,11 @@ def necessary_facts(case: ClinicalCase) -> tuple[CaseFact, ...]:
 
 
 def order_cost(case: ClinicalCase, code: str) -> float:
-    """Price of a test order plus its tabled risk, in US dollars."""
+    """Price of a test order plus its tabled risk, in Brazilian reais."""
     for action in case.actions:
         if action.tool == "order_test" and action.code == code:
-            return action.cost_usd + RISK_COST_USD[action.risk]
-    return UNLISTED_TEST_COST_USD
+            return action.cost_brl + RISK_COST_BRL[action.risk]
+    return UNLISTED_TEST_COST_BRL
 
 
 def orderable(case: ClinicalCase, code: str) -> bool:

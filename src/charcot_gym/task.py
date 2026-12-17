@@ -132,7 +132,7 @@ class CaseAction(_CaseModel):
     system: str = ""
     display: str = ""
     kind: InterventionKind | None = None
-    cost_usd: float = Field(default=0.0, ge=0)
+    cost_brl: float = Field(default=0.0, ge=0)
     risk: Risk = "none"
     minutes: int | None = Field(default=None, ge=0)
     result_minutes: int = Field(default=0, ge=0)
