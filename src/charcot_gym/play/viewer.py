@@ -106,7 +106,7 @@ def scored_task_ids(run_dir: Path) -> list[str]:
 
 def reference_playthrough(task: Task, *, tasks_dir: Path | None = None) -> Playthrough:
     """Play the reference solution of a public task."""
-    player = Player(kind="agent", name="Reference solution")
+    player = Player(kind="agent", name="Prof. Oak")
     if task.modality == "browser":
         from charcot_gym.ehr_web.oracle import oracle_plan  # noqa: PLC0415
 
