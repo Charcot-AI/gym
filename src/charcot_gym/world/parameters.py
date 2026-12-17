@@ -19,6 +19,7 @@ PERCENTILE_KEYS = ("p05", "p25", "p50", "p75", "p95")
 MIN_CELL_SIZE = 5
 DEFAULT_PACK = "outpatient-oncology"
 CLINICAL_CLOCK_PACK = "clinical-clock"
+TEST_COSTS_PACK = "test-costs"
 CALIBRATED_IDS = frozenset(
     {
         "condition_categories",

@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 
-from charcot_gym.clinical_case import ACTION_MINUTES
+from charcot_gym.clinical_case import ACTION_MINUTES, order_cost
+from charcot_gym.task import Task
 from charcot_gym.tasks.families.acute_care import public_acute_care_tasks
 from charcot_gym.tasks.families.clinical_coding import generate_hard_clinical_coding_task_sets
 from charcot_gym.tasks.families.document_fhir import generate_hard_document_fhir_task_sets
@@ -15,6 +16,7 @@ from charcot_gym.world.parameters import (
     CALIBRATED_IDS,
     CLINICAL_CLOCK_PACK,
     MIN_CELL_SIZE,
+    TEST_COSTS_PACK,
     ParameterSet,
     load_calibration,
     pack_parameters,
@@ -158,3 +160,21 @@ def test_clinical_clock_minutes_come_from_sourced_parameters() -> None:
         scenario = task["metadata"]["scenario_id"]
         limit = values[f"acute_care.stabilize_within_minutes.{scenario}"]
         assert task["case"]["stabilize_within_minutes"] == limit
+
+
+def test_test_order_costs_come_from_sourced_parameters() -> None:
+    costs = pack_parameters(TEST_COSTS_PACK)
+    sources = {parameter.id: parameter.source.kind for parameter in costs.parameters}
+    values = costs.values()
+    assert sources["sus_brl.58410-2"] == "literature"
+    assert sources["sus_brl.48065-7"] == "synthetic"
+    assert sources["risk_cost.high"] == "synthetic"
+    for raw in public_acute_care_tasks():
+        case = Task.model_validate(raw).case
+        assert case is not None
+        for action in case.actions:
+            if action.tool == "order_test":
+                assert action.cost_brl == values[f"sus_brl.{action.code}"]
+        chest_ct = values["sus_brl.24628-0"] + values["risk_cost.high"]
+        assert order_cost(case, "24628-0") == chest_ct
+        assert order_cost(case, "not-listed") == values["unlisted_test_cost"]
