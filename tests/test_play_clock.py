@@ -78,6 +78,7 @@ def test_a_panel_opens_at_the_clock_with_its_first_events(
     assert "JUL 14 10:30" in lines
     assert any(line.startswith("RESULT: New sodium result for Bruno Jansen") for line in lines)
     assert "The roster is empty. Nobody calls." in lines
+    assert lines.index("Zzz") < lines.index("The roster is empty. Nobody calls.")
 
 
 def test_wait_tells_the_new_time_what_arrived_and_what_is_due(
@@ -96,7 +97,8 @@ def test_wait_tells_the_new_time_what_arrived_and_what_is_due(
         tool("wait", {"minutes": 60}, {"clock": "2026-10-12T10:56:00Z", "updates": []}),
     )
 
-    assert "OCT 12 09:56 +44 min Due 10:30 potassium" in lines
+    # The minutes asked for are shown before the time that came back.
+    assert lines.index("+44 min") < lines.index("OCT 12 09:56 +44 min Due 10:30 potassium")
     assert "The LAB tube rattles. A result is back!" in lines
     assert "Potassium 6.4." in lines
     # A result that was due before the clock's time is not announced again.

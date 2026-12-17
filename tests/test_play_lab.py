@@ -113,6 +113,23 @@ def test_orders_go_out_on_slips_and_come_back_as_sheets(browser: Any, tmp_path: 
     assert sheet["lines"] == ["Synthetic finding."]
     assert "Result ready at 11:00." in spoken(built)
     assert "One slip is still out." in spoken(built)
+    # An order is a slip, the ride up the tube, then the lab's ticket; a result rides down first.
+    kinds = [
+        beat["kind"]
+        for beat in built
+        if beat["kind"] in ("request", "lab_tube", "lab_ticket", "report")
+    ]
+    assert kinds == ["request", "lab_tube", "lab_ticket"] * 2 + ["lab_tube", "report"]
+    tickets = [beat for beat in built if beat["kind"] == "lab_ticket"]
+    assert [(ticket["code"], ticket["due"], ticket["out"]) for ticket in tickets] == [
+        ("A-1", "10:30", 1),
+        ("B-2", "11:00", 2),
+    ]
+    assert [beat.get("down", False) for beat in built if beat["kind"] == "lab_tube"] == [
+        False,
+        False,
+        True,
+    ]
 
 
 def test_pictures_come_back_as_film_and_rush_orders_are_phoned(
@@ -156,7 +173,12 @@ def test_odd_shapes_never_crash_or_invent_fields(browser: Any, tmp_path: Path) -
     assert "It was refused: Unknown test." in said
     assert "queued" in said
     assert "undefined" not in said and "NaN" not in said
-    assert [beat["kind"] for beat in built].count("request") == 1
+    # An answer that is not a record is shown on the ticket as it came, with no slip counted out.
+    tickets = [beat for beat in built if beat["kind"] == "lab_ticket"]
+    assert [(ticket["lines"], ticket["due"], ticket["out"]) for ticket in tickets] == [
+        (["queued"], "", 0),
+        (["Status: ordered."], "", 1),
+    ]
     assert [beat["kind"] for beat in built].count("report") == 2
 
 
