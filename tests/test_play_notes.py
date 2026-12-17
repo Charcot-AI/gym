@@ -54,6 +54,19 @@ def synthetic(task_id: str, *frames: Frame) -> Playthrough:
     return played.model_copy(update={"frames": (played.frames[0], *frames, played.frames[-1])})
 
 
+def parts(shown: list[dict[str, Any]], tool: str) -> list[list[str]]:
+    """The beat kinds of each call of one tool, in the order they are shown."""
+    calls: list[list[str]] = []
+    for beat in shown:
+        if beat["tool"] != tool or beat["kind"] == "walk":
+            continue
+        if beat["kind"] == "use":
+            calls.append([])
+        else:
+            calls[-1].append(beat["kind"])
+    return calls
+
+
 def told(shown: list[dict[str, Any]], tool: str) -> str:
     return " ".join(line for beat in shown if beat["tool"] == tool for line in beat["lines"])
 
@@ -69,7 +82,19 @@ def test_assessments_are_written_as_notebook_pages() -> None:
     shown = beats(reference_playthrough(TASKS["clinical-reasoning-hard-public-001"]))
 
     pages = [beat for beat in shown if beat["tool"] == "record_assessment"]
-    assert {beat["kind"] for beat in pages} == {"walk", "use", "say", "notebook"}
+    assert {beat["kind"] for beat in pages} == {
+        "walk",
+        "use",
+        "notebook_turn",
+        "notebook",
+        "wait",
+        "notebook_phase",
+    }
+    # The page is turned and written before the wait; the case answers after it.
+    for call in parts(shown, "record_assessment"):
+        assert call[0] == "notebook_turn" and call[1] == "notebook"
+        assert call[-1] == "notebook_phase" and call.count("wait") == 1
+        assert set(call[call.index("wait") + 1 :]) <= {"notebook", "notebook_phase"}
     written = told(shown, "record_assessment")
     assert "opens the notebook" in written and "turns to a new page" in written
     assert "refuted" in written and "confirmed" in written
@@ -90,6 +115,7 @@ def test_a_colleague_fills_in_the_slip_handed_over() -> None:
     asked = [beat for beat in shown if beat["tool"] == "ask_clinician"]
     slips = [beat for beat in asked if beat["kind"] == "slip"]
     assert len(slips) == 2
+    assert parts(shown, "ask_clinician") == [["say", "slip", "wait", "slip"]]
     assert ":" not in slips[0]["lines"][0] and slips[1]["lines"][0].startswith(slips[0]["lines"][0])
     assert {beat["over"] for beat in asked if beat["kind"] == "say"} == {"colleague"}
     assert "{" not in told(shown, "ask_clinician")
@@ -101,6 +127,10 @@ def test_messages_are_answered_on_the_intercom() -> None:
     replies = [beat for beat in shown if beat["tool"] == "reply"]
     assert {beat["over"] for beat in replies if beat["kind"] == "say"} == {"intercom"}
     assert any(beat["kind"] == "declined" for beat in replies)
+    # The intercom is picked up and answered; the outcome shows on it after a wait.
+    for call in parts(shown, "reply"):
+        assert call[0] == "desk_call" and call[-2:] == ["wait", "desk_call"]
+        assert set(call[1:-2]) <= {"say", "declined"}
     spoken = told(shown, "reply")
     assert "The reply was delivered." in spoken and "The request was declined." in spoken
     assert "event_id" not in spoken and "{" not in spoken
@@ -126,11 +156,9 @@ def test_memos_are_kept_and_read_again() -> None:
         )
     )
 
-    assert [beat["tool"] for beat in shown if beat["kind"] == "memo"] == [
-        "memory_write",
-        "memory_read",
-        "memory_read",
-    ]
+    assert parts(shown, "memory_write") == [["memo", "wait", "memo"]]
+    assert parts(shown, "memory_read") == [["memo_seek", "wait", "memo"]] * 4
+    assert "Kept." in told(shown, "memory_write")
     assert "No memo has been kept yet." in told(shown, "memory_read")
     assert "No memo is kept under that name." in told(shown, "memory_read")
     assert "{" not in told(shown, "memory_read") + told(shown, "memory_write")
