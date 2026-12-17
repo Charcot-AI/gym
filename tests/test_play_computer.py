@@ -17,6 +17,7 @@ sync_api = pytest.importorskip("playwright.sync_api")
 SCORE = Score(value=1.0, passed=True, checks=[])
 COMPUTER = ("computer_boot", "computer_page", "computer_disks", "computer_sheet")
 TERMINAL = ("computer_typing", "computer_output")
+HANDS = ("computer_entry", "computer_keys", "computer_busy")
 
 
 def seen(path: str, title: str, *parts: str, error: str | None = None) -> dict[str, Any]:
@@ -228,11 +229,17 @@ def test_ehr_steps_show_the_page_and_what_was_clicked_and_typed() -> None:
     pages = [beat for beat in run if beat["kind"] == "computer_page"]
     assert pages[0]["title"] == "Schedule" and pages[0]["path"] == "/schedule"
     assert "Open chart for Robin Vale" in [row["name"] for row in pages[0]["rows"]]
-    typed = next(beat for beat in pages if beat["lines"][0].startswith("ROSA types 6.7"))
-    field = typed["rows"][typed["pick"]]
-    assert typed["mark"] == "hand" and (field["name"], field["value"]) == ("Result value", "6.7")
-    ticked = next(beat for beat in pages if beat["lines"] == ["ROSA clicks Test HbA1c."])
-    assert ticked["rows"][ticked["pick"]]["checked"]
+    # What was typed or ticked is asked on the page as it was, and shows on the page that came back.
+    for asked, answer, was, now in (
+        ("ROSA types 6.7 in Result value.", "Result value: 6.7", ("value", ""), ("value", "6.7")),
+        ("ROSA clicks Test HbA1c.", "Test HbA1c is ticked.", ("checked", False), ("checked", True)),
+    ):
+        at = next(n for n, beat in enumerate(run) if beat.get("lines") == [asked])
+        request, wait, back = run[at : at + 3]
+        assert (request["mark"], wait["kind"], back["mark"]) == ("hand", "computer_busy", "new")
+        assert back["lines"] == [answer]
+        assert request["rows"][request["pick"]][was[0]] == was[1]
+        assert back["rows"][back["pick"]][now[0]] == now[1]
     assert all(len(beat["lines"]) <= 2 and len(beat["rows"]) <= 5 for beat in pages)
     assert sum(beat["kind"] == "computer_boot" for beat in run) == 1
 
@@ -249,11 +256,13 @@ def test_a_patient_is_picked_from_the_schedule_and_new_parts_are_pointed_at() ->
         "Hemoglobin [Mass/volume] in Blood: 15.5 g/dL, 2026-03-08",
         "Release to portal",
     ]
-    assert any(line.startswith("ROSA types the address ") for line in lines)
+    address = next(beat for beat in run if beat["kind"] == "computer_entry")
+    assert address["field"] == "Address" and address["typed"].startswith("/patients/")
     assert "ROSA types routine in Approval reply." in lines
-    fresh = next(beat for beat in run if beat.get("mark") == "new")
+    fresh = next(beat for beat in run if beat.get("lines", [""])[0].startswith("New on the"))
+    assert fresh["mark"] == "new"
     assert " ".join(fresh["lines"]) == "New on the screen: sign-order status accepted."
-    assert lines[-1] == "ROSA clicks Sign order."
+    assert lines[-2:] == ["ROSA clicks Sign order.", "The screen shows Order details."]
 
 
 def test_code_runs_on_the_terminal_and_files_are_disks() -> None:
@@ -275,13 +284,26 @@ def test_code_runs_on_the_terminal_and_files_are_disks() -> None:
 
     assert told(run) == [
         "ROSA logged on.",
-        "ROSA looks through /data.",
+        "3 files in /data.",
         "ROSA loads visits.csv from its disk.",
         "ROSA saves count.py to a disk.",
         "The computer answers: Bytes written: 8.",
         "ROSA erases notes.txt.",
+        "Nothing came back.",
     ]
-    shown = [(beat["kind"], beat["head"], beat["rows"]) for beat in run if "head" in beat]
+    asked = next(beat for beat in run if beat["kind"] == "computer_entry")
+    assert (asked["field"], asked["typed"], asked["lines"]) == (
+        "Folder",
+        "/data",
+        ["ROSA looks through /data."],
+    )
+    # Every call waits once between what was asked and what came back.
+    assert sum(beat["kind"] == "computer_busy" for beat in run) == 7
+    shown = [
+        (beat["kind"], beat["head"], beat["rows"])
+        for beat in run
+        if "head" in beat and "rows" in beat
+    ]
     assert shown == [
         ("computer_disks", "/data", ["visits.csv", "notes.txt", "count.py"]),
         ("computer_disks", "Disk drive", ["visits.csv"]),
@@ -292,6 +314,7 @@ def test_code_runs_on_the_terminal_and_files_are_disks() -> None:
         ("computer_output", "print(2)", ["2"]),
         ("computer_output", "python /data/count.py", ["2"]),
         ("computer_output", "1 / 0", ["ZeroDivisionError", "Exit code 1."]),
+        ("computer_disks", "Disk drive", ["notes.txt"]),
         ("computer_disks", "Disk drive", ["notes.txt"]),
     ]
     commands = [beat["rows"] for beat in run if beat["kind"] == "computer_typing"]
@@ -337,7 +360,7 @@ def test_arguments_and_results_of_any_shape_still_play(
 ) -> None:
     (run,) = beats(tool_playthrough((name, arguments, result)))
 
-    assert told(run, "say", *COMPUTER, *TERMINAL)
+    assert told(run, "say", *COMPUTER, *TERMINAL, *HANDS)
     assert not any("{" in line for beat in run for line in beat.get("lines", []))
 
 
@@ -358,11 +381,15 @@ def test_browser_steps_of_any_shape_still_play() -> None:
     ]
     (run,) = beats(ehr_playthrough(steps, page))
 
-    lines = told(run, "say", *COMPUTER)
+    lines = told(run, "say", *COMPUTER, *HANDS)
     assert "ROSA clicks Save." in lines
     assert "ROSA clicks Missing." in lines
     assert "ROSA presses Enter." in lines
     assert "ROSA types the address /inbox." in lines
+    assert "ROSA scrolls the page." in lines and "Nothing came back." in lines
+    keys = next(beat for beat in run if beat["kind"] == "computer_keys")
+    assert keys["caps"] == ["Enter"]
+    assert next(beat for beat in run if beat.get("mark") == "down")["kind"] == "computer_page"
     assert "It was refused: Element not found: save" in lines
 
 
