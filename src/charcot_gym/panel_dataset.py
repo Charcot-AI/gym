@@ -143,26 +143,32 @@ def write_panel_dataset(task: Task, directory: str | Path) -> None:
     )
 
 
-def read_panel_dataset(directory: str | Path) -> dict[str, Any]:
-    """Return the task that a dataset directory and its Gym task file describe."""
+def read_panel_dataset(directory: str | Path) -> tuple[dict[str, Any], Any]:
+    """Return the task that a dataset directory describes, and the history it holds."""
     design: dict[str, Any] = json.loads((Path(directory) / GYM_FILE).read_text(encoding="utf-8"))
-    start = datetime.fromisoformat(design["panel"]["start"])
-    source = _protocol().Source(directory)
-    items = {(item["reference"], item["version"]): item for item in source.items}
-
-    def content(key: tuple[str, str], minute: int) -> Any:
-        item = items.get(key)
-        # A receipt is only evidence when the history releases a version when Gym delivers it.
-        if item is None or item["availableAt"] != _instant(start, minute):
-            raise ValueError(f"{'/'.join(key)} is not in the dataset at panel minute {minute}")
-        return item["content"]
-
+    written = _protocol().Source(directory)
+    items = {(item["reference"], item["version"]): item["content"] for item in written.items}
     delivered = set()
     for event in design["panel"]["events"]:
         keys = [(pointer["reference"], pointer["version"]) for pointer in event["resources"]]
         delivered.update(keys)
-        event["resources"] = [content(key, event["at_minutes"]) for key in keys]
+        missing = [key for key in keys if key not in items]
+        if missing:
+            raise ValueError(f"{'/'.join(missing[0])} is not in the dataset")
+        event["resources"] = [items[key] for key in keys]
     design["initial_state"]["entry"] = [
-        {"resource": content(key, 0)} for key in items if key not in delivered
+        {"resource": content} for key, content in items.items() if key not in delivered
     ]
-    return design
+    return design, written
+
+
+def require_written_history(task: Task, written: Any) -> None:
+    """Refuse a dataset that is not the history Gym builds from its task.
+
+    An episode computes its receipts from the task, so they are only evidence of the dataset
+    when both hold the same items, marks and coverage.
+    """
+    built = PanelHistory(task).source
+    for member in ("profile", "cut", "availability", "coverage", "items", "samples"):
+        if getattr(written, member) != getattr(built, member):
+            raise ValueError(f"the {member} of dataset {task.id} differ from its task")

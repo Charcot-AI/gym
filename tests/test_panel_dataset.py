@@ -247,5 +247,31 @@ def test_dataset_is_refused_when_gym_delivers_a_version_at_another_minute(tmp_pa
     design = json.loads((directory / GYM_FILE).read_text(encoding="utf-8"))
     design["panel"]["events"][1]["at_minutes"] += 1
     (directory / GYM_FILE).write_text(json.dumps(design), encoding="utf-8")
-    with pytest.raises(ValueError, match="DocumentReference/fixture-note/1 is not in the dataset"):
+    with pytest.raises(ValueError, match="the items of dataset fixture-care-panel differ"):
+        load_tasks(tmp_path)
+
+
+def test_dataset_is_refused_when_an_item_carries_a_mark_the_task_does_not_give(
+    tmp_path: Path,
+) -> None:
+    task = panel_task()
+    directory = tmp_path / task.family / task.id
+    write_panel_dataset(task, directory)
+    path = directory / "items" / "items.jsonl"
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    assert lines[-1]["reference"] == "DocumentReference/fixture-note"
+    lines[-1]["availability"] = "assumed"
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    with pytest.raises(ValueError, match="the items of dataset fixture-care-panel differ"):
+        load_tasks(tmp_path)
+
+
+def test_dataset_is_refused_when_gym_delivers_a_version_it_does_not_hold(tmp_path: Path) -> None:
+    task = panel_task()
+    directory = tmp_path / task.family / task.id
+    write_panel_dataset(task, directory)
+    design = json.loads((directory / GYM_FILE).read_text(encoding="utf-8"))
+    design["panel"]["events"][1]["resources"][0]["version"] = "2"
+    (directory / GYM_FILE).write_text(json.dumps(design), encoding="utf-8")
+    with pytest.raises(ValueError, match="DocumentReference/fixture-note/2 is not in the dataset"):
         load_tasks(tmp_path)
