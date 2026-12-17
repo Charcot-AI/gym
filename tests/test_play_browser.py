@@ -95,12 +95,15 @@ def test_a_click_picks_the_trainer_under_the_pointer(browser_page: Any, tmp_path
 def test_details_show_the_move_as_recorded(browser_page: Any, tmp_path: Path) -> None:
     cases = open_page(browser_page, tmp_path, "clinical-reasoning-hard-public-001")
 
-    for key in ("p", "Enter", "ArrowDown", "ArrowDown", "z"):
+    browser_page.keyboard.press("p")
+    # The case may have moved on by itself before it was paused.
+    shown = browser_page.evaluate("current.beats[current.beat].frame")
+    for key in ("Enter", "ArrowDown", "ArrowDown", "z"):
         browser_page.keyboard.press(key)
 
     details = browser_page.locator("#details")
     assert details.is_visible()
-    assert json.loads(details.text_content()) == cases[0]["runs"][0]["frames"][0]
+    assert json.loads(details.text_content()) == cases[0]["runs"][0]["frames"][shown]
 
 
 def test_a_long_list_of_cases_scrolls_under_the_pointer(browser_page: Any, tmp_path: Path) -> None:

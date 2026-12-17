@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from base64 import b64encode
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -24,9 +24,13 @@ _SPENT_KEYS = ("cost_usd", "usage", "wall_time_s")
 _RECORD_KEYS = ("mean_score", "pass_rate", "pass_at_k", "pass_power_k", "ci_95", "task_count")
 
 
-def task_card(view: dict[str, Any]) -> dict[str, Any]:
-    """Return what the page shows of a task, with the limits the environment enforces."""
-    return {**{key: view[key] for key in _TASK_KEYS}, "invalid_action_limit": INVALID_ACTION_LIMIT}
+def task_card(view: dict[str, Any], gates: Mapping[str, str]) -> dict[str, Any]:
+    """Return what the page shows of a task, with the limits and score gates the Gym enforces."""
+    return {
+        **{key: view[key] for key in _TASK_KEYS},
+        "invalid_action_limit": INVALID_ACTION_LIMIT,
+        "gates": [{"name": name, "effect": effect} for name, effect in gates.items()],
+    }
 
 
 def load_record(run_dir: Path) -> dict[str, Any]:
@@ -102,7 +106,7 @@ def scored_task_ids(run_dir: Path) -> list[str]:
 
 def reference_playthrough(task: Task, *, tasks_dir: Path | None = None) -> Playthrough:
     """Play the reference solution of a public task."""
-    player = Player(kind="agent", name="Reference solution")
+    player = Player(kind="agent", name="Prof. Oak")
     if task.modality == "browser":
         from charcot_gym.ehr_web.oracle import oracle_plan  # noqa: PLC0415
 
@@ -137,7 +141,7 @@ def render_html(
     cases: dict[str, dict[str, Any]] = {}
     for played in playthroughs:
         task = played.task
-        case = cases.setdefault(task["id"], {"task": task_card(task), "runs": []})
+        case = cases.setdefault(task["id"], {"task": task_card(task, played.gates), "runs": []})
         case["runs"].append(_run(played))
     listed = list(cases.values())
     by_trainer: dict[str, list[dict[str, Any]]] = {}

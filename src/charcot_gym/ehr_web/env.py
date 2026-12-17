@@ -25,7 +25,7 @@ from charcot_gym.ehr_web.actions import (
 from charcot_gym.ehr_web.backends import AuditBackend, Backend, BackendUnavailableError
 from charcot_gym.ehr_web.backends.local import LocalBackend
 from charcot_gym.ehr_web.browser import BrowserConfig, BrowserDriver
-from charcot_gym.grading import GRADERS, Score
+from charcot_gym.grading import GRADERS, Check, Score
 from charcot_gym.task import Task
 
 
@@ -344,19 +344,8 @@ class EhrWebEnv:
     def _validate_mode(self, action: EhrAction) -> None:
         if isinstance(action, Submit):
             return
-        pixel_types = {
-            "screenshot",
-            "left_click",
-            "double_click",
-            "right_click",
-            "type",
-            "key",
-            "scroll",
-            "drag",
-            "wait",
-        }
-        typed_types = {"click", "fill", "goto", "select_patient"}
-        allowed = pixel_types if self.config.action_mode == "pixel" else typed_types
+        pixel = self.config.action_mode == "pixel"
+        allowed = PIXEL_ACTION_TYPES if pixel else TYPED_ACTION_TYPES
         if action.type not in allowed:
             raise ValueError(
                 f"Action {action.type!r} is invalid in {self.config.action_mode} mode."
@@ -386,6 +375,49 @@ class EhrWebEnv:
             step_count=self._step_count,
             error=error,
         )
+
+
+TYPED_ACTION_TYPES = frozenset({"click", "fill", "goto", "select_patient"})
+PIXEL_ACTION_TYPES = frozenset(
+    {
+        "screenshot",
+        "left_click",
+        "double_click",
+        "right_click",
+        "type",
+        "key",
+        "scroll",
+        "drag",
+        "wait",
+    }
+)
+
+
+def replay_actions(
+    task: Task, seed: int, actions: Sequence[dict[str, Any]], *, action_mode: str = "typed"
+) -> Score:
+    """Take recorded browser actions again from a fresh reset and return the resulting score.
+
+    The action mode must be the one the episode ran in: a run also records the actions it
+    refused for belonging to the other mode.
+    """
+    config = EhrWebConfig(action_mode=action_mode, observation=("a11y",))
+    with EhrWebEnv([task], config=config) as environment:
+        environment.reset(task.id, seed=seed)
+        for action in actions:
+            if environment.step(action).done:
+                return environment.score()
+    return Score(
+        value=0.0,
+        passed=False,
+        checks=[
+            Check(
+                name="episode_ended",
+                passed=False,
+                detail="The recorded actions did not end the episode.",
+            )
+        ],
+    )
 
 
 def page_view(observation: EhrObservation) -> dict[str, Any]:
