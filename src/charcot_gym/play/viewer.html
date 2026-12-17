@@ -221,7 +221,8 @@ function pushFrame(run, frame) {
 }
 function endRun(run, end) {
   run.end = end; run.thinking = false;
-  if (!end.score) { say(run, "", `The match ended: ${end.error || end.termination || end.status}.`); return; }
+  SCORE.blackout(run);
+  if (!end.score) return;
   walk(run, "verifier"); say(run, "LEADER", "Let me inspect your work.");
   add(run, { kind: "inspect" }); add(run, { kind: "result" });
 }

@@ -41,7 +41,7 @@ this repository and is included for research and teaching, by decision of the pr
 | `score_badges.png` | pokeemerald, `graphics/trainer_card/badges.png` |
 | `score_balls.png` | pokeemerald, `graphics/battle_interface/ball_display.png` |
 | `score_items.png` | pokeemerald, `graphics/items/icons/` (`poke_ball`, `great_ball`, `ultra_ball`, `master_ball`) in their `icon_palettes/` |
-| `score_board.png`, `score_row.png` | pokeemerald, `graphics/contest/results_screen/tiles.png` laid out by `interface.bin`, over the trainer card background |
+| `score_board.png` | pokeemerald, `graphics/contest/results_screen/tiles.png` laid out by `interface.bin`, over the trainer card background |
 
 ## Rooms
 
