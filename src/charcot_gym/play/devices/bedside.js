@@ -114,7 +114,7 @@
         on.forEach((vital, n) => text(fit(vital, 58), 115 + (n % 2) * 60, 76 + (n >> 1) * 16, n % 2 ? "blue" : "dark"));
       }
     }
-    let left = Math.floor(elapsed() / 22);
+    let left = Math.floor(elapsed() / PACE.letter);
     beat.lines.forEach((row, n) => { text(beat.menu ? row : row.slice(0, Math.max(0, left)), 12, 120 + n * 16, "light"); left -= row.length; });
     if (beat.note) text(fit(beat.note, 130), 16, 32, "faint");
     if (beat.menu) {
@@ -133,5 +133,6 @@
     opens,
     play,
     screens: { bedside: screen },
+    takes: { bedside: beat => beat.menu ? 0 : beat.lines.join("").length * PACE.letter },
   });
 })();

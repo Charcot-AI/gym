@@ -55,11 +55,7 @@ CLOCK = """
   };
 })();
 """
-# The bedside screen types its lines like a dialog box; the page does not count that as drawing.
-BEAT = """(() => {
-  const beat = current.beats[current.beat], typed = beat.kind === "bedside" && !beat.menu;
-  return { kind: beat.kind, drawn: typed ? beat.lines.join("").length * 22 : length(beat) };
-})()"""
+BEAT = "({ kind: current.beats[current.beat].kind, drawn: length(current.beats[current.beat]) })"
 
 
 def record(out: Path, scale: int) -> None:

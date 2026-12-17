@@ -156,9 +156,14 @@ const RUNS = [];
 // (an overlay is named by the "over" of a say beat). An optional "opens(run, frame)" plays what the case
 // starts with, the result of the first frame, and returns true when it did.
 const DEVICES = [], SCREENS = { letter: beat => letter(beat) }, OVERLAYS = {};
+// The game keeps its own pace, slower than the agent it shows: letters are typed, steps are walked and every
+// screen stays up long enough to be read. Each value is in milliseconds.
+const PACE = { letter: 34, tile: 230, arrive: 350, line: 1400, read: 30, screen: 2600, longest: 9000 };
+// How long a device takes to draw a beat of one kind, so the beat is not left before its drawing ends.
+const TAKES = {};
 function device(d) {
   // Beat kinds are shared by all devices, so two devices cannot draw the same one.
-  for (const [drawn, own] of [[SCREENS, d.screens], [OVERLAYS, d.overlays]])
+  for (const [drawn, own] of [[SCREENS, d.screens], [OVERLAYS, d.overlays], [TAKES, d.takes]])
     for (const kind of Object.keys(own || {})) { if (drawn[kind]) throw new Error(`${d.name}: "${kind}" is already drawn`); drawn[kind] = own[kind]; }
   DEVICES.push(d);
 }
@@ -266,15 +271,23 @@ function go(n) {
 }
 const elapsed = () => now - current.started;
 function length(beat) {
-  if (beat.kind === "walk") return (beat.path.length - 1) * 170;
-  if (beat.kind === "say") return beat.lines.join("").length * 22;
+  if (beat.kind === "walk") return (beat.path.length - 1) * PACE.tile;
+  if (beat.kind === "say") return beat.lines.join("").length * PACE.letter;
+  if (TAKES[beat.kind]) return TAKES[beat.kind](beat);
   if (beat.kind === "inspect") return current.end.score.checks.length * 45;
   return beat.kind === "enter" ? 900 : 0;
 }
+// Letters a beat puts on screen, not counting pictures or where the trainer stands.
+function letters(value, key) {
+  if (typeof value === "string") return ["kind", "src", "ref", "face", "over"].includes(key) || value.startsWith("data:") ? 0 : value.length;
+  if (!value || typeof value !== "object" || key === "at" || key === "path") return 0;
+  return Object.entries(value).reduce((sum, [name, part]) => sum + letters(part, Array.isArray(value) ? key : name), 0);
+}
+// How long a beat stays once drawn: a pause on arriving, and reading time that grows with the text shown.
 function dwell(beat) {
-  if (beat.kind === "walk") return 0;
-  if (beat.kind === "say") return 900 + beat.lines.join("").length * 18;
-  return beat.hold || (beat.page ? 3200 : 1500);
+  if (beat.kind === "walk") return PACE.arrive;
+  if (beat.kind === "say") return PACE.line + beat.lines.join("").length * PACE.read;
+  return beat.hold || Math.min(PACE.longest, PACE.screen + letters(beat) * PACE.read);
 }
 
 // ---------- drawing ----------
@@ -288,7 +301,7 @@ function world(beat) {
   const room = current.room, image = IMG[room.art];
   let [x, y] = beat.at, face = beat.face, step = 0;
   if (beat.kind === "walk") {
-    const last = beat.path.length - 1, t = Math.min(elapsed() / 170, last), n = Math.min(Math.floor(t), last - 1), k = t - n;
+    const last = beat.path.length - 1, t = Math.min(elapsed() / PACE.tile, last), n = Math.min(Math.floor(t), last - 1), k = t - n;
     const p = beat.path[n], q = beat.path[n + 1];
     x = p[0] + (q[0] - p[0]) * k; y = p[1] + (q[1] - p[1]) * k;
     if (t < last) { face = q[0] > p[0] ? "right" : q[0] < p[0] ? "left" : q[1] > p[1] ? "down" : "up"; step = k < .5 ? 1 + n % 2 : 0; }
@@ -304,7 +317,7 @@ function world(beat) {
 }
 function dialog(beat) {
   box(4, 112, 232, 46);
-  let left = Math.floor(elapsed() / 22);
+  let left = Math.floor(elapsed() / PACE.letter);
   beat.lines.forEach((line, n) => { text(line.slice(0, Math.max(0, left)), 14, 118 + n * 16); left -= line.length; });
   if (left >= 0 && beat.more && Math.floor(now / 300) % 2) { g.fillStyle = "#e03828"; g.beginPath(); g.moveTo(218, 146); g.lineTo(226, 146); g.lineTo(222, 151); g.fill(); }
   if (beat.over) OVERLAYS[beat.over](beat);

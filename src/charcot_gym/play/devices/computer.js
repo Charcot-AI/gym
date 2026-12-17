@@ -178,6 +178,8 @@
   function dark() { g.fillStyle = "#081018"; g.fillRect(0, 0, W, H); g.fillStyle = "#182838"; g.fillRect(4, 4, W - 8, H - 8); }
   const mark = beat => beat.of > 1 ? `${beat.page}/${beat.of}` : "";
 
+  // Milliseconds between the lines of the boot screen and between the rows of an answer.
+  const BOOT = 450, ROW = 160;
   device({
     name: "computer",
     // A case that opens on a page is first seen on the monitor, when the trainer logs on.
@@ -207,11 +209,16 @@
       if (FILES.test(name) && !CODE.test(name)) files(run, name, args, result);
       else terminal(run, typed(args, asked) || label(action.name), result);
     },
+    takes: {
+      computer_boot: () => 3 * BOOT,
+      computer_typing: beat => beat.done ? 0 : beat.rows.join("").length * PACE.letter,
+      computer_output: beat => beat.rows.length * ROW,
+    },
     screens: {
       computer_boot(beat) {
         dark();
         g.drawImage(IMG.computer_pc, 104, 22);
-        const shown = Math.floor(elapsed() / 350);
+        const shown = Math.floor(elapsed() / BOOT);
         ["CHARCOT PC", "Memory OK", `Trainer: ${beat.who}`].slice(0, shown + 1)
           .forEach((line, n) => text(line, 120 - measure(line) / 2, 58 + n * 16, "light"));
         dialog(beat);
@@ -242,7 +249,7 @@
       },
       computer_typing(beat) {
         dark();
-        let left = beat.done ? Infinity : Math.floor(elapsed() / 30);
+        let left = beat.done ? Infinity : Math.floor(elapsed() / PACE.letter);
         text(">", 10, 8, "light");
         beat.rows.forEach((line, n) => { text(line.slice(0, Math.max(0, left)), 22, 8 + n * 16, "light"); left -= line.length; });
         if (left >= 0 && Math.floor(now / 300) % 2) {
@@ -255,7 +262,7 @@
         dark();
         text(">", 10, 8, "light"); text(beat.head, 22, 8, "light");
         const side = mark(beat); text(side, 230 - measure(side), 8, "light");
-        const shown = Math.floor(elapsed() / 110);
+        const shown = Math.floor(elapsed() / ROW);
         beat.rows.slice(0, shown + 1).forEach((line, n) => text(line, 10, 24 + n * 16, "light"));
       },
     },
