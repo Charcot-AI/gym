@@ -116,7 +116,7 @@
           ],
           "net": {
             "currency": "USD",
-            "value": 4.6
+            "value": 2.868
           },
           "productOrService": {
             "coding": [
@@ -133,7 +133,7 @@
           "servicedDate": "2024-10-29",
           "unitPrice": {
             "currency": "USD",
-            "value": 1.15
+            "value": 0.717
           }
         }
       ],
@@ -147,7 +147,7 @@
       "status": "active",
       "total": {
         "currency": "USD",
-        "value": 4.6
+        "value": 2.868
       },
       "type": {
         "coding": [
@@ -400,5 +400,5 @@
     "healthplan_rules"
   ],
   "verifier": "claims",
-  "version": "1"
+  "version": "2"
 }

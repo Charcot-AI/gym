@@ -23,7 +23,7 @@ DEVICES = ("chart", "inbox", "payer")
 # overlay of a beat is drawn once on a canvas that accepts anything.
 HARNESS = r"""
 const W = 240, H = 160, SHOWN = 3, DATA = {}, DEVICES = [], OVERLAYS = {};
-const SCREENS = { letter: () => {} };
+const SCREENS = { letter: () => {} }, TAKES = {};
 const anything = new Proxy(function () {}, {
   get: (t, k) => k === Symbol.toPrimitive ? () => "" : anything,
   apply: () => anything,
@@ -43,12 +43,16 @@ const tell = v => v == null ? "None."
 const text = () => {}, box = () => {}, person = () => {}, letter = () => {};
 const pageMark = () => {}, walk = () => {}, elapsed = () => 9000;
 const add = (run, beat) => run.beats.push(beat);
+const awaits = (run, extra = {}) => add(run, { kind: "wait", ...extra });
+const called = ref => "the " + String(ref).split("/")[0].toLowerCase();
+const named = s => String(s).replace(/\b[A-Z][A-Za-z]+\/[\w.-]*[-\d][\w.-]*/g, called);
 const say = (run, who, words, extra = {}) => add(run, { kind: "say", who, words, ...extra });
 const read = (run, kind, head, body, extra = {}) =>
   pagesOf(wrap(body, 216), 8).slice(0, SHOWN).forEach((lines, n, all) =>
     add(run, { kind, head, lines, page: n + 1, of: all.length, ...extra }));
 function device(d) {
   DEVICES.push(d); Object.assign(SCREENS, d.screens); Object.assign(OVERLAYS, d.overlays);
+  Object.assign(TAKES, d.takes);
 }
 __DEVICES__
 const run = { name: "TRAINER", beats: [], frames: [], memo: {} };
@@ -60,6 +64,7 @@ for (const frame of JSON.parse(require("fs").readFileSync(0, "utf8"))) {
   DEVICES.find(d => d.handles(frame)).play(run, frame, call);
   for (const beat of run.beats.slice(from)) {
     beat.frame = run.frames.length - 1; SCREENS[beat.kind]?.(beat); OVERLAYS[beat.over]?.(beat);
+    beat.takes = TAKES[beat.kind]?.(beat) ?? 0;
   }
 }
 console.log(JSON.stringify(run.beats));
@@ -160,8 +165,9 @@ def test_a_document_read_from_the_cabinet_shows_its_words_not_its_encoding() -> 
         ("fhir_read", {"resource_type": "DocumentReference", "id": "d-1"}, {"resource": document})
     )
 
-    assert [beat["kind"] for beat in beats] == ["letter"]
-    assert beats[0]["head"] == "Clinic note"
+    assert [beat["kind"] for beat in beats] == ["drawer", "drawer", "letter"]
+    assert beats[0]["terms"] == ["The documentreference"] and beats[1]["seeking"]
+    assert beats[-1]["head"] == "Clinic note"
     assert "Synthetic patient is well." in words(beats) and encoded not in json.dumps(beats)
 
 
@@ -194,7 +200,11 @@ def test_an_update_shows_only_what_changed_on_a_record_seen_before() -> None:
         "now 7.5 mg/dL",
     ]
     assert amended[0]["inks"] == ["faint", "red", "faint", "red"]
-    assert beats[-1]["words"] == "Observation was amended in ink!"
+    assert [(beat["kind"], beat.get("stamp")) for beat in beats[-2:]] == [
+        ("filed", None),
+        ("filed", "AMENDED"),
+    ]
+    assert beats[-1]["note"] == "Observation was amended in ink!"
 
 
 def test_a_new_record_is_filed_and_an_unseen_one_is_amended_whole() -> None:
@@ -204,7 +214,11 @@ def test_a_new_record_is_filed_and_an_unseen_one_is_amended_whole() -> None:
     )
 
     assert created[0]["head"] == "NEW RECORD" and created[0]["value"] == "5 mg/dL"
-    assert created[-1]["words"] == "Observation was filed in the cabinet!"
+    assert [(beat["kind"], beat.get("stamp"), beat["takes"] > 0) for beat in created[1:]] == [
+        ("filed", None, True),
+        ("filed", "FILED", False),
+    ]
+    assert created[-1]["note"] == "Observation was filed in the cabinet!"
     assert updated[0]["head"] == "AMENDED" and "Status: final" in updated[0]["lines"]
 
 
@@ -265,13 +279,20 @@ def test_documents_come_on_the_paper_of_their_sender() -> None:
     ]
     picked = [beat["note"] for beat in beats if beat["kind"] == "mail"]
     assert picked == [
+        "Any mail?",
+        "Any mail?",
         "4 documents in the tray.",
         "By fax. Received 2025-01-02.",
         "By lab interface. Received 2025-01-02.",
-        "Attachment a-1.",
+        "An attachment.",
         "By payer. Received 2025-01-03.",
     ]
-    assert "1 attachment is clipped to it." in words(beats)
+    kinds = [beat["kind"] for beat in beats]
+    assert kinds[3:6] == ["mail", "feed", "fax"] and beats[4]["takes"] > 0
+    clipped = [beat for beat in beats if beat["kind"] == "clips"]
+    assert [(beat["clips"], beat["note"]) for beat in clipped] == [
+        (["Attachment"], "1 attachment is clipped to it.")
+    ]
 
 
 def test_scanned_pages_are_put_under_the_magnifier_one_by_one() -> None:
@@ -325,22 +346,27 @@ def test_each_question_to_the_health_plan_is_short_and_answered_in_kind() -> Non
         ("portal_claim_status", {"claim_id": "claim-1"}, {"status": "denied", "outcome": "error"}),
     )
 
-    assert [beat["words"] for beat in beats] == [
-        "TRAINER dials the HEALTH PLAN\u2026",
-        "Is coverage cov-1 active?",
+    assert beats[0]["kind"] == "ring" and beats[0]["takes"] > 0
+    assert beats[0]["note"] == "TRAINER dials the HEALTH PLAN\u2026"
+    assert [beat.get("words", beat["kind"]) for beat in beats[1:]] == [
+        "Is the coverage active?",
+        "wait",
         "Synthetic Plan, a commercial plan.",
         "Active 2020-01-01 to 2027-12-31.",
-        "Any prior approval for p-1?",
+        "Any prior approval for the patient?",
+        "wait",
         "PA-1 is active for 10 units.",
         "Valid 2025-01-01 to 2025-12-31.",
         "What is the fee for J0000 on 2025-02-03?",
+        "wait",
         "The fee is 1.25.",
         "In effect 2025-01-01 to 2025-12-31.",
-        "How is claim claim-1 doing?",
+        "How is the claim doing?",
+        "wait",
         "It is denied.",
         "Outcome: error.",
     ]
-    assert {beat["over"] for beat in beats} == {"phone"}
+    assert {beat["over"] for beat in beats if "words" in beat} == {"phone"}
 
 
 def test_plan_rules_are_read_as_a_booklet() -> None:
@@ -351,6 +377,7 @@ def test_plan_rules_are_read_as_a_booklet() -> None:
         "fee_schedule": {"J0000": "1.25", "J0001": "2.50"},
         "coverage_rules": {"J0000": ["Z00.00"]},
         "max_units_per_day": {"default": 10},
+        "cms_jw_jz": False,
     }
 
     kept = play(("healthplan_rules", {"healthplan_id": "plan-1"}, rules))
@@ -362,13 +389,17 @@ def test_plan_rules_are_read_as_a_booklet() -> None:
         )
     )
 
+    assert [beat["kind"] for beat in kept[:2]] == ["booklet_cover", "booklet_turn"]
+    assert kept[1]["takes"] > 0
+    assert [beat["kind"] for beat in spoken[:3]] == ["ring", "say", "booklet_turn"]
     booklet = [beat for beat in kept if beat["kind"] == "booklet"]
-    assert [(beat["head"], beat["section"], beat["lines"]) for beat in booklet] == [
+    assert [(beat["head"], beat["section"], beat["lines"]) for beat in booklet[:4]] == [
         ("Synthetic Plan", "APPROVAL", ["J0000"]),
         ("Synthetic Plan", "FEES", ["J0000  1.25", "J0001  2.50"]),
         ("Synthetic Plan", "COVERED FOR", ["J0000  Z00.00"]),
         ("Synthetic Plan", "DAILY LIMIT", ["default  10"]),
     ]
+    assert "".join(booklet[4]["lines"]) == "Discarded drug amounts reported (JW/JZ): no"
     assert [
         (beat["head"], "".join(beat["lines"])) for beat in spoken if beat["kind"] == "booklet"
     ] == [("Synthetic Plan", "Prior approval is needed for J0000.")]

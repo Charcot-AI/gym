@@ -11,7 +11,7 @@ from test_live import follow, oracle_model, public_task
 
 from charcot_gym import load_tasks
 from charcot_gym.env import INVALID_ACTION_LIMIT
-from charcot_gym.grading import Check, Score
+from charcot_gym.grading import GRADERS, Check, Score
 from charcot_gym.grading.families.clinical_reasoning import GATES
 from charcot_gym.play import (
     Badge,
@@ -25,6 +25,10 @@ from charcot_gym.play import (
 TASKS = {task.id: task for task in load_tasks()}
 CLINICAL = "clinical-reasoning-hard-public-001"
 CLAIMS = "claims-hard-mm-public-001"
+PANEL = next(task.id for task in TASKS.values() if task.family == "care_panel")
+UNGATED = next(
+    task.id for task in TASKS.values() if task.family == "claims" and not GRADERS.gates(task)
+)
 DETAIL = (
     "Needed facts 3/8; excess test cost $0 over $65 needed; 0 unnecessary acquisitions; "
     "the reassessment was recorded before the result of the last test had arrived."
@@ -90,7 +94,10 @@ def test_page_carries_the_limits_and_what_the_attempt_spent() -> None:
 
     case = data["cases"][0]
     assert case["task"]["invalid_action_limit"] == INVALID_ACTION_LIMIT
-    assert case["task"]["gates"] == list(GATES)
+    assert case["task"]["gates"] == [
+        {"name": name, "effect": "factor" if name == "no_premature_closure" else "zero"}
+        for name in GATES
+    ]
     assert case["runs"][0]["cost_usd"] == 0.5
     assert case["runs"][0]["usage"] == {"prompt_tokens": 9, "completion_tokens": 3}
     assert "wall_time_s" not in case["runs"][0]
@@ -103,6 +110,9 @@ def test_live_match_reports_the_limit_and_what_it_spent(tmp_path: Path) -> None:
     events = follow(task, oracle_model(task), tmp_path)
 
     assert events[0]["task"]["invalid_action_limit"] == INVALID_ACTION_LIMIT
+    assert events[0]["task"]["gates"] == [
+        {"name": name, "effect": effect} for name, effect in GRADERS.gates(task).items()
+    ]
     ended = next(event for event in events if event["type"] == "ended")
     record = json.loads((tmp_path / "episodes.jsonl").read_text().splitlines()[0])
     assert ended["cost_usd"] == record["cost_usd"]
@@ -178,22 +188,36 @@ def test_result_lists_every_component_the_grader_reported(
     assert browser_page.errors == []
 
 
-def test_result_seals_each_gate_the_grader_checked(browser_page: Any, tmp_path: Path) -> None:
+def test_result_counts_the_gates_held_under_each_effect(browser_page: Any, tmp_path: Path) -> None:
     played = scored(CLINICAL)
     checks = [
         check.model_copy(update={"passed": check.name != "grounded"})
         for check in played.score.checks
     ]
     score = played.score.model_copy(update={"value": 0.0, "passed": False, "checks": checks})
-    html = render_html([scored(CLINICAL, score), scored(CLAIMS)])
+    html = render_html([scored(CLINICAL, score), scored(CLAIMS), scored(PANEL), scored(UNGATED)])
     opened(browser_page, tmp_path, html)
 
-    clinical, claims = (browser_page.evaluate(f"SCORE.seals(RUNS[{n}])") for n in range(2))
+    clinical, claims, panel, ungated = (
+        browser_page.evaluate(f"SCORE.gates(RUNS[{n}])") for n in range(4)
+    )
 
-    assert [name for name, _ in clinical] == list(GATES)
-    assert [name for name, passed in clinical if not passed] == ["grounded"]
-    # A family whose grader has no gates shows no seals.
-    assert claims == []
+    assert clinical == [
+        {"effect": "zero", "item": "master", "held": 4, "total": 5, "failed": ["grounded"]},
+        {"effect": "factor", "item": "ultra", "held": 1, "total": 1, "failed": []},
+    ]
+    # A claim counts the gates of its own task, however many they are.
+    total = len(GRADERS.gates(TASKS[CLAIMS]))
+    assert total > 23
+    assert claims == [
+        {"effect": "zero", "item": "master", "held": total, "total": total, "failed": []}
+    ]
+    critical = len(GRADERS.gates(TASKS[PANEL]))
+    assert panel == [
+        {"effect": "fail", "item": "poke", "held": critical, "total": critical, "failed": []}
+    ]
+    # A grader with no gates shows no ball.
+    assert ungated == []
     assert browser_page.errors == []
 
 
