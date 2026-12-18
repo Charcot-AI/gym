@@ -18,8 +18,8 @@ The archived aggregate records benchmark split \texttt{public-2} and
 planned seeds 0, 1, and 2. Each model's record identifies the seeds
 with available or partial runs. Table~\ref{tab:synthetic-scores} reports
 the number of contributing episodes for each mean. The model
-identifiers are in the archive; exact served revisions, full
-environment versions, and realized inference costs are TODO.
+identifiers are in the archive. The later archive does not record
+served model revisions, environment versions, or inference costs.
 
 \paragraph{EpICL fine-tuning.}
 The Small replicates use training seeds 1--4 and the Large replicates
@@ -34,8 +34,9 @@ Each Small replicate took 20 minutes on two CPU threads. Each Large
 replicate ran on one RTX 4090; the three runs cost US\$1.51 in total.
 The repository dependency lock specifies EpICL 0.1.0 and PyTorch
 2.15.0 (including a CPU build). It is not a per-run environment log.
-Installed package and checkpoint revisions, Large wall times and
-memory, and Small monetary costs are TODO.
+The replicate record does not give installed package or checkpoint
+revisions, Large wall times or memory, or a monetary cost for the
+Small runs.
 
 \subsection{Synthetic joint event model: GPU pilot}
 \label{sec:gpu-pilot}
@@ -169,9 +170,9 @@ did not measure clinical forecast quality.
 \paragraph{Retrospective evaluation.}
 The analysis record includes the cohort snapshot and cutoffs,
 sampling and bootstrap seeds, software versions, exact checkpoints
-or model routes, and realized compute and cost. These fields are
-TODO until the run record exists. The US\$350 limit is a spending
-cap, not an incurred cost.
+or model routes, and realized compute and cost. This paper reports
+no retrospective run, so it gives none of these fields. The US\$350
+limit is a spending cap, not an incurred cost.
 
 \subsection{Detailed simulation results}
 \label{sec:synthetic-tables}
@@ -243,8 +244,8 @@ retrospective evaluation split tests predictions against later
 observed labs and events. An individual forecasting instance
 includes a cutoff, the available prior history, a target, and the
 later outcome if observed. Cohort instances instead target counts
-or means. Released eligibility, follow-up, and outcome counts are
-TODO; source inventory does not describe the evaluation split.
+or means. This paper releases no eligibility, follow-up, or outcome
+counts; the source inventory does not describe the evaluation split.
 
 \paragraph{Collection and preprocessing.}
 The public simulator generates histories and targets from specified
@@ -270,17 +271,28 @@ benchmark code under Apache~2.0, with third-party terms identified
 in its notices. The archived aggregate summaries and seed recipes
 allow readers to rebuild the reported displays. When task
 definitions change, record a new version and keep comparisons
-from earlier versions separate. The permanent release location,
-maintenance contact, and archival metadata are TODO for submission.
+from earlier versions separate. The release location is the public
+\href{https://github.com/Charcot-AI/gym}{source repository}, and
+its issue tracker is the maintenance contact. The benchmark has no
+archival deposit or persistent identifier yet.
 
 \subsection{Access and governance for the retrospective evaluation split}
 \label{sec:governance}
 
 Access to patient-level records is not public. Under the protocol,
 researchers need authorization from the data custodian before they
-can work in the secure research environment. The application
-channel, eligibility criteria, and applicable ethics approval or
-exemption are TODO. The approved external inference path accepts
+can work in the secure research environment. No application
+channel or eligibility criteria for outside researchers exist yet.
+
+The records come from a commercial clinical documentation platform
+whose terms of use, accepted by clinicians (the data controllers
+under Brazil's LGPD), authorize the provider to de-identify platform
+data and use it to train AI models. Records stay in access-controlled
+private storage and are not released. The protocol was not reviewed
+by a research ethics committee, and patients did not give
+study-specific research consent.
+
+The approved external inference path accepts
 only the permitted de-identified inputs and requires zero provider
 retention. Outcomes and stored patient-level predictions are not
 released.
@@ -336,7 +348,7 @@ confidence intervals.
 \newcommand{\RetrospectiveCoverageRow}[2]{%
   #1 &
   \begin{tikzpicture}[x=4cm,y=1ex,baseline=-.3ex]
-    \fill[gymBlue] (0,0) rectangle (1,1);
+    \fill[gymMist] (0,0) rectangle (1,1);
     \fill[gymInk] (0,0) rectangle (#2,1);
     \draw[white,line width=1.5pt] (.9,-.4) -- (.9,1.4);
     \draw[gymInk,dashed] (.9,-.4) -- (.9,1.4);
