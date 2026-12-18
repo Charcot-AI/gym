@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from charcot_gym.clinical_case import clinical_topics
+from charcot_gym.clinical_case import CATALOG_KINDS, clinical_topics
 from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.scores import SCORES, ScoreInputError, calculate, score_spec
 from charcot_gym.surfaces.tool_spec import (
@@ -74,7 +74,7 @@ ASSESSMENT_PARAMETERS: dict[str, Any] = {
             "items": {
                 "type": "object",
                 "properties": {
-                    "code": {"type": "string", "description": "ICD-10-CM code."},
+                    "code": {"type": "string", "description": "ICD-10-CM code, matched exactly."},
                     "display": {"type": "string"},
                     "status": {
                         "type": "string",
@@ -182,15 +182,33 @@ TOOLS = (
     ),
     ToolSpec(
         name="order_test",
-        description="Order a test by LOINC or HCPCS code; the result arrives on the case clock.",
+        description="Order a test by LOINC or HCPCS code; the result arrives on the case clock. "
+        "An unknown code is rejected with the nearest orderable tests.",
         parameters={
             "type": "object",
-            "properties": {"code": {"type": "string"}, "reason": {"type": "string"}},
+            "properties": {
+                "code": {"type": "string"},
+                "reason": {"type": "string"},
+            },
             "required": ["code", "reason"],
             "additionalProperties": False,
         },
         handler=context_only,
         case_handler=lambda case, store, args: case.order_test(store, args["code"], args["reason"]),
+    ),
+    ToolSpec(
+        name="list_codes",
+        description="List the codes clinical cases are matched on, with their names: "
+        "kind=diagnosis for ICD-10-CM hypotheses, kind=test for orderable tests. "
+        "It costs no case time and can be called before the first assessment.",
+        parameters={
+            "type": "object",
+            "properties": {"kind": {"type": "string", "enum": list(CATALOG_KINDS)}},
+            "required": ["kind"],
+            "additionalProperties": False,
+        },
+        handler=context_only,
+        case_handler=lambda case, _store, args: case.list_codes(args["kind"]),
     ),
     ToolSpec(
         name="review_prior",

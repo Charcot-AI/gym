@@ -549,6 +549,7 @@ def test_some_evidence_objectives_offer_context() -> None:
 def test_prompt_example_is_an_accepted_write_and_denials_name_the_field() -> None:
     task = next(task for task in load_tasks() if task.id == "care_panel-public-001")
     assert "Task.for" in task.prompt and "resourceType" in task.prompt
+    assert "memory_read before deciding" in task.prompt and "ends after 6 actions" in task.prompt
     example = re.search(r"Task\.for, for example (\{.*\})\.\n", task.prompt)
     assert example is not None
     env = ClinicalEnv([task])

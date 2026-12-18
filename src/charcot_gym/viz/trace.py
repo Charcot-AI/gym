@@ -25,6 +25,7 @@ ACTION_CATEGORIES = {
         "inbox_attachment_get",
         "inbox_get",
         "inbox_list",
+        "list_codes",
         "memory_read",
         "portal_claim_status",
         "portal_eligibility",
