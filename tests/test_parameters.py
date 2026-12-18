@@ -168,13 +168,13 @@ def test_test_order_costs_come_from_sourced_parameters() -> None:
     values = costs.values()
     assert sources["sus_brl.58410-2"] == "literature"
     assert sources["sus_brl.48065-7"] == "synthetic"
-    assert sources["risk_cost.high"] == "synthetic"
+    assert sources["risk_penalty.high"] == "synthetic"
+    assert not any(key.startswith("risk_cost.") for key in values)
     for raw in public_acute_care_tasks():
         case = Task.model_validate(raw).case
         assert case is not None
         for action in case.actions:
             if action.tool == "order_test":
                 assert action.cost_brl == values[f"sus_brl.{action.code}"]
-        chest_ct = values["sus_brl.24628-0"] + values["risk_cost.high"]
-        assert order_cost(case, "24628-0") == chest_ct
+        assert order_cost(case, "24628-0") == values["sus_brl.24628-0"]
         assert order_cost(case, "not-listed") == values["unlisted_test_cost"]
