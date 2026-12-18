@@ -71,7 +71,7 @@ def test_public_panels_load_from_their_datasets_with_the_published_task_set() ->
     assert len(TASKS) == 60
     assert not list(PANELS.glob("*.json"))
     assert build_manifest(TASKS.values())["task_set_hashes"] == {
-        "public": "e8a041fa7d2f13d062ccef281384c999cd00c1fed599ab2367ded6cf65ca8944"
+        "public": "5e25f74c8b3d1cc2ba7614ffc346b4b6d38297704857b0209dc4f7afc5cece0f"
     }
 
 

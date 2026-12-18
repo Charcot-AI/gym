@@ -444,6 +444,7 @@ def test_report_keeps_shipped_bands_even_without_matching_attempts(tmp_path):
         )
     )
     text_task = text_task.model_copy(update={"band": "d0"})
+    browser_task = browser_task.model_copy(update={"band": None})
     report = model_lines(path, [text_task, browser_task])
     assert f"- **d0 (1):** `{text_task.id}`" in report
     assert f"- **uncalibrated (1):** `{browser_task.id}`" in report
