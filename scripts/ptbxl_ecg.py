@@ -137,9 +137,7 @@ def st_elevation(signal: np.ndarray) -> dict[str, float] | None:
         offset += 1
     if onset == quiet or offset == len(slope) - quiet:
         return None
-    level = beat[offset : offset + quiet // 2].mean(axis=0) - beat[onset - quiet : onset].mean(
-        axis=0
-    )
+    level = beat[offset] - beat[onset - quiet : onset].mean(axis=0)
     return dict(zip(LEADS, (round(float(value), 3) for value in level), strict=True))
 
 

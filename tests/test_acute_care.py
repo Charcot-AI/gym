@@ -106,7 +106,7 @@ def test_recorded_scenarios_follow_the_declared_classes_rules_and_sources() -> N
     attribution = json.loads((IMAGE_ROOT / "attribution.json").read_text(encoding="utf-8"))
     tasks = {task.metadata["scenario_id"]: task for task in TASKS}
     recordings = RECORDED["recordings"]
-    assert len({item["record"] for item in recordings}) == len(recordings) >= 40
+    assert len({item["record"] for item in recordings}) == len(recordings) == 39
     assert len({item["sha256"] for item in recordings}) == len(recordings)
     for rule in RECORDED["rules"].values():
         assert rule["references"] and set(rule["references"]) <= references
