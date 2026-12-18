@@ -1,0 +1,16 @@
+{
+  "accessed": "2026-12-06",
+  "source": "https://openrouter.ai/api/v1/models",
+  "models": [
+    {"id": "openai/gpt-6.2-astra", "label": "GPT-6.2 Astra", "developer": "OpenAI", "weights": "closed", "released": "2026-11-17"},
+    {"id": "anthropic/claude-opus-5.5", "label": "Claude Opus 5.5", "developer": "Anthropic", "weights": "closed", "released": "2026-09-22"},
+    {"id": "anthropic/claude-sonnet-5.5", "label": "Claude Sonnet 5.5", "developer": "Anthropic", "weights": "closed", "released": "2026-09-28"},
+    {"id": "google/gemini-4-argon", "label": "Gemini 4 Argon", "developer": "Google", "weights": "closed", "released": "2026-10-13"},
+    {"id": "google/gemini-4-hydrogen", "label": "Gemini 4 Hydrogen", "developer": "Google", "weights": "closed", "released": "2026-11-12"},
+    {"id": "x-ai/grok-4.7", "label": "Grok 4.7", "developer": "xAI", "weights": "closed", "released": "2026-09-21"},
+    {"id": "deepseek/deepseek-v4-pro-0813", "label": "DeepSeek V4 Pro", "developer": "DeepSeek", "weights": "open", "released": "2026-08-12"},
+    {"id": "qwen/qwen3.8-2.4t-a95b", "label": "Qwen3.8 2.4T A95B", "developer": "Qwen", "weights": "open", "released": "2026-08-12"},
+    {"id": "meta-llama/llama-4-maverick", "label": "Llama 4 Maverick", "developer": "Meta", "weights": "open", "released": "2025-04-05"},
+    {"id": "moonshotai/kimi-k3.1-pro", "label": "Kimi K3.1 Pro", "developer": "Moonshot AI", "weights": "open", "released": "2026-10-23"}
+  ]
+}

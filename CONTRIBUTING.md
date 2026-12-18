@@ -200,3 +200,10 @@ uv run --group hf python scripts/hf_datasets.py verify --repo charcot-ai/gym --r
 ```
 
 Benchmark review does not authorize training. Supervised fine-tuning (SFT) projection requires a replay explicitly authorized for public training. For asset-backed replays, it checks PNG hashes against the reviewed public source task. When replay images are detached, pass the trusted public and held-out staged tasks as `asset_cohort`; each matching hash still needs a reviewed public source task.
+
+The synthetic uncertainty tasks, model answers and scores go to a separate private dataset,
+built from the trajectory archive summarized in the paper results:
+
+```sh
+uv run --group hf python scripts/hf_uncertainty.py push ARCHIVE
+```

@@ -1,4 +1,4 @@
-"""Proper losses and expected-cost comparisons for forecasts and decisions."""
+"""Proper losses and expected-cost comparisons for the synthetic simulator."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import Protocol
 
-from charcot_gym.uncertainty import ALPHA, Decision, best_decision, terminal_losses
+from charcot_gym.uncertainty import ALPHA, Decision, LabInterval, best_decision, terminal_losses
 
 
 class Interval(Protocol):
@@ -29,15 +29,12 @@ def interval_score(interval: Interval, actual: float, *, alpha: float = ALPHA) -
 
 
 def probability_losses(prediction: float, actual: int) -> tuple[float, float]:
-    """Brier and log loss of one binary probability."""
     correct = prediction if actual else 1 - prediction
     return (prediction - actual) ** 2, -math.log(max(correct, 1e-15))
 
 
 @dataclass(frozen=True)
 class DecisionModel:
-    """Expected costs of acting, abstaining, or paying for a noisy test first."""
-
     probability: float
     accuracy: float
     false_action_cost: float
@@ -96,3 +93,34 @@ class DecisionModel:
 
     def oracle_decision(self, high: bool | None = None) -> Decision:
         return best_decision(self.losses(high))
+
+
+@dataclass(frozen=True)
+class LabDistribution:
+    values: tuple[float, ...]
+    probability: float
+
+    @property
+    def weights(self) -> tuple[float, ...]:
+        return ((1 - self.probability) / 3,) * 3 + (self.probability / 3,) * 3
+
+    def quantile(self, level: float) -> float:
+        cumulative = 0.0
+        for value, weight in zip(self.values, self.weights, strict=True):
+            cumulative += weight
+            if cumulative >= level:
+                return value
+        return self.values[-1]
+
+    def oracle_interval(self) -> LabInterval:
+        return LabInterval(lower=self.quantile(ALPHA / 2), upper=self.quantile(1 - ALPHA / 2))
+
+    def excess_loss(self, interval: LabInterval) -> float:
+        oracle = self.oracle_interval()
+        return max(
+            0.0,
+            math.fsum(
+                weight * (interval_score(interval, value) - interval_score(oracle, value))
+                for value, weight in zip(self.values, self.weights, strict=True)
+            ),
+        )
