@@ -190,10 +190,18 @@ class PatientStore:
     def _write(self, resource: FhirResource, target: tuple[str, str] | None = None) -> FhirResource:
         try:
             kind = resource.get("resourceType")
-            if not isinstance(kind, str) or kind not in self._writable:
+            if not isinstance(kind, str):
+                # Still a denied write, so grading sees it as before.
+                return outcome("forbidden", "Resource is missing resourceType")
+            if kind not in self._writable:
                 return outcome("forbidden", "Writes to this resource type are not permitted")
             if not self._owns(resource):
-                return outcome("forbidden", "Write is outside the authorized patient scope")
+                field = PATIENT_REFERENCE_FIELDS.get(kind, "id")
+                return outcome(
+                    "forbidden",
+                    "Write is outside the authorized patient scope: "
+                    f"{kind}.{field} must reference the authorized patient",
+                )
             if target is None:
                 return self._store.create(resource, check_reference=self._check_reference)
             return self._store.update(*target, resource, check_reference=self._check_reference)

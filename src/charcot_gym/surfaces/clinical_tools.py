@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from charcot_gym.clinical_case import clinical_topics
 from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.scores import SCORES, ScoreInputError, calculate, score_spec
 from charcot_gym.surfaces.tool_spec import (
@@ -31,7 +32,13 @@ def _ask_clinician(environment: Mapping[str, Any], arguments: Mapping[str, Any])
     }
 
 
-_STRINGS = {"type": "array", "items": {"type": "string"}}
+def _vocabulary(kind: str, description: str) -> dict[str, Any]:
+    ids = [item["id"] for item in clinical_topics()[kind]]
+    return {
+        "type": "array",
+        "items": {"type": "string", "enum": ids},
+        "description": description,
+    }
 
 
 _FACT_IDS = {"type": "array", "items": {"type": "string"}, "description": "Revealed fact ids."}
@@ -143,12 +150,14 @@ TOOLS = (
     ),
     ToolSpec(
         name="ask_patient",
-        description="Ask the patient a question. Topics select what is answered; free text alone "
-        "is "
-        "matched to topics.",
+        description="Ask the patient a question. Topics select what is answered and must come "
+        "from the listed ids; free text alone is matched to those topics by keyword.",
         parameters={
             "type": "object",
-            "properties": {"question": {"type": "string"}, "topics": _STRINGS},
+            "properties": {
+                "question": {"type": "string"},
+                "topics": _vocabulary("history", "History topic ids to ask about."),
+            },
             "required": ["question"],
             "additionalProperties": False,
         },
@@ -159,10 +168,12 @@ TOOLS = (
     ),
     ToolSpec(
         name="examine",
-        description="Examine one or more body systems.",
+        description="Examine one or more body systems, chosen from the listed ids.",
         parameters={
             "type": "object",
-            "properties": {"systems": _STRINGS},
+            "properties": {
+                "systems": _vocabulary("exam", "Exam system ids; at least one."),
+            },
             "required": ["systems"],
             "additionalProperties": False,
         },

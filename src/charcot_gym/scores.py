@@ -1893,7 +1893,7 @@ _register(
         code="stop_bang",
         display="STOP-Bang score",
         tolerance=0,
-        band=_points_band(((2, "low"), (4, "intermediate")), "high"),
+        band=_points_band(((2, "low"),), "high"),
     )
 )
 _register(
@@ -2022,7 +2022,7 @@ _register(
         name="Maddrey discriminant function",
         description=(
             "Alcoholic hepatitis severity: 4.6 times the prothrombin time prolongation over "
-            "control plus bilirubin in mg/dL; 32 or more is severe."
+            "control plus bilirubin in mg/dL; above 32 is severe."
         ),
         citation=(
             "Carithers RL Jr, et al. Methylprednisolone therapy in patients with severe "
@@ -2049,7 +2049,7 @@ _register(
         display="Maddrey discriminant function",
         tolerance=0.1,
         precision=1,
-        band=lambda value, _: "severe" if value >= 32 else "not_severe",
+        band=lambda value, _: "severe" if value > 32 else "not_severe",
     )
 )
 

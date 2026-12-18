@@ -523,12 +523,12 @@ BAND_BOUNDARIES: list[tuple[str, dict[str, Any], str]] = [
     ("egfr_ckd_epi_2021", {"age": 80, "sex": "male", "creatinine_mg_dl": 6.0}, "G5"),
     (
         "maddrey_df",
-        {"prothrombin_time_s": 17, "control_prothrombin_time_s": 12, "bilirubin_mg_dl": 9},
+        {"prothrombin_time_s": 17, "control_prothrombin_time_s": 12, "bilirubin_mg_dl": 9.5},
         "severe",
     ),
     (
         "maddrey_df",
-        {"prothrombin_time_s": 17, "control_prothrombin_time_s": 12, "bilirubin_mg_dl": 8.5},
+        {"prothrombin_time_s": 17, "control_prothrombin_time_s": 12, "bilirubin_mg_dl": 9},
         "not_severe",
     ),
     ("albi", {"bilirubin_umol_l": 10, "albumin_g_l": 30}, "grade_2"),
