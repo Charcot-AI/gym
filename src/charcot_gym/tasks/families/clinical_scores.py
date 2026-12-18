@@ -96,7 +96,7 @@ DISPLAYS = {
     "6301-6": "INR in Platelet poor plasma by Coagulation assay",
     "6690-2": "Leukocytes [#/volume] in Blood by Automated count",
     "718-7": "Hemoglobin [Mass/volume] in Blood",
-    "770-8": "Neutrophils/100 leukocytes in Blood by Automated count",
+    "770-8": "Neutrophils/Leukocytes in Blood by Automated count",
     "8310-5": "Body temperature",
     "8634-8": "Q-T interval",
 }
