@@ -180,7 +180,11 @@ def test_hard_claim_oracle_scores_one_and_standard_oracle_is_unchanged() -> None
     standard = standard_claims()
     assert standard
     assert all("critical_checks" not in task.gold for task in standard)
-    assert all(score_claim(task, task.gold["expected_claim"]).value == 1.0 for task in standard)
+    assert all(
+        score_claim(task, task.gold["expected_claim"]).value == 1.0
+        for task in standard
+        if "expected_claim" in task.gold
+    )
 
 
 def test_nontrap_preauthorization_gold_uses_expired_authorization() -> None:
