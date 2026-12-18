@@ -4,13 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "charcot-gym"
-version = "2.0.1"
+version = "2.2.0"
 description = "A reinforcement learning environment and benchmark for clinical AI agents."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{ name = "Charcot AI" }]
 dependencies = [
+    "clinical-state>=0.2,<0.3",
     "fhir.resources==8.4.0",
     "httpx>=0.27",
     "pydantic>=2",
@@ -20,29 +21,30 @@ dependencies = [
 server = [
     "cryptography>=44",
     "fastapi>=0.115",
-    "opentelemetry-api>=1.44,<1.46",
+    "opentelemetry-api>=1.44,<1.47",
     "rfc8785==0.1.4",
     "uvicorn>=0.34",
 ]
 ehr-web = [
     "fastapi>=0.115",
-    "opentelemetry-api>=1.44,<1.46",
+    "opentelemetry-api>=1.44,<1.47",
     "uvicorn>=0.34",
     "playwright>=1.55",
     "Pillow>=11",
 ]
 ehr-web-vm = ["charcot-gym[ehr-web]", "e2b==2.67.1"]
-ehr-web-daytona = ["charcot-gym[ehr-web]", "daytona==0.234.1"]
+ehr-web-daytona = ["charcot-gym[ehr-web]", "daytona==2.11.0"]
 openenv = ["openenv-core==0.3.0"]
 epicl = ["epicl==0.1.0", "torch>=2.6"]
 chronos = ["chronos-forecasting==3.0.0", "torch>=2.7,<3"]
 timestral = ["timestral @ git+https://github.com/mistralai/timestral.git@a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff", "torch>=2.7,<3"]
 langchain = [
     "langchain==1.4.6",
-    "langchain-core==1.6.11",
-    "langchain-openai==1.2.2",
-    "langchain-openrouter==0.2.9",
+    "langchain-core==1.9.4",
+    "langchain-openai==1.8.8",
+    "langchain-openrouter==0.3.0",
 ]
+viz = ["matplotlib>=3.9"]
 
 [project.scripts]
 charcot-gym = "charcot_gym.cli:main"
@@ -59,7 +61,7 @@ explicit = true
 
 [dependency-groups]
 dev = [
-    "charcot-gym[langchain,server]",
+    "charcot-gym[langchain,server,viz]",
     "fastapi>=0.115",
     "mypy>=1.13",
     "Pillow==11.3.0",
@@ -77,10 +79,17 @@ packages = ["src/charcot_gym"]
 include = [
     "src/charcot_gym/**/*.py",
     "src/charcot_gym/data/**/*.json",
+    "src/charcot_gym/data/**/*.jsonl.gz",
+    "src/charcot_gym/tasks/care_panel/**/*",
     "src/charcot_gym/runner/*.json",
     "src/charcot_gym/tasks/**/*.json",
     "src/charcot_gym/tasks/**/*.png",
     "src/charcot_gym/assets/fonts/*",
+    "src/charcot_gym/play/ASSETS.md",
+    "src/charcot_gym/play/art/*.png",
+    "src/charcot_gym/play/devices/*.js",
+    "src/charcot_gym/play/scenes/*.json",
+    "src/charcot_gym/play/viewer.html",
 ]
 exclude = ["private/**", "internal/**"]
 
@@ -124,7 +133,7 @@ module = "openenv.*"
 follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
-module = ["e2b.*", "daytona.*"]
+module = ["csp.*", "e2b.*", "daytona.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

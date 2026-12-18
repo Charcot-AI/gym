@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from charcot_gym.domain.policies import FhirResource
+from charcot_gym.domain.policies import FhirResource, outcome
 
 Operation = Literal["read", "search", "create", "update"]
 
@@ -70,11 +70,45 @@ def _permit_all(request: AccessRequest, evidence: Callable[[], FhirResource]) ->
     return None
 
 
+CARE_TEAM_POLICY = "care-team"
+CARE_TEAM_SCOPE = "care-team"
+ROLE_OPERATIONS: Mapping[str, frozenset[Operation]] = {
+    "physician": frozenset({"read", "search", "create", "update"}),
+    "nursing": frozenset({"read", "search", "create", "update"}),
+    "patient": frozenset({"read", "search"}),
+    "caregiver": frozenset({"read", "search"}),
+    "reception": frozenset({"read", "search"}),
+}
+MESSAGE_ROLES = frozenset({"patient", "caregiver"})
+
+
+def _care_team(request: AccessRequest, evidence: Callable[[], FhirResource]) -> FhirResource | None:
+    """Permit role operations to requesters on the patient's care team."""
+    requester = request.requester
+    if requester.role == DEFAULT_REQUESTER.role:
+        return None
+    messages = (
+        requester.role in MESSAGE_ROLES
+        and request.operation == "create"
+        and request.resource_type == "Communication"
+    )
+    if not messages and request.operation not in ROLE_OPERATIONS.get(requester.role, frozenset()):
+        return outcome("forbidden", "This role may not perform this operation.")
+    if CARE_TEAM_SCOPE not in requester.scopes or (
+        requester.role == "patient" and requester.actor != request.subject
+    ):
+        return outcome("forbidden", "This requester has no care relationship with the patient.")
+    return None
+
+
 class AccessPolicies:
     """Resolve policy names supplied by trusted pack configuration."""
 
     def __init__(self, policies: Mapping[str, AccessPolicy] | None = None) -> None:
-        self._policies: dict[str, AccessPolicy] = {"permit-all": _permit_all}
+        self._policies: dict[str, AccessPolicy] = {
+            "permit-all": _permit_all,
+            CARE_TEAM_POLICY: _care_team,
+        }
         for name, policy in (policies or {}).items():
             self.register(name, policy)
 
@@ -98,13 +132,22 @@ class EpisodeAudit:
     def __init__(self, clock: Callable[[], datetime] | None = None) -> None:
         self._events: list[FhirResource] = []
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._denial_count = 0
+
+    @property
+    def denial_count(self) -> int:
+        """Count authorization denials separately from unsuccessful operations."""
+        return self._denial_count
 
     def snapshot(self) -> tuple[FhirResource, ...]:
         """Return detached receipts in call order."""
         return tuple(deepcopy(self._events))
 
-    def record(self, request: AccessRequest, outcome_code: str | None) -> None:
+    def record(
+        self, request: AccessRequest, outcome_code: str | None, *, denied: bool = False
+    ) -> None:
         """Append an audit receipt for the operation."""
+        self._denial_count += denied
         actor = request.requester
         agent: FhirResource = {
             "who": {"reference": actor.actor},

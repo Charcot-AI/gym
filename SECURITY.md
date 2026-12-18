@@ -1,3 +1,5 @@
-# Security
+# Report vulnerabilities privately
 
-Report vulnerabilities privately through GitHub Security Advisories for this repository. Do not publish exploitable details in public issues, discussions, or pull requests. Do not include personal data in reports; use synthetic or redacted examples.
+Report a vulnerability through a [private GitHub security advisory](https://github.com/Charcot-AI/gym/security/advisories/new).
+
+Do not post exploitable details in public channels. Do not include personal data; use synthetic or redacted examples.

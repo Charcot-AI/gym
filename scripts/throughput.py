@@ -78,7 +78,7 @@ def percentiles(samples: list[float]) -> dict[str, int | float | None]:
 def tool_replays(tasks: list[Task]) -> list[Replay]:
     strata: dict[tuple[str, str], Task] = {}
     for task in tasks:
-        if task.modality == "text" and task.family != "smoke":
+        if task.modality == "text" and task.family != "smoke" and task.panel is None:
             strata.setdefault((task.family, task.difficulty), task)
     return [
         Replay(

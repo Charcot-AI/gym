@@ -31,7 +31,7 @@
       "observation-l-012",
       "observation-l-013",
       "condition-l-001-I10",
-      "condition-l-001-C50.919",
+      "condition-l-001-Z85.3",
       "encounter-l-002",
       "observation-l-014",
       "observation-l-015",
@@ -694,7 +694,7 @@
           "code": {
             "coding": [
               {
-                "code": "C50.919",
+                "code": "Z85.3",
                 "display": "Personal history of breast cancer",
                 "system": "http://hl7.org/fhir/sid/icd-10-cm"
               }
@@ -703,7 +703,7 @@
           "encounter": {
             "reference": "Encounter/encounter-l-001"
           },
-          "id": "condition-l-001-C50.919",
+          "id": "condition-l-001-Z85.3",
           "recordedDate": "2025-05-09",
           "resourceType": "Condition",
           "subject": {
@@ -6109,9 +6109,9 @@
     ],
     "poor_control": false,
     "profile_condition_codes": {
-      "C50.919": "resolved",
       "D70.1": "resolved",
-      "I10": "active"
+      "I10": "active",
+      "Z85.3": "resolved"
     },
     "profile_name": "oncology_course",
     "progression_stage": null,

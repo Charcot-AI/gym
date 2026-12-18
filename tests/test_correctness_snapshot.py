@@ -39,7 +39,8 @@ def _episode(task: Task, calls: list[ToolCall], submit: Submit) -> Score:
     for call in calls:
         if env.step(call).done:
             break
-    if not env.done:
+    # A care panel has no submit action, so it runs to its horizon.
+    while not env.done:
         env.step(submit)
     return env.score()
 
@@ -75,7 +76,8 @@ def test_correctness_scores_match_snapshot(family: str, confidence: Any) -> None
     for task in tasks:
         scores = _variants(task, confidence=confidence)
         assert _record(scores) == _expected()[task.id], task.id
-        assert all((score.confidence is None) == (confidence is None) for score in scores)
+        reported = confidence is not None and task.panel is None
+        assert all((score.confidence is not None) == reported for score in scores)
 
 
 def test_snapshot_covers_every_task() -> None:

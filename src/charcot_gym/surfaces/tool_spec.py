@@ -8,6 +8,7 @@ from typing import Any
 
 from charcot_gym.clinical_case import CaseEpisode
 from charcot_gym.fhir_store import FHIRStore
+from charcot_gym.panel_episode import PanelEpisode
 
 ToolHandler = Callable[[FHIRStore, Mapping[str, Any]], Any]
 
@@ -16,6 +17,7 @@ EnvironmentToolHandler = Callable[[Mapping[str, Any], Mapping[str, Any]], Any]
 
 
 CaseToolHandler = Callable[[CaseEpisode, FHIRStore, Mapping[str, Any]], Any]
+PanelToolHandler = Callable[[PanelEpisode, Mapping[str, Any]], Any]
 
 
 class ToolExecutionError(ValueError):
@@ -36,6 +38,7 @@ class ToolSpec:
         environment_handler: EnvironmentToolHandler | None = None,
         *,
         case_handler: CaseToolHandler | None = None,
+        panel_handler: PanelToolHandler | None = None,
     ) -> None:
         self.name = name
         self.description = description
@@ -43,6 +46,7 @@ class ToolSpec:
         self.handler = handler
         self.environment_handler = environment_handler
         self.case_handler = case_handler
+        self.panel_handler = panel_handler
 
     def schema(self) -> dict[str, Any]:
         """Return the OpenAI function-calling schema."""

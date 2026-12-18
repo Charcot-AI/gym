@@ -1,0 +1,24 @@
+{
+  "art": "records_billing",
+  "free": [
+    "                   ",
+    "  #           #    ",
+    " ###  ############ ",
+    "###################",
+    "#   ##  ##  ##  ###",
+    "##  ### ###########",
+    "###################",
+    "######  ##  ##  ###",
+    "###################"
+  ],
+  "door": [2, 2],
+  "leader": [9, 2],
+  "spots": {
+    "verifier": {"at": [9, 3], "face": "up", "name": "leader"},
+    "chart": {"at": [4, 3], "face": "up", "name": "filing cabinet"},
+    "payer": {"at": [12, 4], "face": "left", "name": "telephone"},
+    "inbox": {"at": [16, 4], "face": "left", "name": "mail tray"},
+    "library": {"at": [3, 6], "face": "up", "name": "code book table"},
+    "terminal": {"at": [6, 8], "face": "up", "name": "computer"}
+  }
+}

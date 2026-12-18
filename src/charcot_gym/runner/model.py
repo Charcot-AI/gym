@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, cast
+from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -39,6 +39,9 @@ class ModelConfig(BaseModel):
     retry_attempts: int = Field(default=4, ge=1)
     price_table: dict[str, dict[str, float]] = Field(default_factory=dict)
     supports_images: bool = True
+    # How the model acts on browser tasks: by element with the page as text, or by pixel with
+    # screenshots.
+    browser_actions: Literal["typed", "pixel"] = "typed"
     tasks_dir: Path | None = None
     confidence: bool = Field(
         default=False, description="Offer the submit tool an optional confidence report."

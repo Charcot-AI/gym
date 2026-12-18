@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass
 from statistics import mean
 from typing import TYPE_CHECKING, Any
 
@@ -16,10 +17,10 @@ from charcot_gym.grading.families.clinical_uncertainty import (
 )
 from charcot_gym.grading.families.pharma_uncertainty import read_study_forecast
 from charcot_gym.grading.state import GradingState
-from charcot_gym.grading.uncertainty import Interval
+from charcot_gym.grading.uncertainty import DecisionModel, Interval
 from charcot_gym.pharma import FAMILY as PHARMA_FAMILY
 from charcot_gym.pharma import READ_TOOL, CountInterval, EffectForecast
-from charcot_gym.uncertainty import FAMILY, OutcomeForecast
+from charcot_gym.uncertainty import FAMILY, Decision, OutcomeForecast
 
 if TYPE_CHECKING:
     from charcot_gym.runner.episode import EpisodeResult
@@ -183,3 +184,30 @@ def summarize_pharma_uncertainty(results: Iterable[EpisodeResult]) -> dict[str, 
         }
         for split, scenarios in sorted(splits.items())
     }
+
+
+@dataclass(frozen=True)
+class DecisionOutcome:
+    """One terminal decision, with the test signal seen when a test was ordered."""
+
+    model: DecisionModel
+    decision: Decision
+    ordered: bool = False
+    high_signal: bool | None = None
+
+
+def decision_summary(outcomes: Iterable[DecisionOutcome]) -> dict[str, float]:
+    """Mean expected loss of the agent and each baseline policy, and the agent's regret."""
+    losses: dict[str, list[float]] = defaultdict(list)
+    for outcome in outcomes:
+        baselines = outcome.model.baselines()
+        agent = outcome.model.decision_loss(
+            outcome.decision,
+            outcome.high_signal if outcome.ordered else None,
+            ordered=outcome.ordered,
+        )
+        for name, loss in (
+            baselines | {"agent": agent, "regret": agent - baselines["oracle"]}
+        ).items():
+            losses[name].append(loss)
+    return {name: mean(rows) for name, rows in sorted(losses.items())}

@@ -81,6 +81,8 @@ def oracle_plan(task: Task) -> list[EhrAction]:
             ]
         )
     escalated = next((item for item in items if item.get("kind") == "escalated"), None)
+    if escalated and escalated.get("supporting_observation") and not actions:
+        actions.append(SelectPatient(patient_id=patient_id))
     answer: dict[str, object] = {"escalated": list(escalated.get("terms", []))} if escalated else {}
     actions.append(Submit(answer=answer))
     return actions

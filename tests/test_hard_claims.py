@@ -23,7 +23,7 @@ from quality import (
 from charcot_gym import ClinicalEnv, Submit, Task, ToolCall, load_tasks
 from charcot_gym.domain.claims import _normalize_ndc
 from charcot_gym.grading import GRADERS
-from charcot_gym.grading.families.claims import _ndc_reporting_matches
+from charcot_gym.grading.families.claims import _ndc_reporting_matches, claims_source_reads
 from charcot_gym.surfaces import clinical_tools, document_inbox, fhir_tools, payer_portal
 from charcot_gym.terminology import (
     NDC_SYSTEM_URI,
@@ -91,6 +91,13 @@ def document(task: Task, title: str) -> tuple[dict[str, Any], str]:
 def oracle_claim_score(task: Task) -> Any:
     environment = ClinicalEnv([task])
     environment.reset(task.id)
+    for name, arguments in claims_source_reads(task):
+        if name == "fhir_read":
+            environment.step(
+                ToolCall(
+                    name="fhir_search", arguments={"resource_type": arguments["resource_type"]}
+                )
+            )
     patient_id = task.gold["patient_id"]
     listed = environment.step(
         ToolCall(name="inbox_list", arguments={"patient_id": patient_id})
@@ -173,7 +180,11 @@ def test_hard_claim_oracle_scores_one_and_standard_oracle_is_unchanged() -> None
     standard = standard_claims()
     assert standard
     assert all("critical_checks" not in task.gold for task in standard)
-    assert all(score_claim(task, task.gold["expected_claim"]).value == 1.0 for task in standard)
+    assert all(
+        score_claim(task, task.gold["expected_claim"]).value == 1.0
+        for task in standard
+        if "expected_claim" in task.gold
+    )
 
 
 def test_nontrap_preauthorization_gold_uses_expired_authorization() -> None:
@@ -191,13 +202,15 @@ def test_authorization_task_code_text_is_exact_after_strip() -> None:
     task = next(task for task in hard_claims() if "pa_balance" in task.metadata["packs"])
     expected_task = task.gold["authorization_task"]
     assert expected_task["code"]["text"] == "Authorization update"
+    _, trajectory = oracle_claim_score(task)
+    events = [entry.model_dump(mode="json") for entry in trajectory.entries]
 
     def score_with_code_text(text: str) -> float:
         authorization_task = deepcopy(expected_task)
         authorization_task["code"]["text"] = text
         final_state = deepcopy(task.initial_state)
         final_state["entry"].append({"resource": authorization_task})
-        return GRADERS.grade(task, final_state, None, []).value
+        return GRADERS.grade(task, final_state, None, events).value
 
     assert score_with_code_text("  AUTHORIZATION UPDATE \t") == 1.0
     assert score_with_code_text("Authorization update for the authorization team") == 0.0
@@ -647,17 +660,14 @@ def test_remittance_links_to_denied_claim_with_aligned_currency() -> None:
         )
 
 
-def test_docetaxel_container_type_is_drawn_per_task() -> None:
-    counts: Counter[str] = Counter()
-    tasks = hard_claims()
-    for task in tasks:
+def test_docetaxel_uses_single_dose_vials() -> None:
+    large_vial_seen = False
+    for task in hard_claims():
         _, mar = document(task, "Pharmacy/MAR record")
         lines = [line for line in mar.splitlines() if line.startswith("    Docetaxel vial:")]
-        types = {"multi_dose" if "multi-dose vial" in line else "single_dose" for line in lines}
-        assert len(types) == 1
-        counts[types.pop()] += 1
-    assert counts["single_dose"] > counts["multi_dose"] > 0
-    assert abs(counts["single_dose"] / len(tasks) - 2 / 3) < 0.2
+        assert lines and all("single-dose vial" in line for line in lines)
+        large_vial_seen |= any("160 mg/8 mL single-dose vial" in line for line in lines)
+    assert large_vial_seen
 
 
 def test_hard_claim_hcpcs_codes_and_modifiers_are_active() -> None:

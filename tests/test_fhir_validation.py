@@ -100,6 +100,73 @@ def test_create_validation_feedback(resource: dict[str, Any], path: str, code: s
     assert issue["diagnostics"].startswith(f"{path}:")
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "diagnostic"),
+    [
+        (
+            "verificationStatus",
+            "confirmed",
+            "Condition.verificationStatus: expected CodeableConcept object, got string",
+        ),
+        (
+            "category",
+            "problem-list-item",
+            "Condition.category: expected array of CodeableConcept, got string",
+        ),
+        (
+            "verificationStatus",
+            [{"coding": []}],
+            "Condition.verificationStatus: expected CodeableConcept object, got array",
+        ),
+    ],
+)
+def test_create_type_mismatch_diagnostics_include_expected_and_actual(
+    field: str, value: Any, diagnostic: str
+) -> None:
+    task = next(task for task in TASKS if task.id == "smoke-weight")
+    resource = {
+        "resourceType": "Condition",
+        "clinicalStatus": {"coding": [{"code": "active"}]},
+        "subject": {"reference": f"Patient/{task.gold['patient_id']}"},
+        "code": {"text": "Synthetic condition"},
+        field: value,
+    }
+    issues = validate_resource(resource)
+    (issue,) = [
+        item for item in issues if item["expression"] == [diagnostic.split(":", maxsplit=1)[0]]
+    ]
+    assert issue["diagnostics"] == diagnostic
+
+    env = ClinicalEnv([task])
+    env.reset(task.id)
+    assert env._store is not None
+    before = env._store.snapshot()
+    result = env.step(ToolCall(name="fhir_create", arguments={"resource": resource}))
+
+    assert not result.done and result.info["invalid_actions"] == 1
+    assert diagnostic in result.observation.result["error"]
+    assert diagnostic in [
+        outcome_issue["diagnostics"]
+        for outcome_issue in result.observation.result["operationOutcome"]["issue"]
+    ]
+    assert env._store.snapshot() == before
+
+
+def test_unknown_root_element_keeps_its_path() -> None:
+    resource = {
+        "resourceType": "Condition",
+        "clinicalStatus": {"coding": [], "root": 1},
+        "subject": {"reference": "Patient/synthetic"},
+        "code": {"text": "Synthetic condition"},
+    }
+
+    assert any(
+        issue["expression"] == ["Condition.clinicalStatus.root"]
+        and issue["diagnostics"] == "Condition.clinicalStatus.root: unknown element"
+        for issue in validate_resource(resource)
+    )
+
+
 def test_update_rejects_unknown_resource_type() -> None:
     task = next(task for task in TASKS if task.id == "smoke-weight")
     env = ClinicalEnv([task])
@@ -210,9 +277,9 @@ def write_issues(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     issues: list[str] = []
     create, update = FHIRStore.create, FHIRStore.update
 
-    def checked_create(store: FHIRStore, resource: dict[str, Any]) -> dict[str, Any]:
+    def checked_create(store: FHIRStore, resource: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
         issues.extend(_diagnostics(resource))
-        return create(store, resource)
+        return create(store, resource, **kwargs)
 
     def checked_update(
         store: FHIRStore, resource_type: str, resource_id: str, resource: dict[str, Any]
@@ -249,7 +316,8 @@ def test_tool_oracle_writes_validate_as_r5(write_issues: list[str]) -> None:
                         (task.id, issue) for issue in _diagnostics(action.arguments["resource"])
                     )
                 env.step(action)
-        env.step(Submit(answer=oracle_answer(task)))
+        if task.panel is None:
+            env.step(Submit(answer=oracle_answer(task)))
         assert env.score().value == 1.0, (task.id, env.score())
         issues.extend((task.id, issue) for issue in write_issues)
         write_issues.clear()

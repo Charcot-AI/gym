@@ -67,6 +67,36 @@ class RenderedPage:
     table_row_drifts: tuple[tuple[float, float], ...]
 
 
+def overlay_identity(
+    png: bytes, boxes: tuple[tuple[int, int, int, int], ...], identity: str
+) -> bytes:
+    """Draw synthetic identity without modifying pixels outside approved slots."""
+    if not boxes:
+        return png
+    # Pillow reduces high-bit-depth color PNGs when decoding them for drawing.
+    if png[24] > 8:
+        raise ValueError("identity slots require PNGs with at most 8 bits per channel")
+    with Image.open(io.BytesIO(png)) as source:
+        page = source.convert("RGBA")
+    font_path = Path(__file__).parents[1] / "assets" / "fonts" / "DejaVuSans.ttf"
+    for box in boxes:
+        header = page.crop(box)
+        draw = ImageDraw.Draw(header)
+        for size in range(min(24, header.height), 5, -1):
+            font = ImageFont.truetype(str(font_path), size)
+            x0, y0, x1, y1 = draw.multiline_textbbox((0, 0), identity, font=font)
+            if x1 - x0 <= header.width and y1 - y0 <= header.height:
+                draw.multiline_text((-x0, -y0), identity, font=font, fill=(0, 0, 0, 255))
+                page.paste(header, box)
+                break
+        else:
+            raise ValueError("synthetic identity does not fit its approved slot")
+    target = io.BytesIO()
+    page.info.clear()
+    page.save(target, format="PNG")
+    return target.getvalue()
+
+
 def render_page(  # noqa: PLR0913
     text: str,
     *,
