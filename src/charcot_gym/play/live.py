@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 from charcot_gym.grading import GRADERS
 from charcot_gym.play.badges import trainer_cards
 from charcot_gym.play.frames import Frame, Player
-from charcot_gym.play.stage import place, verb
+from charcot_gym.play.stage import place, staged
 from charcot_gym.play.viewer import task_card, task_images
 from charcot_gym.runner.evaluation import evaluate
 from charcot_gym.runner.model import ModelConfig
@@ -188,12 +188,8 @@ def _pictured(frame: dict[str, Any], tasks_dir: Path | None) -> dict[str, Any]:
 def _frame(
     action: dict[str, Any] | None, result: Any, info: dict[str, Any], *, done: bool
 ) -> dict[str, Any]:
-    tool = action.get("name") if action and action["type"] == "tool" else None
-    return {
-        **Frame(action=action, result=result, info=info, done=done).model_dump(mode="json"),
-        "place": place(tool) if tool else None,
-        "verb": verb(tool) if tool else None,
-    }
+    frame = Frame(action=action, result=result, info=info, done=done).model_dump(mode="json")
+    return {**frame, **staged(action)}
 
 
 def serve(
