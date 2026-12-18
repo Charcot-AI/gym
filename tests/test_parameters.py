@@ -179,3 +179,16 @@ def test_test_order_costs_come_from_sourced_parameters() -> None:
                 assert action.cost_brl == values[f"sus_brl.{action.code}"]
         assert order_cost(case, "24628-0") == values["sus_brl.24628-0"]
         assert order_cost(case, "not-listed") == values["unlisted_test_cost"]
+
+
+def test_every_catalog_laboratory_test_has_a_tabled_cost() -> None:
+    costs = pack_parameters(TEST_COSTS_PACK)
+    sources = {parameter.id: parameter.source.kind for parameter in costs.parameters}
+    catalog = json.loads((ROOT / "src/charcot_gym/data/loinc_subset.json").read_text())
+    assert {f"sus_brl.{analyte['code']}" for analyte in catalog} <= set(sources)
+    values = costs.values()
+    assert sources["sus_brl.2093-3"] == "literature"
+    assert sources["sus_brl.9318-7"] == "synthetic"
+    assert values["sus_brl.9318-7"] == pytest.approx(
+        values["sus_brl.14957-5"] + values["sus_brl.2160-0"]
+    )

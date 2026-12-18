@@ -12,7 +12,7 @@ from charcot_gym.env import INVALID_ACTION_LIMIT, ClinicalEnv, Submit
 from charcot_gym.images import IMAGE_REFERENCE, image_data_uri
 from charcot_gym.play.badges import TrainerCard
 from charcot_gym.play.frames import Player, Playthrough, browser_playthrough, playthrough
-from charcot_gym.play.stage import place, verb
+from charcot_gym.play.stage import staged
 from charcot_gym.task import Task
 from charcot_gym.tasks.reference import oracle_answer, oracle_turns
 from charcot_gym.trajectory import Trajectory, TrajectoryEntry
@@ -200,20 +200,7 @@ def scenes() -> dict[str, Any]:
 
 
 def _run(played: Playthrough) -> dict[str, Any]:
-    frames = []
-    for frame in played.frames:
-        tool = (
-            frame.action.get("name")
-            if frame.action and frame.action.get("type") == "tool"
-            else None
-        )
-        frames.append(
-            {
-                **frame.model_dump(mode="json"),
-                "place": place(tool) if tool else None,
-                "verb": verb(tool) if tool else None,
-            }
-        )
+    frames = [{**frame.model_dump(mode="json"), **staged(frame.action)} for frame in played.frames]
     return {
         "player": played.player.model_dump(mode="json"),
         "frames": frames,
