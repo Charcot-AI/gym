@@ -27,7 +27,8 @@
   const results = frame => (Array.isArray(frame.result?.updates) ? frame.result.updates : [])
     .filter(update => update && typeof update === "object" && update.type === "result");
   const stateOf = run => run.memo.lab ||= { out: [], seen: 0 };
-  const tray = (lab, ward) => ({ over: "lab", sign: WARDS[ward].sign, out: lab.out.length });
+  const outIn = (lab, ward) => lab.out.filter(order => wardOf(order.study) === ward).length;
+  const tray = (lab, ward) => ({ over: "lab", sign: WARDS[ward].sign, out: outIn(lab, ward) });
   // A flat line with a spike up and a dip down every twenty pixels.
   const trace = (x, y, length) => {
     for (let n = 0; n < length; n += 2) g.fillRect(x + n, n % 20 === 8 ? y - 6 : y, 2, n % 20 === 8 ? 7 : n % 20 === 10 ? 4 : 1);
@@ -63,8 +64,10 @@
         else pages(run, "report", body, 204, 5, sheet);
       }
     }
+    // Slips still out in more than one ward are counted under the plain name.
+    const waiting = [...new Set(lab.out.map(order => wardOf(order.study)))];
     if (lab.out.length) say(run, "", `${lab.out.length === 1 ? "One slip is" : `${lab.out.length} slips are`} still out.`,
-      tray(lab, wardOf(sheets.at(-1).order?.study)));
+      waiting.length === 1 ? tray(lab, waiting[0]) : { over: "lab", sign: WARDS.none.sign, out: lab.out.length });
   }
 
   device({
@@ -85,7 +88,7 @@
       if (stat) say(run, "", `${run.name} ${WARDS[ward].rung}: stat, please!`, tray(lab, ward));
       add(run, { kind: "lab_tube", ward, code, stat, note: "" });
       const due = "result_due" in taken ? hour(taken.result_due) : "";
-      add(run, { kind: "lab_ticket", ward, code, due, out: lab.out.length,
+      add(run, { kind: "lab_ticket", ward, code, due, out: outIn(lab, ward),
         lines: due ? [`Result ready at ${due}.`] : wrap(tell(result), 132).slice(0, 4) });
       arrive(run, frame);
     },

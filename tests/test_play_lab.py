@@ -265,3 +265,28 @@ def test_each_kind_of_test_goes_to_its_own_ward_and_comes_back_from_it(
     assert "fills in an IMAGING request." in said
     assert "The STUDY machine stops. A result is back!" in said
     assert "still out" not in said
+
+
+def test_slips_still_out_are_counted_under_the_ward_they_wait_in(
+    browser: Any, tmp_path: Path
+) -> None:
+    built = beats(
+        browser,
+        tmp_path,
+        [
+            order("A-1", "10:00", "10:20", "laboratory"),
+            order("B-2", "10:01", "10:40", "imaging"),
+            order("C-3", "10:02", "10:40", "clinical"),
+            wait("10:20", back("A-1", "Synthetic finding.")),
+            wait("10:40", back("B-2", "Synthetic picture.")),
+        ],
+    )
+
+    tickets = [beat for beat in built if beat["kind"] == "lab_ticket"]
+    assert [(ticket["ward"], ticket["out"]) for ticket in tickets] == [
+        ("laboratory", 1),
+        ("imaging", 1),
+        ("clinical", 1),
+    ]
+    trays = [(beat["sign"], beat["out"]) for beat in built if beat.get("over") == "lab"]
+    assert trays == [("TEST", 2), ("STUDY", 1)]
