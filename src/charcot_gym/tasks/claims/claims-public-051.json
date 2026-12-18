@@ -146,7 +146,7 @@
           ],
           "net": {
             "currency": "USD",
-            "value": 36.4
+            "value": 22.62
           },
           "productOrService": {
             "coding": [
@@ -163,7 +163,7 @@
           "servicedDate": "2024-11-16",
           "unitPrice": {
             "currency": "USD",
-            "value": 0.14
+            "value": 0.087
           }
         },
         {
@@ -224,7 +224,7 @@
           ],
           "net": {
             "currency": "USD",
-            "value": 1.76
+            "value": 0.672
           },
           "productOrService": {
             "coding": [
@@ -241,7 +241,7 @@
           "servicedDate": "2024-11-16",
           "unitPrice": {
             "currency": "USD",
-            "value": 0.22
+            "value": 0.084
           }
         }
       ],
@@ -255,7 +255,7 @@
       "status": "active",
       "total": {
         "currency": "USD",
-        "value": 43.95
+        "value": 29.082
       },
       "type": {
         "coding": [
@@ -858,5 +858,5 @@
     "healthplan_rules"
   ],
   "verifier": "claims",
-  "version": "1"
+  "version": "3"
 }

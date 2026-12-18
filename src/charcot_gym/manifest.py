@@ -13,6 +13,7 @@ from typing import NotRequired, TypedDict
 
 from charcot_gym.images import read_task_image
 from charcot_gym.task import Task, load_tasks
+from charcot_gym.world.parameters import bundled_parameter_sets
 
 
 class VersionManifest(TypedDict):
@@ -21,6 +22,7 @@ class VersionManifest(TypedDict):
     schema_version: int
     package_version: str
     task_set_hashes: dict[str, str]
+    parameter_set_hashes: dict[str, str]
     split_merkle_roots: NotRequired[dict[str, str]]
 
 
@@ -44,6 +46,9 @@ def build_manifest(tasks: Iterable[Task], tasks_dir: Path | None = None) -> Vers
         "package_version": version("charcot-gym"),
         "task_set_hashes": {
             split: _task_set_hash(tasks, tasks_dir) for split, tasks in by_split.items()
+        },
+        "parameter_set_hashes": {
+            parameters.pack: parameters.sha256() for parameters in bundled_parameter_sets()
         },
     }
     if any(task.asset_evidence for cohort in by_split.values() for task in cohort):
