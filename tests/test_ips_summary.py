@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 from collections import Counter
 from copy import deepcopy
+from html import unescape
 from typing import Any
 
 import pytest
@@ -562,3 +563,18 @@ def test_wrong_ips_adherence_dose_and_affirmed_allergy_still_fail() -> None:
         score = verify_mutation(task, mutation)
         assert [item.name for item in score.checks if not item.passed] == [check]
         assert score.value < 1.0
+
+
+def test_sources_are_readable_without_decoding_and_prompt_names_statement_status() -> None:
+    for task in ips_tasks()[::10]:
+        assert "`MedicationStatement` com `status` `recorded`" in task.prompt
+        sources = [
+            entry["resource"]
+            for entry in task.initial_state["entry"]
+            if entry["resource"]["resourceType"] == "DocumentReference"
+        ]
+        assert sources
+        for source in sources:
+            data = source["content"][0]["attachment"]["data"]
+            text = base64.b64decode(data).decode("utf-8")
+            assert unescape(source["text"]["div"]).endswith(f"<pre>{text}</pre></div>")
