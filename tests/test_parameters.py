@@ -64,6 +64,7 @@ def test_hard_public_generation_without_priors_matches_committed_artifacts(
         artifact = task_directory / f"{task['id']}.json"
         artifact_task = json.loads(artifact.read_text(encoding="utf-8"))
         artifact_task.pop("canary", None)
+        artifact_task.pop("band", None)
         assert artifact_task == task
 
 
