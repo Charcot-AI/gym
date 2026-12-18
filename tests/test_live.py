@@ -250,11 +250,12 @@ def run_dir(root: Path, model: str, episodes: list[tuple[str, bool | None]]) -> 
 
 
 def test_stamps_and_badges_count_only_verified_passes(tmp_path: Path) -> None:
-    tasks = load_tasks()
-    tier = [
-        t.id for t in tasks if (t.family, t.difficulty, t.split) == ("acute_care", "hard", "public")
+    first, second = "acute_care-hard-public-001", "acute_care-hard-public-002"
+    tasks = [
+        t
+        for t in load_tasks()
+        if (t.family, t.difficulty) != ("acute_care", "hard") or t.id in {first, second}
     ]
-    first, second = tier
     one = run_dir(tmp_path / "a", "model-a", [(first, True), (first, True), (second, True)])
     two = run_dir(tmp_path / "b", "model-a", [(second, None)])
     other = run_dir(tmp_path / "c", "model-b", [(first, False)])
