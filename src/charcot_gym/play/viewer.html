@@ -189,7 +189,8 @@ const RUNS = [];
 // "name" is its spot in the room, "handles(frame)" says whether it plays a frame, "play(run, frame, call)" adds the
 // beats, "screens" draws beats that fill the screen and "overlays" draws over the room, both keyed by beat kind
 // (an overlay is named by the "over" of a say beat). An optional "opens(run, frame)" plays what the case
-// starts with, the result of the first frame, and returns true when it did.
+// starts with, the result of the first frame, and returns true when it did. An optional "spot(run, frame)"
+// names the place a frame is played at, for a device that is used in more than one.
 const DEVICES = [], SCREENS = { letter: beat => letter(beat) }, OVERLAYS = {};
 // The game keeps its own pace, slower than the agent it shows: letters are typed, steps are walked and every
 // screen stays up long enough to be read. Each value is in milliseconds.
@@ -260,7 +261,7 @@ function pushFrame(run, frame) {
   const args = action.arguments && typeof action.arguments === "object" ? action.arguments : {};
   const asked = tell(Object.values(args)), named = action.name ?? action.type, tool = typeof named !== "string" || !named ? "act" : !action.name && named === "wait" ? "wait at the pc" : verb(named);
   const device = DEVICES.find(d => d.handles(frame));
-  const place = device && run.room.spots[device.name] ? device.name : "terminal";
+  const place = device?.spot?.(run, frame) ?? (device && run.room.spots[device.name] ? device.name : "terminal");
   walk(run, place); run.used[run.frames.length - 1] = place; turnTo(run, place, tool);
   if (result && typeof result === "object" && !Array.isArray(result) && result.error) {
     say(run, "", `${run.name} tried to ${tool}\u2026`); awaits(run); say(run, "", `It was refused: ${tell(result.error)}`);
