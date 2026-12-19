@@ -45,15 +45,31 @@ def request_authorization(
 
 
 def _healthplan_rules(_store: FHIRStore, arguments: Mapping[str, Any]) -> dict[str, Any]:
-    config = json.loads(
-        files("charcot_gym")
-        .joinpath("data", "families", "healthplans.json")
-        .read_text(encoding="utf-8")
-    )
+    families = files("charcot_gym").joinpath("data", "families")
+
+    def read(name: str) -> Any:
+        return json.loads(families.joinpath(name).read_text(encoding="utf-8"))
+
     healthplan_id = arguments["healthplan_id"]
-    for plan in config["plans"]:
-        if plan["healthplan_id"] == healthplan_id:
-            return {key: value for key, value in plan.items() if key != "hard_only"}
+    for plan in read("healthplans.json")["plans"]:
+        if plan["healthplan_id"] != healthplan_id:
+            continue
+        rules = {key: value for key, value in plan.items() if key != "hard_only"}
+        # Held-out scenario tasks bill codes that the shared plan catalog does not list.
+        heldout = read("heldout_scenario_data.json")
+        fees = heldout["claim_fee_schedule"].get(healthplan_id)
+        if fees:
+            claims = read("claims.json")
+            coverage: dict[str, list[str]] = {}
+            for scenario in heldout["scenarios"]:
+                code = claims["administrations"][scenario["id"]]["items"][0]["code"]
+                coverage.setdefault(code, []).extend(claims["scenario_diagnoses"][scenario["id"]])
+            rules["fee_schedule"] = {**plan["fee_schedule"], **fees}
+            rules["coverage_rules"] = {
+                **plan["coverage_rules"],
+                **{code: sorted(set(codes)) for code, codes in coverage.items()},
+            }
+        return rules
     raise ValueError(f"unknown healthplan_id: {healthplan_id}")
 
 

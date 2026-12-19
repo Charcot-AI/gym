@@ -7,7 +7,7 @@ import json
 from collections.abc import Callable, Iterable
 from copy import deepcopy
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -17,6 +17,9 @@ from charcot_gym.fhir_store import FHIRStore
 from charcot_gym.grading import GRADERS, Check, GraderRegistry, Score
 from charcot_gym.task import Task
 from charcot_gym.tools import CORE_TOOLS, ToolRegistry
+
+if TYPE_CHECKING:
+    from charcot_gym.env import StepResult
 
 
 class TrajectoryEntry(BaseModel):
@@ -86,6 +89,20 @@ class Trajectory:
                 raise ValueError(f"invalid trajectory line {line_number}") from error
         return cls(entries)
 
+    @classmethod
+    def from_recording(cls, content: str) -> Trajectory:
+        """Parse JSONL entries or a runner JSON artifact."""
+        try:
+            record = json.loads(content)
+        except json.JSONDecodeError:
+            return cls.from_jsonl(content)
+        if not isinstance(record, dict) or "trajectory" not in record:
+            return cls.from_jsonl(content)
+        entries = record["trajectory"]
+        if not isinstance(entries, list):
+            raise ValueError("runner trajectory must be an array")
+        return cls(TrajectoryEntry.model_validate(entry) for entry in entries)
+
     def actions(self) -> list[dict[str, Any]]:
         """Return detached action records for replay."""
         return [json.loads(json.dumps(entry.action)) for entry in self.entries]
@@ -106,11 +123,15 @@ def replay(  # noqa: PLR0913
     patient_port: Callable[[Task, FHIRStore], PatientStore] | None = None,
     access_policies: AccessPolicies | None = None,
     tasks_dir: Path | None = None,
+    on_step: Callable[[StepResult], None] | None = None,
 ) -> Score:
-    """Replay actions from a fresh reset and return the resulting score."""
-    from charcot_gym.env import ClinicalEnv  # noqa: PLC0415
+    """Replay actions from a fresh reset and return the resulting score.
 
-    recorded = Trajectory.from_jsonl(trajectory) if isinstance(trajectory, str) else trajectory
+    `on_step` receives the reset observation first, then the result of each replayed action.
+    """
+    from charcot_gym.env import ClinicalEnv, StepResult  # noqa: PLC0415
+
+    recorded = Trajectory.from_recording(trajectory) if isinstance(trajectory, str) else trajectory
     environment = ClinicalEnv(
         [task],
         graders=graders or GRADERS,
@@ -119,13 +140,17 @@ def replay(  # noqa: PLR0913
         access_policies=access_policies,
         tasks_dir=tasks_dir,
     )
-    environment.reset(task.id, seed=seed)
+    opening = environment.reset(task.id, seed=seed)
+    if on_step is not None:
+        on_step(StepResult(observation=opening, done=False, info={}))
     for entry, action in zip(recorded.entries, recorded.actions(), strict=True):
         if environment.done:
             if require_all_actions:
                 raise ValueError("trajectory contains actions after the episode ended")
             break
-        environment.step(_decode_action(action), assistant_turn=entry.assistant_turn)
+        result = environment.step(_decode_action(action), assistant_turn=entry.assistant_turn)
+        if on_step is not None:
+            on_step(result)
     if not environment.done:
         return Score(
             value=0.0,

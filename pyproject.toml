@@ -11,6 +11,7 @@ requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{ name = "Charcot AI" }]
 dependencies = [
+    "clinical-state>=0.2,<0.3",
     "fhir.resources==8.4.0",
     "httpx>=0.27",
     "pydantic>=2",
@@ -34,6 +35,9 @@ ehr-web = [
 ehr-web-vm = ["charcot-gym[ehr-web]", "e2b==2.67.1"]
 ehr-web-daytona = ["charcot-gym[ehr-web]", "daytona==2.11.0"]
 openenv = ["openenv-core==0.3.0"]
+epicl = ["epicl==0.1.0", "torch>=2.6"]
+chronos = ["chronos-forecasting==3.0.0", "torch>=2.7,<3"]
+timestral = ["timestral @ git+https://github.com/mistralai/timestral.git@a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff", "torch>=2.7,<3"]
 langchain = [
     "langchain==1.4.6",
     "langchain-core==1.9.4",
@@ -44,6 +48,16 @@ viz = ["matplotlib>=3.9"]
 
 [project.scripts]
 charcot-gym = "charcot_gym.cli:main"
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [dependency-groups]
 dev = [
@@ -66,12 +80,21 @@ include = [
     "src/charcot_gym/**/*.py",
     "src/charcot_gym/data/**/*.json",
     "src/charcot_gym/data/**/*.jsonl.gz",
+    "src/charcot_gym/tasks/care_panel/**/*",
     "src/charcot_gym/runner/*.json",
     "src/charcot_gym/tasks/**/*.json",
     "src/charcot_gym/tasks/**/*.png",
     "src/charcot_gym/assets/fonts/*",
+    "src/charcot_gym/play/ASSETS.md",
+    "src/charcot_gym/play/art/*.png",
+    "src/charcot_gym/play/devices/*.js",
+    "src/charcot_gym/play/scenes/*.json",
+    "src/charcot_gym/play/viewer.html",
 ]
 exclude = ["private/**", "internal/**"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.ruff]
 target-version = "py311"
@@ -110,7 +133,7 @@ module = "openenv.*"
 follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
-module = ["e2b.*", "daytona.*"]
+module = ["csp.*", "e2b.*", "daytona.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
