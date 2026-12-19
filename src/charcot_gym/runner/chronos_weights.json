@@ -1,0 +1,37 @@
+{
+  "tiny": {
+    "revision": "2e83f1493447bff4ff28c9e810298afca3d52273",
+    "files": {
+      "config.json": "987951c221b210544209b1a5bf35dd7406f5eb5923d92a796c1667fcd9e383d5",
+      "model.safetensors": "cb2bcc4c3fdd82bf1a76c19f1265c2eea42eb0639f010239e5f35bd9417ed582"
+    }
+  },
+  "mini": {
+    "revision": "5cb6b99d5bc3d8c2817dd54045e683835aba4746",
+    "files": {
+      "config.json": "3cef5aa4c2a8621292c12b2918b43a817a303efca30af38859726c4245a7b014",
+      "model.safetensors": "dc42c2b3f18cfac3838af76fc325a54a88ddf44b170268a80f719b133504ca4c"
+    }
+  },
+  "small": {
+    "revision": "807c03969daac1d7048aa2af2b7dadcee11d4747",
+    "files": {
+      "config.json": "a250272645e33769f07cd73f9c4abd369c95abad4f6dc07f1481bf0f6ea8dd5b",
+      "model.safetensors": "db823149c223b1c164acac77a93ad1878589a5ba95d89d74ca56c6f2e97dd6d4"
+    }
+  },
+  "base": {
+    "revision": "82143e8cca0640097599f53020829e66423e1f20",
+    "files": {
+      "config.json": "1ddbfda3e4cdd21e7c00868d15e23a2d4ae7ec2c6afef832cd487518b246322b",
+      "model.safetensors": "ff8ec0605f8fa6114fa8b9a379a016babb547c7dada91c007ac9bea7643a8ccc"
+    }
+  },
+  "large": {
+    "revision": "7145d9f8c5e26d06b13dd03a26cb3276e22be9f6",
+    "files": {
+      "config.json": "5fab5218412fe4c3bc729e439eac351f3d587a855cd0f614411a0b990f59a818",
+      "model.safetensors": "a99ca9fd8fa07d3ad629a41cd4b462db98ba8142e3514820bb35621f3c1a580a"
+    }
+  }
+}
