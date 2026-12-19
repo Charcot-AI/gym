@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Aggregate forecast results",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "split", "status", "rows"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "split": {"enum": ["synthetic", "retrospective"]},
+    "status": {"enum": ["available", "pending"]},
+    "rows": {"type": "array", "items": {"$ref": "#/$defs/row"}}
+  },
+  "if": {"properties": {"status": {"const": "pending"}}},
+  "then": {"properties": {"rows": {"maxItems": 0}}},
+  "else": {"properties": {"rows": {"minItems": 1}}},
+  "$defs": {
+    "label": {"type": "string", "pattern": "\\S"},
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "target", "population", "status", "metrics"],
+      "properties": {
+        "model": {"$ref": "#/$defs/label"},
+        "target": {"$ref": "#/$defs/label"},
+        "population": {"$ref": "#/$defs/label"},
+        "status": {"enum": ["complete", "partial"]},
+        "metrics": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "#/$defs/label"},
+          "additionalProperties": {"$ref": "#/$defs/estimate"}
+        }
+      }
+    },
+    "estimate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "n", "interval"],
+      "properties": {
+        "value": {"type": ["number", "null"]},
+        "n": {"type": ["integer", "null"], "minimum": 0},
+        "interval": {
+          "type": ["array", "null"],
+          "items": {"type": "number"},
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "if": {"properties": {"value": {"type": "null"}}},
+      "then": {"properties": {"interval": {"type": "null"}}},
+      "else": {"properties": {"n": {"minimum": 1}}}
+    }
+  }
+}

@@ -9,7 +9,12 @@ from datetime import date
 from typing import Any
 
 
-def _rules_text(plan: dict[str, Any], fee_rows: dict[str, list[dict[str, Any]]]) -> str:
+def _rules_text(
+    plan: dict[str, Any],
+    fee_rows: dict[str, list[dict[str, Any]]],
+    *,
+    appeal_days: int | None = None,
+) -> str:
     lines = [f"Healthplan rules for {plan['name']}."]
     required = plan.get("prior_auth_required", [])
     if required:
@@ -29,6 +34,11 @@ def _rules_text(plan: dict[str, Any], fee_rows: dict[str, list[dict[str, Any]]])
         lines.append(
             f"{code} fee schedule: {rows[0]['start']}={rows[0]['price']}; "
             f"{rows[1]['start']} onward={rows[1]['price']}."
+        )
+    if appeal_days is not None:
+        lines.append(
+            f"Appeal filing window (appeal_filing_days): {appeal_days} days from the "
+            "ClaimResponse created date."
         )
     return "\n".join(lines)
 

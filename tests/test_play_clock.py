@@ -99,7 +99,7 @@ def test_wait_tells_the_new_time_what_arrived_and_what_is_due(
 
     # The minutes asked for are shown before the time that came back.
     assert lines.index("+44 min") < lines.index("OCT 12 09:56 +44 min Due 10:30 potassium")
-    assert "The LAB tube rattles. A result is back!" in lines
+    assert "The tube rattles. A result is back!" in lines
     assert "Potassium 6.4." in lines
     # A result that was due before the clock's time is not announced again.
     assert "OCT 12 10:56 +60 min" in lines
