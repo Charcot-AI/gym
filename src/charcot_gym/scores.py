@@ -1605,6 +1605,454 @@ _register(
     )
 )
 
+TRIGLYCERIDES_MG_DL_PER_MMOL_L = 88.57
+BILIRUBIN_UMOL_PER_MG_DL = 17.104
+UREA = _number(
+    "urea_mmol_l",
+    "mmol/L",
+    "Serum urea; urea nitrogen in mg/dL converts with the factor",
+    conversions=(("mg/dL", 1 / BUN_MG_DL_PER_UREA_MMOL_L),),
+)
+BMI_INPUT = _number("bmi", "kg/m2", "Body mass index")
+STOP_BANG_FLAGS = {"snoring": 1, "tiredness": 1, "observed_apnea": 1, "hypertension": 1}
+STOP_BANG_DESCRIPTIONS = {
+    "snoring": "Loud snoring",
+    "tiredness": "Daytime tiredness or sleepiness",
+    "observed_apnea": "Observed pauses in breathing during sleep",
+    "hypertension": "Treated or diagnosed high blood pressure",
+}
+ALVARADO_FLAGS = {
+    "migration_of_pain": 1,
+    "anorexia": 1,
+    "nausea_or_vomiting": 1,
+    "right_lower_quadrant_tenderness": 2,
+    "rebound_tenderness": 1,
+}
+ALVARADO_DESCRIPTIONS = {
+    "migration_of_pain": "Migration of pain to the right lower quadrant",
+    "anorexia": "Anorexia",
+    "nausea_or_vomiting": "Nausea or vomiting",
+    "right_lower_quadrant_tenderness": "Tenderness in the right lower quadrant",
+    "rebound_tenderness": "Rebound pain",
+}
+BLATCHFORD_FLAGS = {"melena": 1, "syncope": 2, "hepatic_disease": 2, "cardiac_failure": 2}
+BLATCHFORD_DESCRIPTIONS = {
+    "melena": "Presentation with melena",
+    "syncope": "Presentation with syncope",
+    "hepatic_disease": "Known or clinical hepatic disease",
+    "cardiac_failure": "Known or clinical cardiac failure",
+}
+
+
+def _crb_65(i: Mapping[str, Any]) -> float:
+    return float(
+        bool(i["confusion"])
+        + (i["respiratory_rate"] >= 30)
+        + (i["systolic_bp"] < 90 or i["diastolic_bp"] <= 60)
+        + (i["age"] >= 65)
+    )
+
+
+def _ibw_devine(i: Mapping[str, Any]) -> float:
+    return float((50.0 if i["sex"] == "male" else 45.5) + 2.3 * (i["height_in"] - 60))
+
+
+def _stop_bang(i: Mapping[str, Any]) -> float:
+    return float(
+        _sum_flags(i, STOP_BANG_FLAGS)
+        + (i["bmi"] > 35)
+        + (i["age"] > 50)
+        + (i["neck_circumference_cm"] > 40)
+        + (i["sex"] == "male")
+    )
+
+
+def _alvarado(i: Mapping[str, Any]) -> float:
+    return float(
+        _sum_flags(i, ALVARADO_FLAGS)
+        + (i["temperature_c"] >= 37.3)
+        + 2 * (i["leukocytes"] > 10)
+        + (i["neutrophil_percent"] > 75)
+    )
+
+
+def _nafld_fibrosis(i: Mapping[str, Any]) -> float:
+    return float(
+        -1.675
+        + 0.037 * i["age"]
+        + 0.094 * i["bmi"]
+        + 1.13 * bool(i["impaired_fasting_glucose_or_diabetes"])
+        + 0.99 * i["ast"] / i["alt"]
+        - 0.013 * i["platelets"]
+        - 0.66 * i["albumin_g_dl"]
+    )
+
+
+def _nafld_band(value: float, _: Mapping[str, Any]) -> str:
+    return "low" if value < -1.455 else "high" if value > 0.676 else "indeterminate"
+
+
+def _albi(i: Mapping[str, Any]) -> float:
+    return float(0.66 * math.log10(i["bilirubin_umol_l"]) - 0.085 * i["albumin_g_l"])
+
+
+def _glasgow_blatchford(i: Mapping[str, Any]) -> float:
+    urea, hemoglobin, systolic = i["urea_mmol_l"], i["hemoglobin_g_dl"], i["systolic_bp"]
+    urea_points = 6 if urea >= 25 else 4 if urea >= 10 else 3 if urea >= 8 else 2 * (urea >= 6.5)
+    if i["sex"] == "male":
+        anemia = 6 if hemoglobin < 10 else 3 if hemoglobin < 12 else int(hemoglobin < 13)
+    else:
+        anemia = 6 if hemoglobin < 10 else int(hemoglobin < 12)
+    pressure = 3 if systolic < 90 else 2 if systolic < 100 else int(systolic < 110)
+    return float(
+        urea_points + anemia + pressure + (i["heart_rate"] >= 100) + _sum_flags(i, BLATCHFORD_FLAGS)
+    )
+
+
+_register(
+    ClinicalScore(
+        id="ldl_friedewald",
+        name="LDL cholesterol (Friedewald)",
+        description=(
+            "Total cholesterol minus HDL cholesterol minus triglycerides divided by 5; "
+            "not valid when triglycerides exceed 400 mg/dL."
+        ),
+        citation=(
+            "Friedewald WT, et al. Estimation of the concentration of low-density lipoprotein "
+            "cholesterol in plasma, without use of the preparative ultracentrifuge. Clin Chem. "
+            "1972;18:499-502."
+        ),
+        fields=(
+            TOTAL_CHOLESTEROL,
+            HDL_CHOLESTEROL,
+            ScoreField(
+                "triglycerides_mg_dl",
+                "number",
+                "Fasting triglycerides",
+                unit="mg/dL",
+                minimum=0,
+                maximum=400,
+                conversions=(("mmol/L", TRIGLYCERIDES_MG_DL_PER_MMOL_L),),
+            ),
+        ),
+        compute=lambda i: float(
+            i["total_cholesterol_mg_dl"] - i["hdl_mg_dl"] - i["triglycerides_mg_dl"] / 5
+        ),
+        units="mg/dL",
+        code_system=LOINC_SYSTEM,
+        code="13457-7",
+        display="Cholesterol in LDL [Mass/volume] in Serum or Plasma by calculation",
+        tolerance=1,
+    )
+)
+_register(
+    ClinicalScore(
+        id="shock_index",
+        name="Shock index",
+        description="Heart rate divided by systolic blood pressure.",
+        citation=(
+            "Allgower M, Burri C. Schockindex. Dtsch Med Wochenschr. 1967;92:1947-1950. "
+            "doi:10.1055/s-0028-1106070."
+        ),
+        fields=(HEART_RATE, SYSTOLIC),
+        compute=lambda i: float(i["heart_rate"] / i["systolic_bp"]),
+        units="{ratio}",
+        code_system=SCORE_SYSTEM,
+        code="shock_index",
+        display="Shock index",
+        tolerance=0.01,
+        precision=2,
+    )
+)
+_register(
+    ClinicalScore(
+        id="ibw_devine",
+        name="Ideal body weight (Devine)",
+        description=(
+            "50 kg for men or 45.5 kg for women plus 2.3 kg per inch of height over 5 feet."
+        ),
+        citation="Devine BJ. Gentamicin therapy. Drug Intell Clin Pharm. 1974;8:650-655.",
+        fields=(
+            SEX,
+            ScoreField(
+                "height_in",
+                "number",
+                "Body height, at least 60 inches",
+                unit="[in_i]",
+                minimum=60,
+                conversions=(("cm", 1 / 2.54),),
+            ),
+        ),
+        compute=_ibw_devine,
+        units="kg",
+        code_system=SCORE_SYSTEM,
+        code="ibw_devine",
+        display="Ideal body weight by the Devine formula",
+        tolerance=0.1,
+        precision=1,
+    )
+)
+_register(
+    ClinicalScore(
+        id="crb_65",
+        name="CRB-65",
+        description="Community-acquired pneumonia severity points without a urea result.",
+        citation=(
+            "Lim WS, et al. Defining community acquired pneumonia severity on presentation "
+            "to hospital: an international derivation and validation study. Thorax. "
+            "2003;58:377-382. doi:10.1136/thorax.58.5.377."
+        ),
+        fields=(
+            _flag("confusion", "New mental confusion"),
+            RESPIRATORY_RATE,
+            SYSTOLIC,
+            DIASTOLIC,
+            AGE,
+        ),
+        compute=_crb_65,
+        units=None,
+        code_system=SCORE_SYSTEM,
+        code="crb_65",
+        display="CRB-65 score",
+        tolerance=0,
+        band=_points_band(((0, "low"), (2, "intermediate")), "high"),
+    )
+)
+_register(
+    ClinicalScore(
+        id="phq_2",
+        name="PHQ-2",
+        description="Sum of the first two PHQ-9 items; three or more is a positive screen.",
+        citation=(
+            "Kroenke K, et al. The Patient Health Questionnaire-2: validity of a two-item "
+            "depression screener. Med Care. 2003;41:1284-1292. "
+            "doi:10.1097/01.MLR.0000093487.78664.3C."
+        ),
+        fields=_items("item_", 2, 3, "PHQ-2"),
+        compute=_total("item_", 2),
+        units=None,
+        code_system=SCORE_SYSTEM,
+        code="phq_2",
+        display="PHQ-2 total score",
+        tolerance=0,
+        band=_points_band(((2, "negative"),), "positive"),
+        questionnaire="https://charcot.ai/fhir/Questionnaire/phq-2",
+    )
+)
+_register(
+    ClinicalScore(
+        id="gad_2",
+        name="GAD-2",
+        description="Sum of the first two GAD-7 items; three or more is a positive screen.",
+        citation=(
+            "Kroenke K, et al. Anxiety disorders in primary care: prevalence, impairment, "
+            "comorbidity, and detection. Ann Intern Med. 2007;146:317-325. "
+            "doi:10.7326/0003-4819-146-5-200703060-00004."
+        ),
+        fields=_items("item_", 2, 3, "GAD-2"),
+        compute=_total("item_", 2),
+        units=None,
+        code_system=SCORE_SYSTEM,
+        code="gad_2",
+        display="GAD-2 total score",
+        tolerance=0,
+        band=_points_band(((2, "negative"),), "positive"),
+        questionnaire="https://charcot.ai/fhir/Questionnaire/gad-2",
+    )
+)
+_register(
+    ClinicalScore(
+        id="stop_bang",
+        name="STOP-Bang",
+        description=(
+            "Obstructive sleep apnea screen: snoring, tiredness, observed apnea, high blood "
+            "pressure, BMI above 35, age above 50, neck above 40 cm and male sex."
+        ),
+        citation=(
+            "Chung F, et al. STOP questionnaire: a tool to screen patients for obstructive "
+            "sleep apnea. Anesthesiology. 2008;108:812-821. "
+            "doi:10.1097/ALN.0b013e31816d83e4. Risk groups: Chung F, et al. High STOP-Bang "
+            "score indicates a high probability of obstructive sleep apnoea. Br J Anaesth. "
+            "2012;108:768-775. doi:10.1093/bja/aes022."
+        ),
+        fields=(
+            *_flags(STOP_BANG_FLAGS, STOP_BANG_DESCRIPTIONS),
+            BMI_INPUT,
+            AGE,
+            _number(
+                "neck_circumference_cm",
+                "cm",
+                "Neck circumference",
+                conversions=(("[in_i]", 2.54),),
+            ),
+            SEX,
+        ),
+        compute=_stop_bang,
+        units=None,
+        code_system=SCORE_SYSTEM,
+        code="stop_bang",
+        display="STOP-Bang score",
+        tolerance=0,
+        band=_points_band(((2, "low"),), "high"),
+    )
+)
+_register(
+    ClinicalScore(
+        id="alvarado",
+        name="Alvarado score",
+        description=(
+            "Acute appendicitis points from symptoms, signs, temperature of 37.3 C or more, "
+            "leukocytes above 10 x10*9/L and neutrophils above 75%."
+        ),
+        citation=(
+            "Alvarado A. A practical score for the early diagnosis of acute appendicitis. "
+            "Ann Emerg Med. 1986;15:557-564. doi:10.1016/S0196-0644(86)80993-3."
+        ),
+        fields=(
+            *_flags(ALVARADO_FLAGS, ALVARADO_DESCRIPTIONS),
+            _number("temperature_c", "Cel", "Body temperature; from Fahrenheit subtract 32, x 5/9"),
+            _number("leukocytes", "10*9/L", "Leukocyte count", conversions=(("10*3/uL", 1.0),)),
+            _number("neutrophil_percent", "%", "Neutrophils as a percentage of leukocytes"),
+        ),
+        compute=_alvarado,
+        units=None,
+        code_system=SCORE_SYSTEM,
+        code="alvarado",
+        display="Alvarado score",
+        tolerance=0,
+        band=_points_band(((4, "unlikely"), (6, "compatible"), (8, "probable")), "very_probable"),
+    )
+)
+_register(
+    ClinicalScore(
+        id="nafld_fibrosis",
+        name="NAFLD fibrosis score",
+        description=(
+            "Advanced fibrosis estimate from age, BMI, hyperglycemia, AST/ALT ratio, platelets "
+            "and albumin; below -1.455 is low and above 0.676 is high."
+        ),
+        citation=(
+            "Angulo P, et al. The NAFLD fibrosis score: a noninvasive system that identifies "
+            "liver fibrosis in patients with NAFLD. Hepatology. 2007;45:846-854. "
+            "doi:10.1002/hep.21496."
+        ),
+        fields=(
+            AGE,
+            BMI_INPUT,
+            _flag("impaired_fasting_glucose_or_diabetes", "Impaired fasting glucose or diabetes"),
+            AST,
+            ALT,
+            PLATELETS,
+            ALBUMIN,
+        ),
+        compute=_nafld_fibrosis,
+        units=None,
+        code_system=SCORE_SYSTEM,
+        code="nafld_fibrosis",
+        display="NAFLD fibrosis score",
+        tolerance=0.01,
+        precision=2,
+        band=_nafld_band,
+    )
+)
+_register(
+    ClinicalScore(
+        id="albi",
+        name="ALBI score",
+        description=(
+            "Albumin-bilirubin liver function score; -2.60 or less is grade 1 and above "
+            "-1.39 is grade 3."
+        ),
+        citation=(
+            "Johnson PJ, et al. Assessment of liver function in patients with hepatocellular "
+            "carcinoma: a new evidence-based approach - the ALBI grade. J Clin Oncol. "
+            "2015;33:550-558. doi:10.1200/JCO.2014.57.9151."
+        ),
+        fields=(
+            _number(
+                "bilirubin_umol_l",
+                "umol/L",
+                "Total serum bilirubin",
+                conversions=(("mg/dL", BILIRUBIN_UMOL_PER_MG_DL),),
+            ),
+            _number("albumin_g_l", "g/L", "Serum albumin", conversions=(("g/dL", 10.0),)),
+        ),
+        compute=_albi,
+        units=None,
+        code_system=SCORE_SYSTEM,
+        code="albi",
+        display="ALBI score",
+        tolerance=0.01,
+        precision=2,
+        band=_points_band(((-2.60, "grade_1"), (-1.39, "grade_2")), "grade_3"),
+    )
+)
+_register(
+    ClinicalScore(
+        id="glasgow_blatchford",
+        name="Glasgow-Blatchford score",
+        description=(
+            "Upper gastrointestinal bleeding risk points from urea, hemoglobin, systolic "
+            "pressure, pulse, melena, syncope, hepatic disease and cardiac failure."
+        ),
+        citation=(
+            "Blatchford O, et al. A risk score to predict need for treatment for "
+            "upper-gastrointestinal haemorrhage. Lancet. 2000;356:1318-1321. "
+            "doi:10.1016/S0140-6736(00)02816-6."
+        ),
+        fields=(
+            UREA,
+            _number("hemoglobin_g_dl", "g/dL", "Hemoglobin", conversions=(("g/L", 0.1),)),
+            SEX,
+            SYSTOLIC,
+            HEART_RATE,
+            *_flags(BLATCHFORD_FLAGS, BLATCHFORD_DESCRIPTIONS),
+        ),
+        compute=_glasgow_blatchford,
+        units=None,
+        code_system=SCORE_SYSTEM,
+        code="glasgow_blatchford",
+        display="Glasgow-Blatchford score",
+        tolerance=0,
+    )
+)
+_register(
+    ClinicalScore(
+        id="maddrey_df",
+        name="Maddrey discriminant function",
+        description=(
+            "Alcoholic hepatitis severity: 4.6 times the prothrombin time prolongation over "
+            "control plus bilirubin in mg/dL; above 32 is severe."
+        ),
+        citation=(
+            "Carithers RL Jr, et al. Methylprednisolone therapy in patients with severe "
+            "alcoholic hepatitis. Ann Intern Med. 1989;110:685-690. "
+            "doi:10.7326/0003-4819-110-9-685. Original function: Maddrey WC, et al. "
+            "Gastroenterology. 1978;75:193-199."
+        ),
+        fields=(
+            _number("prothrombin_time_s", "s", "Patient prothrombin time"),
+            _number("control_prothrombin_time_s", "s", "Laboratory control prothrombin time"),
+            _number(
+                "bilirubin_mg_dl",
+                "mg/dL",
+                "Total serum bilirubin",
+                conversions=(("umol/L", 1 / BILIRUBIN_UMOL_PER_MG_DL),),
+            ),
+        ),
+        compute=lambda i: float(
+            4.6 * (i["prothrombin_time_s"] - i["control_prothrombin_time_s"]) + i["bilirubin_mg_dl"]
+        ),
+        units=None,
+        code_system=SCORE_SYSTEM,
+        code="maddrey_df",
+        display="Maddrey discriminant function",
+        tolerance=0.1,
+        precision=1,
+        band=lambda value, _: "severe" if value > 32 else "not_severe",
+    )
+)
+
 
 def score_spec(score_id: str) -> dict[str, Any]:
     """Return the fields and metadata of one score."""
