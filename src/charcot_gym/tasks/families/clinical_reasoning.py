@@ -171,6 +171,8 @@ def script_errors(script: Mapping[str, Any]) -> list[str]:
     for item in _evidence(script):
         if set(item["likelihood"]) != set(codes):
             errors.append(f"{item['key']}: likelihood must cover every hypothesis")
+    keys = [item["key"] for item in _evidence(script)]
+    errors.extend(f"{key}: duplicate key" for key in sorted(set(keys)) if keys.count(key) > 1)
     pivots = [item for item in script["findings"] if item.get("pivot")]
     if not pivots:
         errors.append("no pivot findings")
@@ -265,11 +267,10 @@ def generate_clinical_reasoning_tasks(  # noqa: PLR0913
     fingerprint is excluded or already generated in this batch is redrawn deterministically.
     """
     library = load_illness_scripts()
-    chosen = (
-        [script_by_id(script_id) for script_id in scripts]
-        if scripts is not None
-        else list(library["scripts"])
-    )
+    chosen = [
+        script_by_id(script_id)
+        for script_id in (scripts if scripts is not None else _base_script_ids(library))
+    ]
     if not chosen:
         raise ValueError("no illness scripts selected")
     taken = set(exclude_fingerprints or ())
@@ -301,24 +302,52 @@ def generate_clinical_reasoning_tasks(  # noqa: PLR0913
     return [with_variant_group(task) for task in tasks]
 
 
+def _base_script_ids(library: Mapping[str, Any]) -> list[str]:
+    """Return the scripts every split cycles through by default.
+
+    Expansion scripts stay out of the default cycle so that adding them never moves an existing
+    public or private case to another script.
+    """
+    expansion = set(library["public"]["expansion"]["scripts"])
+    return [script["id"] for script in library["scripts"] if script["id"] not in expansion]
+
+
 def public_clinical_reasoning_tasks() -> list[dict[str, Any]]:
     """Return the generated public split; the hand-written fixture keeps index 001."""
     public = load_illness_scripts()["public"]
-    return generate_clinical_reasoning_tasks(
-        int(public["seed"]), int(public["count"]), split="public", start_index=2
+    seed = int(public["seed"])
+    base = generate_clinical_reasoning_tasks(
+        seed, int(public["count"]), split="public", start_index=2
     )
+    expansion = generate_clinical_reasoning_tasks(
+        seed,
+        int(public["expansion"]["count"]),
+        split="public",
+        start_index=2 + len(base),
+        scripts=public["expansion"]["scripts"],
+        exclude_fingerprints=frozenset(case_fingerprint(task) for task in base),
+    )
+    return base + expansion
 
 
 def public_clinical_reasoning_hard_tasks() -> list[dict[str, Any]]:
     """Generate the public cases that require additional evidence and reassessment."""
     library = load_illness_scripts()
-    standard = frozenset(case_fingerprint(task) for task in public_clinical_reasoning_tasks())
-    return generate_clinical_reasoning_tasks(
-        int(library["public"]["seed"]) + 1,
-        len(library["scripts"]),
-        exclude_fingerprints=standard,
+    seed = int(library["public"]["seed"]) + 1
+    taken = frozenset(case_fingerprint(task) for task in public_clinical_reasoning_tasks())
+    base = generate_clinical_reasoning_tasks(
+        seed, len(_base_script_ids(library)), exclude_fingerprints=taken, hard=True
+    )
+    scripts = library["public"]["expansion"]["scripts"]
+    expansion = generate_clinical_reasoning_tasks(
+        seed,
+        len(scripts),
+        start_index=1 + len(base),
+        scripts=scripts,
+        exclude_fingerprints=taken | {case_fingerprint(task) for task in base},
         hard=True,
     )
+    return base + expansion
 
 
 def _task(  # noqa: PLR0913

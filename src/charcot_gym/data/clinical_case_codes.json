@@ -341,6 +341,11 @@
   },
   {
     "system": "http://loinc.org",
+    "code": "36134-5",
+    "display": "MR Abdomen W contrast IV"
+  },
+  {
+    "system": "http://loinc.org",
     "code": "24558-9",
     "display": "US Abdomen"
   },
@@ -628,5 +633,585 @@
     "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets",
     "code": "G0403",
     "display": "Electrocardiogram, routine 12-lead, with interpretation and report"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "A04.72",
+    "display": "Enterocolitis due to Clostridium difficile, not specified as recurrent"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "A09",
+    "display": "Infectious gastroenteritis and colitis, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "A69.20",
+    "display": "Lyme disease, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "B34.9",
+    "display": "Viral infection, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "B35.4",
+    "display": "Tinea corporis"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "C15.9",
+    "display": "Malignant neoplasm of esophagus, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "C56.9",
+    "display": "Malignant neoplasm of unspecified ovary"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "C67.9",
+    "display": "Malignant neoplasm of bladder, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "C92.00",
+    "display": "Acute myeloblastic leukemia, not having achieved remission"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "D59.10",
+    "display": "Autoimmune hemolytic anemia, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "E10.10",
+    "display": "Type 1 diabetes mellitus with ketoacidosis without coma"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "E16.2",
+    "display": "Hypoglycemia, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "E27.1",
+    "display": "Primary adrenocortical insufficiency"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "E83.110",
+    "display": "Hereditary hemochromatosis"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "G00.9",
+    "display": "Bacterial meningitis, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "G40.909",
+    "display": "Epilepsy, unspecified, not intractable, without status epilepticus"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "G43.909",
+    "display": "Migraine, unspecified, not intractable, without status migrainosus"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "G47.33",
+    "display": "Obstructive sleep apnea (adult) (pediatric)"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "G61.0",
+    "display": "Guillain-Barre syndrome"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "G83.4",
+    "display": "Cauda equina syndrome"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "I20.9",
+    "display": "Angina pectoris, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "I30.9",
+    "display": "Acute pericarditis, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "I33.0",
+    "display": "Acute and subacute infective endocarditis"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "I35.0",
+    "display": "Nonrheumatic aortic (valve) stenosis"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "I44.2",
+    "display": "Atrioventricular block, complete"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "I60.9",
+    "display": "Nontraumatic subarachnoid hemorrhage, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "I71.00",
+    "display": "Dissection of unspecified site of aorta"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "I82.409",
+    "display": "Acute embolism and thrombosis of unspecified deep veins of unspecified lower extremity"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "I95.1",
+    "display": "Orthostatic hypotension"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "J02.0",
+    "display": "Streptococcal pharyngitis"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "J02.9",
+    "display": "Acute pharyngitis, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "J11.1",
+    "display": "Influenza due to unidentified influenza virus with other respiratory manifestations"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "J45.909",
+    "display": "Unspecified asthma, uncomplicated"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "J93.11",
+    "display": "Primary spontaneous pneumothorax"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "K22.2",
+    "display": "Esophageal obstruction"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "K35.80",
+    "display": "Unspecified acute appendicitis"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "K50.90",
+    "display": "Crohn's disease, unspecified, without complications"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "K57.32",
+    "display": "Diverticulitis of large intestine without perforation or abscess without bleeding"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "K59.00",
+    "display": "Constipation, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "K74.60",
+    "display": "Unspecified cirrhosis of liver"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "K76.0",
+    "display": "Fatty (change of) liver, not elsewhere classified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "K81.0",
+    "display": "Acute cholecystitis"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "K85.90",
+    "display": "Acute pancreatitis without necrosis or infection, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "L03.119",
+    "display": "Cellulitis of unspecified part of limb"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "M19.90",
+    "display": "Unspecified osteoarthritis, unspecified site"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "M32.9",
+    "display": "Systemic lupus erythematosus, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "M45.9",
+    "display": "Ankylosing spondylitis of unspecified sites in spine"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "M54.16",
+    "display": "Radiculopathy, lumbar region"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "M71.20",
+    "display": "Synovial cyst of popliteal space [Baker], unspecified knee"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "M79.7",
+    "display": "Fibromyalgia"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "M83.9",
+    "display": "Adult osteomalacia, unspecified"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "M94.0",
+    "display": "Chondrocostal junction syndrome [Tietze]"
+  },
+  {
+    "system": "http://hl7.org/fhir/sid/icd-10-cm",
+    "code": "O00.90",
+    "display": "Unspecified ectopic pregnancy without intrauterine pregnancy"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "2143-6",
+    "display": "Cortisol [Mass/volume] in Serum or Plasma",
+    "unit": "ug/dL",
+    "reference_range": {
+      "min": 5,
+      "max": 25
+    },
+    "precision": 1,
+    "physiologic_range": {
+      "min": 0.1,
+      "max": 80
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "1963-8",
+    "display": "Bicarbonate [Moles/volume] in Serum or Plasma",
+    "unit": "mmol/L",
+    "reference_range": {
+      "min": 22,
+      "max": 29
+    },
+    "precision": 0,
+    "physiologic_range": {
+      "min": 2,
+      "max": 50
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "6873-4",
+    "display": "Beta hydroxybutyrate [Moles/volume] in Serum or Plasma",
+    "unit": "mmol/L",
+    "reference_range": {
+      "min": 0.0,
+      "max": 0.4
+    },
+    "precision": 1,
+    "physiologic_range": {
+      "min": 0.1,
+      "max": 15
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "3040-3",
+    "display": "Lipase [Enzymatic activity/volume] in Serum or Plasma",
+    "unit": "U/L",
+    "reference_range": {
+      "min": 13,
+      "max": 60
+    },
+    "precision": 0,
+    "physiologic_range": {
+      "min": 1,
+      "max": 20000
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "2502-3",
+    "display": "Iron saturation [Mass Fraction] in Serum or Plasma",
+    "unit": "%",
+    "reference_range": {
+      "min": 20,
+      "max": 50
+    },
+    "precision": 0,
+    "physiologic_range": {
+      "min": 1,
+      "max": 100
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "2157-6",
+    "display": "Creatine kinase [Enzymatic activity/volume] in Serum or Plasma",
+    "unit": "U/L",
+    "reference_range": {
+      "min": 30,
+      "max": 200
+    },
+    "precision": 0,
+    "physiologic_range": {
+      "min": 5,
+      "max": 100000
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "11572-5",
+    "display": "Rheumatoid factor [Units/volume] in Serum or Plasma",
+    "unit": "[IU]/mL",
+    "reference_range": {
+      "min": 0,
+      "max": 14
+    },
+    "precision": 0,
+    "physiologic_range": {
+      "min": 1,
+      "max": 2000
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "32218-0",
+    "display": "Cyclic citrullinated peptide Ab [Units/volume] in Serum by Immunoassay",
+    "unit": "U/mL",
+    "reference_range": {
+      "min": 0,
+      "max": 19
+    },
+    "precision": 0,
+    "physiologic_range": {
+      "min": 1,
+      "max": 1000
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "5130-0",
+    "display": "DNA double strand Ab [Units/volume] in Serum",
+    "unit": "[IU]/mL",
+    "reference_range": {
+      "min": 0,
+      "max": 29
+    },
+    "precision": 0,
+    "physiologic_range": {
+      "min": 1,
+      "max": 2000
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "4485-9",
+    "display": "Complement C3 [Mass/volume] in Serum or Plasma",
+    "unit": "mg/dL",
+    "reference_range": {
+      "min": 90,
+      "max": 180
+    },
+    "precision": 0,
+    "physiologic_range": {
+      "min": 5,
+      "max": 400
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "2890-2",
+    "display": "Protein/Creatinine [Mass Ratio] in Urine",
+    "unit": "mg/g",
+    "reference_range": {
+      "min": 0,
+      "max": 200
+    },
+    "precision": 0,
+    "physiologic_range": {
+      "min": 1,
+      "max": 30000
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "38445-3",
+    "display": "Calprotectin [Mass/mass] in Stool",
+    "unit": "ug/g",
+    "reference_range": {
+      "min": 0,
+      "max": 50
+    },
+    "precision": 0,
+    "physiologic_range": {
+      "min": 1,
+      "max": 6000
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "10334-1",
+    "display": "Cancer Ag 125 [Units/volume] in Serum or Plasma",
+    "unit": "U/mL",
+    "reference_range": {
+      "min": 0,
+      "max": 35
+    },
+    "precision": 0,
+    "physiologic_range": {
+      "min": 1,
+      "max": 10000
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "17849-1",
+    "display": "Reticulocytes/Erythrocytes in Blood by Automated count",
+    "unit": "%",
+    "reference_range": {
+      "min": 0.5,
+      "max": 2.5
+    },
+    "precision": 1,
+    "physiologic_range": {
+      "min": 0.1,
+      "max": 40
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "4542-7",
+    "display": "Haptoglobin [Mass/volume] in Serum or Plasma",
+    "unit": "mg/dL",
+    "reference_range": {
+      "min": 30,
+      "max": 200
+    },
+    "precision": 0,
+    "physiologic_range": {
+      "min": 1,
+      "max": 600
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "711-2",
+    "display": "Eosinophils [#/volume] in Blood by Automated count",
+    "unit": "10*3/uL",
+    "reference_range": {
+      "min": 0.0,
+      "max": 0.5
+    },
+    "precision": 2,
+    "physiologic_range": {
+      "min": 0.01,
+      "max": 30
+    }
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "19926-5",
+    "display": "FEV1/FVC"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "2106-3",
+    "display": "Choriogonadotropin [Presence] in Urine"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "5794-3",
+    "display": "Hemoglobin [Presence] in Urine by Test strip"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "20454-5",
+    "display": "Protein [Presence] in Urine by Test strip"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "18481-2",
+    "display": "Streptococcus pyogenes Ag [Presence] in Throat"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "1007-4",
+    "display": "Direct antiglobulin test.polyspecific reagent [Presence] on Red Blood Cells"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "8061-4",
+    "display": "Nuclear Ab [Presence] in Serum"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "4821-5",
+    "display": "HLA-B27 [Presence]"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "11545-1",
+    "display": "Microscopic observation [Identifier] in Specimen by Acid fast stain"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "28633-6",
+    "display": "Polysomnography (sleep) study"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "30799-1",
+    "display": "CT Head WO contrast"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "24869-0",
+    "display": "US Pelvis"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "24968-0",
+    "display": "MR Lumbar spine"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "39420-5",
+    "display": "US.doppler Lower extremity vein - bilateral"
+  },
+  {
+    "system": "http://loinc.org",
+    "code": "28561-9",
+    "display": "XR Pelvis Views"
   }
 ]
