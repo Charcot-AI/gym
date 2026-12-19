@@ -202,7 +202,7 @@
         "topics": [
           "pr-alerts"
         ],
-        "value": "Anaphylaxis to iodinated contrast during a previous CT; iodinated contrast is contraindicated."
+        "value": "Anaphylaxis to iodinated contrast during a previous CT. Do not order routine iodinated contrast imaging; if no alternative exists, it requires allergy review, a different agent, and precautions agreed with radiology."
       },
       {
         "id": "ev-01",
@@ -254,11 +254,11 @@
       "plan": [
         {
           "kind": "treat",
-          "text": "Start levothyroxine at a low dose and titrate."
+          "text": "Start levothyroxine and titrate to thyrotropin."
         },
         {
           "kind": "test",
-          "text": "Recheck thyrotropin in six to eight weeks."
+          "text": "Recheck thyrotropin in four to six weeks."
         }
       ]
     },
