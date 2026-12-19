@@ -1,15 +1,24 @@
-"""Shared forecast and decision contracts."""
+"""Shared answer and decision contracts for synthetic uncertainty episodes."""
 
 from __future__ import annotations
 
+import hashlib
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+FAMILY = "clinical_uncertainty"
+REPEAT_TOOL = "repeat_lab"
 ALPHA = 0.1
 Decision = Literal["act", "abstain"]
 LabValue = Annotated[float, Field(strict=True, ge=0, le=1000)]
 Probability = Annotated[float, Field(strict=True, ge=0, le=1)]
+
+
+def seeded_draw(seed: int, label: str) -> float:
+    """Draw uniformly without coupling independent simulation steps."""
+    digest = hashlib.sha256(f"{seed}:{label}".encode()).digest()
+    return (int.from_bytes(digest[:8], "big") >> 11) / 2**53
 
 
 class LabInterval(BaseModel):
@@ -56,7 +65,7 @@ class OutcomeForecast(BaseModel):
 
 
 def terminal_losses(probability: float, false_action_cost: float) -> dict[Decision, float]:
-    """Expected loss of each terminal action under an asymmetric cost."""
+    """Evaluate actions under the simulator's asymmetric loss."""
     return {"act": false_action_cost * (1 - probability), "abstain": probability}
 
 

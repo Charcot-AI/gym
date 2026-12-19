@@ -1,0 +1,363 @@
+\section{Reproducibility}
+\label{sec:reproducibility}
+
+\paragraph{Artifact build.}
+From the source repository, run \texttt{make -C paper arxiv} to build
+the PDF and arXiv source archive. Two adapters convert the archived
+episode means and the fine-tuning replicate record into the same
+versioned aggregate format as the retrospective results. The build
+uses them to generate the result plot and synthetic table rows. The arXiv
+archive already contains these \LaTeX{} inputs; it does not need Python
+or access to the dataset.
+
+\paragraph{Simulation studies.}
+The earlier archive records run seeds 0, 1, and 2 for each model,
+2,000 bootstrap replicates with seed 20261206, and US\$91.7455
+in recorded model costs. It does not use the later task definitions.
+The archived aggregate records benchmark split \texttt{public-2} and
+planned seeds 0, 1, and 2. Each model's record identifies the seeds
+with available or partial runs. Table~\ref{tab:synthetic-scores} reports
+the number of contributing episodes for each mean. The model
+identifiers are in the archive. The later archive does not record
+served model revisions, environment versions, or inference costs.
+
+\paragraph{EpICL fine-tuning.}
+The Small replicates use training seeds 1--4 and the Large replicates
+use seeds 1--3. The reference recipe in the
+\href{https://github.com/Charcot-AI/gym/blob/afdba8eb22f2286a5e2252816b86986e7b132607/docs/epicl-finetune.md}{replicate record}
+uses 3,000 steps, learning rate \(10^{-4}\), validation every 250
+steps, 64 truth draws, four worlds per step, and context sizes
+3, 3, 6, and 12. The code places training, validation, calibration,
+and test world seeds in separate ranges starting at 10,000, 20,000,
+30,000, and 40,000. The reference recipe evaluates 36 test seed groups.
+Each Small replicate took 20 minutes on two CPU threads. Each Large
+replicate ran on one RTX 4090; the three runs cost US\$1.51 in total.
+The repository dependency lock specifies EpICL 0.1.0 and PyTorch
+2.15.0 (including a CPU build). It is not a per-run environment log.
+The replicate record does not give installed package or checkpoint
+revisions, Large wall times or memory, or a monetary cost for the
+Small runs.
+
+\subsection{Synthetic joint event model: GPU pilot}
+\label{sec:gpu-pilot}
+
+We trained one 55.1-million-parameter model on a single NVIDIA H200
+SXM using PyTorch 2.8.0 with CUDA 12.8. The synthetic workload used
+4,096 simulated patients, 256 events per sequence, and an 8,192-entry
+vocabulary. Both modes used a nominal batch size of 16 patients.
+DP-SGD used microbatches of at most two patients.
+Each mode ran 48 logical steps, with eight warm-up steps excluded.
+Throughput divides the 163,840 positions in the 40 measured steps
+by their synchronized wall time: 5.38 s without DP and 11.85 s with
+DP-SGD. Each position processed one event.
+
+\begin{table}[!ht]
+  \centering\small
+  \caption{Private training processed fewer synthetic events per second
+  in this graphics processing unit (GPU) pilot. Higher throughput,
+  shorter steps, and lower memory use are better for compute efficiency.
+  BF16 and FP32 are 16-bit and 32-bit floating-point formats.
+  DP-SGD is differentially private stochastic gradient descent.
+  Nominal model floating-point utilization is a theoretical ratio,
+  not measured hardware utilization. GiB denotes gibibytes.}
+  \label{tab:gpu-pilot}
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Training mode & Events/s & Median step (ms) & Nominal utilization & Peak memory (GiB) \\
+    \midrule
+    Non-private (BF16 autocast) & 30,478 & 134.5 & 1.02\% & 1.46 / 1.56 \\
+    DP-SGD (FP32) & 13,826 & 284.0 & 6.83\% & 1.13 / 1.29 \\
+    \bottomrule
+  \end{tabular}
+  \par\smallskip Peak memory is allocated / reserved.
+\end{table}
+
+The pilot's DP accountant reported \(\varepsilon=3.99\) at
+\(\delta=10^{-6}\), without a cryptographically secure random
+number generator. This is not privacy accounting for any clinical
+run or release. Nominal model FLOP utilization (MFU) divides
+six times the parameter count times throughput by the dense peak
+for the corresponding precision (989 TFLOP/s for BF16 and
+67 TFLOP/s for FP32). It omits the additional work of DP-SGD and
+is not measured hardware utilization. The billed pilot cost was
+US\$1.55 including provisioning attempts, of which US\$0.15 was
+for the instance that completed both modes. The pilot measured
+compute, not forecast quality; no weights were released.
+
+\paragraph{Recalibrated sweep projection.}
+Table~\ref{tab:gpu-sweep} projects one training run per mode and size
+on one H200 SXM at the observed rate of US\$5.29 per GPU-hour.
+Each run uses a context of 256 and approximately 20 processed
+positions per parameter. The position budget \(D\) includes padding
+and repeats; it does not count distinct source events.
+For parameter count \(N\), the projected run time is
+\(DN/(3600\,r_0N_0)\) GPU-hours, where \(r_0\) is the measured
+throughput for its mode at pilot size \(N_0\).
+The two larger models' rates are extrapolated, and their
+performance and memory requirements are unmeasured.
+
+\begin{table}[!ht]
+  \centering\small
+  \caption{The private mode takes longer at all projected model sizes.
+    Times and costs extrapolate from the synthetic training pilot on one
+    graphics processing unit. Positions include padding and repeated
+    events. Shorter runs and lower costs use fewer resources. Totals use
+    unrounded estimates and exclude margin.}
+  \label{tab:gpu-sweep}
+  \begin{tabular}{@{}rrrrrr@{}}
+    \toprule
+    Parameters & Positions (billions) & Non-private (h) & Private (h) & Total (h) & Cost (US\$) \\
+    \midrule
+    55,139,587 & 1.0 & 9.11 & 20.09 & 29.21 & 154.49 \\
+    89,777,155 & 1.8 & 26.71 & 58.88 & 85.59 & 452.78 \\
+    137,790,723 & 2.8 & 63.77 & 140.58 & 204.35 & 1,081.00 \\
+    \textbf{Total} & & 99.60 & 219.55 & 319.15 & 1,688.28 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+With a 30\% margin, the estimate is 414.89 H200-hours and
+US\$2,194.76. It excludes setup, storage, transfer, downtime,
+tuning reruns, and secure random number generation.
+The planned retrospective sweep has not been run.
+
+\subsection{Synthetic uncertainty pipeline: CPU resource benchmark}
+\label{sec:cpu-benchmark}
+
+We ran the census and quarterly cohort pipelines in local Docker,
+one container at a time, capped at four vCPUs and 16 GiB of memory
+with no swap or network access. Numerical libraries used four
+threads. The pipelines evaluated seven established endpoints and
+three additional lab analytes (hemoglobin, platelets, and white blood
+cell count), with 1,000 bootstrap replicates and local checkpoints.
+The census used the latest cutoff and the cohort pipeline used four
+cutoffs on the same 400,000 synthetic patients.
+
+\begin{table}[!ht]
+  \centering\small
+  \caption{Both completed Timestral 28M runs fit the central processing
+    unit (CPU) and memory limits on synthetic data. Lower elapsed time
+    and lower peak resident memory are better for resource use. Memory
+    is for the Python process and is measured in gibibytes (GiB).}
+  \label{tab:cpu-benchmark}
+  \begin{tabular}{@{}llrrl@{}}
+    \toprule
+    Checkpoint & Evaluation & Time (s) & Peak memory (GiB) & Within limits? \\
+    \midrule
+    Timestral 28M & Census & 28,329.50 & 2.06 & Yes \\
+    Timestral 28M & Quarterly cohorts & 1,851.51 & 3.27 & Yes \\
+    Chronos-3 Small & Census & \multicolumn{3}{l}{Benchmark pending} \\
+    Chronos-3 Small & Quarterly cohorts & \multicolumn{3}{l}{Benchmark pending} \\
+    Timestral 209M & Census & \multicolumn{3}{l}{Benchmark pending} \\
+    Timestral 209M & Quarterly cohorts & \multicolumn{3}{l}{Benchmark pending} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Both completed runs exited successfully without exhausting the
+container memory limit. Wall time includes checkpoint initialization,
+data loading, forecasting, and evaluation. For Timestral 28M,
+checkpoint calls accounted for 120.34 s over 80,000 series in the
+census and 1,173.37 s over 520,000 series in the cohort pipeline.
+The census wall time therefore does not represent model inference
+time. The host had eight logical CPUs and a one-minute load average
+of 25.01 at the start; a separate database process also overlapped
+part of the census run. The times reflect that shared host, not an
+isolated CPU comparison or a service-level guarantee. This benchmark
+did not measure clinical forecast quality.
+
+\FloatBarrier
+\paragraph{Retrospective evaluation.}
+The analysis record includes the cohort snapshot and cutoffs,
+sampling and bootstrap seeds, software versions, exact checkpoints
+or model routes, and realized compute and cost. This paper reports
+no retrospective run, so it gives none of these fields. The US\$350
+limit is a spending cap, not an incurred cost.
+
+\subsection{Detailed simulation results}
+\label{sec:synthetic-tables}
+
+The four Small replicates ran on CPU and the three Large replicates
+on RTX 4090. Large offered no gain over Small. At three observations,
+every confidence interval for the score difference excluded zero.
+The last-layer,
+tail-only, full fine-tuning, joint negative log-likelihood, and
+larger-context variants did not meet the criteria. Without double
+weighting the shortest histories, low-rank adaptation met the criteria
+at six and twelve rows but trailed Bayesian at three
+(\href{https://github.com/Charcot-AI/gym/pull/100}{run record}).
+
+\begin{table}[ht]
+  \centering
+  \caption{Fine-tuned EpICL lowers the weighted interval score in every
+  synthetic replicate shown. Each cell compares with the Bayesian
+  baseline: relative change in weighted interval score (WIS; lower is
+  better), then change in coverage at matched interval widths in
+  percentage points (pp; positive means more outcomes covered).
+  All seven runs lower the score at each history length. Bold marks the
+  largest reduction; \(\dagger\) marks the history outside the prespecified
+  success criteria. The paired analysis bootstraps test seed groups;
+  cells show point estimates, not confidence intervals. See the
+  \href{https://github.com/Charcot-AI/gym/blob/afdba8eb22f2286a5e2252816b86986e7b132607/docs/epicl-finetune.md\#replicates}{replicate record}.}
+  \label{tab:epicl-replicates}
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Model size & Training seed & 3 prior rows\(^{\dagger}\) & 6 prior rows & 12 prior rows \\
+    \midrule
+    \EpICLTable
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[ht]
+  \centering\small
+  \caption{The later synthetic runs measured different sets of episodes.
+  Each cell gives the mean and the number of contributing episodes in
+  parentheses; \emph{None} means no episode contributed. Lower Brier score
+  means less probability forecast error. Interval coverage is shown as a
+  proportion of outcomes inside the initial forecast intervals and
+  should be close to the nominal level. Drug forecast
+  coverage uses simulated outcomes, with cohort endpoints averaged
+  within each episode. This comparison does not rank models.}
+  \label{tab:synthetic-scores}
+  \begin{tabular}{@{}lcccl@{}}
+    \toprule
+    Model & Clinical Brier score & Clinical coverage & Drug coverage & Run status \\
+    \midrule
+    \RoneTable
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\FloatBarrier
+
+\section{Dataset Datasheet}
+\label{sec:datasheet}
+
+This datasheet follows the categories of \citet{gebru2021datasheets}.
+
+\paragraph{Motivation and composition.}
+The public benchmark tests uncertainty over synthetic clinical
+histories, outcomes, and pharmaceutical study tasks. The
+retrospective evaluation split tests predictions against later
+observed labs and events. An individual forecasting instance
+includes a cutoff, the available prior history, a target, and the
+later outcome if observed. Cohort instances instead target counts
+or means. This paper releases no eligibility, follow-up, or outcome
+counts; the source inventory does not describe the evaluation split.
+
+\paragraph{Collection and preprocessing.}
+The public simulator generates histories and targets from specified
+parameters and seeds; the reported simulations do not use patient
+records. The retrospective split draws from an electronic health
+record extract. The protocol freezes the extract, uses only
+information available at the cutoff as forecast input, and keeps
+missing follow-up distinct from observed negatives. De-identification
+limits input fields and expresses dates relative to the cutoff.
+
+\paragraph{Uses and limitations.}
+The synthetic tasks support method development and reproducible
+comparisons, not estimates of clinical performance. The retrospective
+split supports research evaluation, not patient care, re-identification,
+or vendor training. Selective follow-up and differences between
+populations limit what the scores show (Section~\ref{sec:limitations}).
+Misreading a synthetic ranking as clinical evidence can lead to
+unwarranted reliance on a model.
+
+\paragraph{Distribution and maintenance.}
+The public repository distributes the synthetic generator and
+benchmark code under Apache~2.0, with third-party terms identified
+in its notices. The archived aggregate summaries and seed recipes
+allow readers to rebuild the reported displays. When task
+definitions change, record a new version and keep comparisons
+from earlier versions separate. The release location is the public
+\href{https://github.com/Charcot-AI/gym}{source repository}, and
+its issue tracker is the maintenance contact. The benchmark has no
+archival deposit or persistent identifier yet.
+
+\subsection{Access and governance for the retrospective evaluation split}
+\label{sec:governance}
+
+Access to patient-level records is not public. Under the protocol,
+researchers need authorization from the data custodian before they
+can work in the secure research environment. No application
+channel or eligibility criteria for outside researchers exist yet.
+
+The records come from a commercial clinical documentation platform
+whose terms of use, accepted by clinicians (the data controllers
+under Brazil's LGPD), authorize the provider to de-identify platform
+data and use it to train AI models. Records stay in access-controlled
+private storage and are not released. The protocol was not reviewed
+by a research ethics committee, and patients did not give
+study-specific research consent.
+
+The approved external inference path accepts
+only the permitted de-identified inputs and requires zero provider
+retention. Outcomes and stored patient-level predictions are not
+released.
+
+Only reviewed, differentially private aggregates qualify for
+public release. A published cell needs at least ten distinct
+patients with valid forecasts for the model and endpoint; binary
+outcome classes and both sides of released follow-up pairs must
+each meet the minimum. Small nonzero invalid or abstention
+counts also suppress the cell. Suppression is not itself a privacy
+mechanism: the clinical score release needs its own privacy
+accounting, separate from the simulator parameter budget. The
+aggregate format checks the shape of the export, not whether it
+satisfies disclosure rules.
+
+\section{Retrospective Results Display}
+\label{sec:retrospective-results-display}
+
+The display accepts approved differentially private aggregates only.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{.17\linewidth}
+  >{\raggedright\arraybackslash}p{.25\linewidth}
+  >{\raggedright\arraybackslash}p{.16\linewidth}
+  >{\raggedright\arraybackslash}p{.18\linewidth}
+  >{\raggedright\arraybackslash}p{.11\linewidth}@{}}
+  \caption{Forecasts scored against observed clinical outcomes, shown only
+    where approved for release. Lower Brier and weighted interval scores
+    are better; coverage should be near the nominal level. Estimates,
+    95\% confidence intervals, and counts may be omitted independently.}
+  \label{tab:retrospective-scores}\\
+  \toprule
+  Model & Outcome / population & Score & Estimate [interval] & Count \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Model & Outcome / population & Score & Estimate [interval] & Count \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \RetrospectiveTable
+\end{longtable}
+}
+
+\subsection{Do 90\% forecast intervals cover 90\% of observed outcomes?}
+
+Bars show the percentage of observed outcomes inside the forecast
+intervals for each model, outcome, and population. Closer to the dashed
+90\% target is better. See Table~\ref{tab:retrospective-scores} for approved
+confidence intervals.
+
+\newcommand{\RetrospectiveCoverageRow}[2]{%
+  #1 &
+  \begin{tikzpicture}[x=4cm,y=1ex,baseline=-.3ex]
+    \fill[gymMist] (0,0) rectangle (1,1);
+    \fill[gymInk] (0,0) rectangle (#2,1);
+    \draw[white,line width=1.5pt] (.9,-.4) -- (.9,1.4);
+    \draw[gymInk,dashed] (.9,-.4) -- (.9,1.4);
+  \end{tikzpicture}
+  & \pgfmathparse{100*#2}\pgfmathprintnumber[fixed,precision=1]{\pgfmathresult}\% \\}
+\newcommand{\RetrospectiveCoveragePanel}[2]{%
+  \par\smallskip\noindent
+  \begin{tabularx}{\linewidth}{@{}Xlr@{}}
+    \bfseries #1 & & Observed coverage \\
+    #2
+  \end{tabularx}\par}
+\RetrospectiveCoverage

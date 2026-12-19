@@ -83,19 +83,19 @@
       "art": "map_cabin",
       "at": [10, 21],
       "door": [11, 25]
-    }
-  },
-  "spare": [
-    {
-      "art": "map_house",
+    },
+    "clinical_uncertainty": {
+      "art": "map_lab",
       "at": [19, 21],
       "door": [20, 25]
     },
-    {
-      "art": "map_house",
+    "pharma_uncertainty": {
+      "art": "map_trial",
       "at": [24, 21],
       "door": [25, 25]
-    },
+    }
+  },
+  "spare": [
     {
       "art": "map_house",
       "at": [29, 21],

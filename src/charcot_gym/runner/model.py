@@ -43,6 +43,9 @@ class ModelConfig(BaseModel):
     # screenshots.
     browser_actions: Literal["typed", "pixel"] = "typed"
     tasks_dir: Path | None = None
+    confidence: bool = Field(
+        default=False, description="Offer the submit tool an optional confidence report."
+    )
 
 
 class EpisodeDeadlineError(TimeoutError):

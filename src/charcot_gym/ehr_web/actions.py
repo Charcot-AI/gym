@@ -119,6 +119,11 @@ class Submit(_Action):
     type: Literal["submit"] = "submit"
     answer: dict[str, object] | None = None
     finish: Finish | None = Field(default=None, exclude_if=lambda value: value is None)
+    confidence: object = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Optional `Confidence` report, scored apart from the answer.",
+    )
 
 
 EhrAction = Annotated[

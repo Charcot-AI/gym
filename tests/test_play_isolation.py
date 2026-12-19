@@ -40,7 +40,7 @@ EVENT_FIELDS = {
     },
     "closed": {"seq", "type"},
 }
-FRAME_FIELDS = {"action", "result", "info", "done", "place", "verb"}
+FRAME_FIELDS = {"action", "result", "info", "done", "place", "verb", "study"}
 
 
 def without_measurements(value: Any) -> Any:
