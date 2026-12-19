@@ -158,6 +158,7 @@ and reworded, the age is given by decade, and dates, places and institutions wer
 
 """
 
+
 def _well_formed(spec: Any) -> bool:
     required = ("id", "source", "patient", "chief_complaint", "vital_signs", "facts", "events")
     return isinstance(spec, dict) and all(
