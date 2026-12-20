@@ -18,7 +18,7 @@ Thirty public `clinical_reasoning` tasks (`clinical-reasoning-report-public-001`
 | `evidence` | Carries an evidence record id, with the quote of the report when there is one. |
 | `synthetic` | Filler no source gives: patient name, birth date, visit time, event clock, and the cost, risk and result time of tests. |
 
-The verifier scores no synthetic field. The data model needs no likelihood ratio or reference range, so none is invented; a result is called high or low only when the quote says so.
+The verifier scores no synthetic field. The data model needs no likelihood ratio or reference range, so none is invented; a result is called high or low only when the quote says so. When an article reports a result in a unit that the family's LOINC code does not carry (a molar value under a mass concentration code), the fact gives the direction the quote supports and leaves the number out.
 
 ## Checks
 

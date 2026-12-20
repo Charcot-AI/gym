@@ -230,8 +230,8 @@ def assemble(drafts: Path, screening: Path | None, limit: int) -> int:
         rank[spec["diagnosis"]["code"]] += 1
     seen: Counter[str] = Counter()
     for _, _, spec in sorted(order, key=lambda item: item[:2]):
-        _write_bundle([spec], sources, codes)
-        task = Task.model_validate(case_reports.public_case_report_tasks()[0])
+        draft = case_reports.case_report_task(spec, 1, {"sources": sources, "codes": codes})
+        task = Task.model_validate(draft)
         check = "gates"
         errors = gate_errors(task)
         if not errors:

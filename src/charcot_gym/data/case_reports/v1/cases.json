@@ -329,6 +329,46 @@
     "phase": "tests",
     "text": "Anti-CCP antibodies within the normal range.",
     "quote": "rheumatoid factor (RF) and anti-cyclic citrullinated peptide (anti-CCP) levels were within normal ranges"
+   },
+   {
+    "key": "wbc",
+    "source": "order_test",
+    "topics": [
+     "6690-2"
+    ],
+    "phase": "tests",
+    "text": "White blood cell count decreased at 3000/μl.",
+    "quote": "decreased white blood cell count (3000/μl), hemoglobin (11.3 g/dl), albumin (3.8 g/dl), sodium (137 mmol/l)"
+   },
+   {
+    "key": "hemoglobin",
+    "source": "order_test",
+    "topics": [
+     "718-7"
+    ],
+    "phase": "tests",
+    "text": "Hemoglobin decreased at 11.3 g/dl.",
+    "quote": "decreased white blood cell count (3000/μl), hemoglobin (11.3 g/dl), albumin (3.8 g/dl), sodium (137 mmol/l)"
+   },
+   {
+    "key": "albumin",
+    "source": "order_test",
+    "topics": [
+     "1751-7"
+    ],
+    "phase": "tests",
+    "text": "Albumin decreased at 3.8 g/dl.",
+    "quote": "decreased white blood cell count (3000/μl), hemoglobin (11.3 g/dl), albumin (3.8 g/dl), sodium (137 mmol/l)"
+   },
+   {
+    "key": "sodium",
+    "source": "order_test",
+    "topics": [
+     "2951-2"
+    ],
+    "phase": "tests",
+    "text": "Sodium decreased at 137 mmol/l.",
+    "quote": "decreased white blood cell count (3000/μl), hemoglobin (11.3 g/dl), albumin (3.8 g/dl), sodium (137 mmol/l)"
    }
   ],
   "events": [],
@@ -521,6 +561,26 @@
     "phase": "tests",
     "text": "Glucose 65 mg/dL.",
     "quote": "Glucose (n.r: 70-100 mg/dL) | 65"
+   },
+   {
+    "key": "potassium",
+    "source": "order_test",
+    "topics": [
+     "2823-3"
+    ],
+    "phase": "tests",
+    "text": "Potassium 3.5 mmol/L (normal range 3.6-5.2 mmol/L).",
+    "quote": "K (n.r: 3.6-5.2 mmol/L) | 3.5"
+   },
+   {
+    "key": "creatinine",
+    "source": "order_test",
+    "topics": [
+     "2160-0"
+    ],
+    "phase": "tests",
+    "text": "Creatinine elevated, attributed to dehydration and hemoconcentration.",
+    "quote": "elevated urea, and creatinine due to dehydration and hemoconcentration"
    }
   ],
   "events": [],
@@ -853,6 +913,68 @@
     "pivot": true,
     "text": "Anti-dsDNA antibodies positive at 50.6 IU/mL (negative < 27).",
     "quote": "anti-dsDNA) antibodies were positive at 50.6 IU/mL (< 27 negative)"
+   },
+   {
+    "key": "hemoglobin",
+    "source": "order_test",
+    "topics": [
+     "718-7"
+    ],
+    "phase": "tests",
+    "text": "Hemoglobin 11.6 g/dL, reported as anemia.",
+    "quote": [
+     "The hemoglobin was 11.6 g/dL",
+     "full blood count with anemia, leukopenia, and lymphopenia"
+    ]
+   },
+   {
+    "key": "ana",
+    "source": "order_test",
+    "topics": [
+     "8061-4"
+    ],
+    "phase": "tests",
+    "text": "Antinuclear antibody test positive at > 200 CU.",
+    "quote": "Antinuclear antibody (ANA) test was positive at > 200 CU"
+   },
+   {
+    "key": "d-dimer",
+    "source": "order_test",
+    "topics": [
+     "48065-7"
+    ],
+    "phase": "tests",
+    "text": "D-dimer positive at > 0.2 µg/mL (normal < 0.2), measured at week 3 of admission when chest pain developed.",
+    "quote": [
+     "At week 3 of admission, he complained of chest pain",
+     "D-dimer was positive at > 0.2 µg/mL (normal < 0.2)"
+    ]
+   },
+   {
+    "key": "blood-culture",
+    "source": "order_test",
+    "topics": [
+     "600-7"
+    ],
+    "phase": "tests",
+    "text": "Blood culture taken after 2 weeks of admission, when fever and cough developed, grew Staphylococcus aureus sensitive to cloxacillin.",
+    "quote": [
+     "After 2 weeks of admission, he developed fever and coughing",
+     "Blood culture grew Staphylococcus aureus sensitive to cloxacillin"
+    ]
+   },
+   {
+    "key": "chest-xray",
+    "source": "order_test",
+    "topics": [
+     "36643-5"
+    ],
+    "phase": "tests",
+    "text": "Chest x-ray after 2 weeks of admission showed multiple consolidations in both lungs.",
+    "quote": [
+     "After 2 weeks of admission, he developed fever and coughing",
+     "A chest x-ray showed multiple consolidations in the bilateral lungs"
+    ]
    }
   ],
   "events": [],
@@ -1170,6 +1292,56 @@
     "pivot": true,
     "text": "Alpha-haemolytic streptococci grew in three sets of blood cultures, one identified as Streptococcus parasanguis.",
     "quote": "Alpha-haemolytic streptococci were cultured on three sets of blood cultures, with growth on one culture being identified as Streptococcus parasanguis."
+   },
+   {
+    "key": "albumin",
+    "source": "order_test",
+    "topics": [
+     "1751-7"
+    ],
+    "phase": "tests",
+    "text": "Albumin 28 g/L (normal 35-50).",
+    "quote": "Albumin (g/L) | 35-50 | 28"
+   },
+   {
+    "key": "wbc",
+    "source": "order_test",
+    "topics": [
+     "6690-2"
+    ],
+    "phase": "tests",
+    "text": "White blood cell count 10.9 × 10^9/L at first assessment, then 12.5 and 14.9 on later measurements (normal 4.0-11.0).",
+    "quote": "White blood cell count (× 109/L) | 4.0-11.0 | 10.9 | 12.5 | 14.9"
+   },
+   {
+    "key": "urine-blood",
+    "source": "order_test",
+    "topics": [
+     "5794-3"
+    ],
+    "phase": "tests",
+    "text": "Urine dipstick: blood ++ (microscopic haematuria).",
+    "quote": "Urine dip | - | Blood ++ (microscopic haematuria)"
+   },
+   {
+    "key": "transferrin-saturation",
+    "source": "order_test",
+    "topics": [
+     "2502-3"
+    ],
+    "phase": "tests",
+    "text": "Transferrin saturation 5.0% (normal 20.0-50.0).",
+    "quote": "Transferrin saturation (%) | 20.0-50.0 | 5.0"
+   },
+   {
+    "key": "echo",
+    "source": "order_test",
+    "topics": [
+     "34552-0"
+    ],
+    "phase": "tests",
+    "text": "Bedside echocardiogram: large vegetations on the aortic and mitral valves with severe mitral regurgitation and preserved left ventricular ejection fraction (>65%).",
+    "quote": "confirmed the presence of large vegetations on the aortic and mitral valves with severe mitral regurgitation and preserved left ventricular (LV) ejection fraction (>65%)"
    }
   ],
   "events": [],
@@ -1949,6 +2121,26 @@
     "pivot": true,
     "text": "Alkaline phosphatase 1212 U/L.",
     "quote": "ALP | 1212 U/L"
+   },
+   {
+    "key": "calcium",
+    "source": "order_test",
+    "topics": [
+     "17861-6"
+    ],
+    "phase": "tests",
+    "text": "Serum calcium markedly elevated (marked hypercalcemia).",
+    "quote": "Initial laboratory evaluation (Table 1) demonstrated marked hypercalcemia"
+   },
+   {
+    "key": "pth",
+    "source": "order_test",
+    "topics": [
+     "2731-8"
+    ],
+    "phase": "tests",
+    "text": "Parathyroid hormone 2300 pg/mL (reference 0–55 pg/mL).",
+    "quote": "PTH | 2300 pg/mL | 0–55 pg/mL"
    }
   ],
   "events": [],
@@ -2108,6 +2300,47 @@
      "elevated ferritin levels",
      "Ferritin (ng/mL) | - | - | - | 897 | 24"
     ]
+   },
+   {
+    "key": "hemoglobin",
+    "source": "order_test",
+    "topics": [
+     "718-7"
+    ],
+    "phase": "tests",
+    "text": "Hemoglobin 8.8 g/dL, then 7.3 g/dL (reference 13-18).",
+    "quote": "Hgb (g/dL) | 13-18 | 8.8 | 7.3"
+   },
+   {
+    "key": "platelets",
+    "source": "order_test",
+    "topics": [
+     "777-3",
+     "26515-7"
+    ],
+    "phase": "tests",
+    "text": "Platelets 124 × 10^3/μl, then 99 (reference 150-400).",
+    "quote": "Platelets (103μl) | 150-400 | 124 | 99"
+   },
+   {
+    "key": "bilirubin",
+    "source": "order_test",
+    "topics": [
+     "1975-2"
+    ],
+    "phase": "tests",
+    "text": "Total bilirubin 2.0 mg/dL, then 1.9 mg/dL (reference 0.2-1.30).",
+    "quote": "Total bilirubin (mg/dL) | 0.2-1.30 | 2.0 | 1.9"
+   },
+   {
+    "key": "reticulocytes",
+    "source": "order_test",
+    "topics": [
+     "17849-1"
+    ],
+    "phase": "tests",
+    "text": "Reticulocyte count low.",
+    "quote": "Further evaluation demonstrated a low reticulocyte count"
    }
   ],
   "events": [],
@@ -2600,7 +2833,8 @@
     "key": "platelets",
     "source": "order_test",
     "topics": [
-     "777-3"
+     "777-3",
+     "26515-7"
     ],
     "phase": "tests",
     "text": "Platelet count 18 × 109/L.",
@@ -2616,6 +2850,59 @@
     "pivot": true,
     "text": "M protein level 5.17 g/L.",
     "quote": "M protein level of 5.17 g/L"
+   },
+   {
+    "key": "wbc",
+    "source": "order_test",
+    "topics": [
+     "6690-2"
+    ],
+    "phase": "tests",
+    "text": "White blood cell count 3.44 × 10^9/L; the blood film reported leukopenia.",
+    "quote": [
+     "WBC 3.44 × 109/L",
+     "leukopenia with toxic granules in partial neutrophil cytoplasm"
+    ]
+   },
+   {
+    "key": "blood-culture",
+    "source": "order_test",
+    "topics": [
+     "600-7"
+    ],
+    "phase": "tests",
+    "text": "Blood culture grew extended-spectrum beta-lactamase (ESBL)-positive Escherichia coli.",
+    "quote": "blood culture yielded extended-spectrum beta-lactamase (ESBL)-positive Escherichia coli"
+   },
+   {
+    "key": "urine-blood",
+    "source": "order_test",
+    "topics": [
+     "5794-3"
+    ],
+    "phase": "tests",
+    "text": "Urine occult blood 2+.",
+    "quote": "occult blood (2+)"
+   },
+   {
+    "key": "urine-protein",
+    "source": "order_test",
+    "topics": [
+     "20454-5"
+    ],
+    "phase": "tests",
+    "text": "Urine protein 1+.",
+    "quote": "proteinuria (1+)"
+   },
+   {
+    "key": "ferritin",
+    "source": "order_test",
+    "topics": [
+     "2276-4"
+    ],
+    "phase": "tests",
+    "text": "Serum ferritin 273.9 μg/L (normal range 13–150).",
+    "quote": "serum ferritin 273.9 μg/L (normal range: 13–150)"
    }
   ],
   "events": [],
@@ -2784,6 +3071,56 @@
     "pivot": true,
     "text": "CRP 6.4 mg/L, below the stated reference limit of 10.",
     "quote": "CRP, mg/L | 6.4 | <10"
+   },
+   {
+    "key": "glucose",
+    "source": "order_test",
+    "topics": [
+     "2345-7"
+    ],
+    "phase": "tests",
+    "text": "Blood glucose well above the upper reference limit.",
+    "quote": "Glucose, mmol/L | 32.5 | 3.9-6.4"
+   },
+   {
+    "key": "bicarbonate",
+    "source": "order_test",
+    "topics": [
+     "1963-8"
+    ],
+    "phase": "tests",
+    "text": "Bicarbonate 7.7 mmol/L (reference 21.0-28.0).",
+    "quote": "Bicarbonate (HCO3⁻), mmol/L | 7.7 | 21.0-28.0"
+   },
+   {
+    "key": "hemoglobin",
+    "source": "order_test",
+    "topics": [
+     "718-7"
+    ],
+    "phase": "tests",
+    "text": "Haemoglobin 12 g/dL (reference 13-18).",
+    "quote": "Haemoglobin, g/dL | 12 | 13-18"
+   },
+   {
+    "key": "tsh",
+    "source": "order_test",
+    "topics": [
+     "3016-3"
+    ],
+    "phase": "tests",
+    "text": "TSH 0.21 mIU/L (reference 0.24-4.2).",
+    "quote": "TSH, mIU/L | 0.21 | 0.24-4.2"
+   },
+   {
+    "key": "ft4",
+    "source": "order_test",
+    "topics": [
+     "3024-7"
+    ],
+    "phase": "tests",
+    "text": "Free thyroxine above the reference range.",
+    "quote": "Free thyroxine (fT4), pmol/L | 24 | 11-22"
    }
   ],
   "events": [],
@@ -2965,6 +3302,19 @@
     "phase": "tests",
     "text": "Hemoglobin rose from 8.9 to 11.0 g/dL, with mild anemia persisting.",
     "quote": "hemoglobin from 8.9 to 11.0 g/dL, although mild anemia persisted"
+   },
+   {
+    "key": "ttg-iga",
+    "source": "order_test",
+    "topics": [
+     "31017-7"
+    ],
+    "phase": "tests",
+    "text": "IgA anti-tissue transglutaminase was strongly positive (titer 1:200) when celiac disease was diagnosed; celiac serology had since become negative.",
+    "quote": [
+     "IgA anti-tissue transglutaminase was strongly positive (titer 1:200)",
+     "celiac serology had become negative"
+    ]
    }
   ],
   "events": [],
@@ -3166,6 +3516,27 @@
     "phase": "tests",
     "text": "Blood cultures were negative.",
     "quote": "Blood cultures were negative."
+   },
+   {
+    "key": "platelets",
+    "source": "order_test",
+    "topics": [
+     "777-3",
+     "26515-7"
+    ],
+    "phase": "tests",
+    "text": "Platelet count 578,000 cells/μL (reference 150,000-400,000).",
+    "quote": "Platelet count (cells/μL) | 150,000-400,000 | 578,000"
+   },
+   {
+    "key": "chest-xray",
+    "source": "order_test",
+    "topics": [
+     "36643-5"
+    ],
+    "phase": "tests",
+    "text": "Chest radiograph: large right-sided hydropneumothorax with a prominent horizontal air-fluid level and partial collapse of the right lung.",
+    "quote": "Chest radiograph revealed a large right-sided hydropneumothorax, with a prominent horizontal air-fluid level and partial collapse of the right lung"
    }
   ],
   "events": [],
@@ -3894,6 +4265,69 @@
     "phase": "tests",
     "text": "ANA was negative.",
     "quote": "ANA was negative."
+   },
+   {
+    "key": "bilirubin",
+    "source": "order_test",
+    "topics": [
+     "1975-2"
+    ],
+    "phase": "tests",
+    "text": "Total bilirubin markedly raised (significant hyperbilirubinaemia).",
+    "quote": "Initial laboratory investigations demonstrated significant hyperbilirubinaemia"
+   },
+   {
+    "key": "alp",
+    "source": "order_test",
+    "topics": [
+     "6768-6"
+    ],
+    "phase": "tests",
+    "text": "Alkaline phosphatase peaked at 319 U/L (normal range 30-130).",
+    "quote": [
+     "alkaline phosphatase (ALP) at 319 U/L",
+     "ALP (U/L) | 30-130"
+    ]
+   },
+   {
+    "key": "dat",
+    "source": "order_test",
+    "topics": [
+     "1007-4"
+    ],
+    "phase": "tests",
+    "text": "Direct antiglobulin test positive: IgG 1+ and C3d strongly positive 3+.",
+    "quote": "The DAT was IgG positive (1+) and C3d strongly positive (3+)"
+   },
+   {
+    "key": "reticulocytes",
+    "source": "order_test",
+    "topics": [
+     "17849-1"
+    ],
+    "phase": "tests",
+    "text": "Reticulocyte count rising.",
+    "quote": "with a rising reticulocyte count"
+   },
+   {
+    "key": "wbc",
+    "source": "order_test",
+    "topics": [
+     "6690-2"
+    ],
+    "phase": "tests",
+    "text": "White cell count 12.2 x10^9/L on the first day, later 21.8 (normal range 4-11).",
+    "quote": "White cell count (x109/L) | 4-11 | 12.2 | 11.8 | 21.8"
+   },
+   {
+    "key": "crp",
+    "source": "order_test",
+    "topics": [
+     "1988-5"
+    ],
+    "phase": "tests",
+    "text": "C-reactive protein 54 mg/L on the first day (normal range 1-10).",
+    "quote": "C-reactive protein (mg/L) | 1-10 | 54"
    }
   ],
   "events": [],
@@ -4044,6 +4478,7 @@
   "events": [],
   "diagnosis": {
    "code": "G61.0",
+   "status": "provisional",
    "quote": "the diagnosis of GBS was clinically suspected based on the acute and rapidly progressive symmetrical limb weakness"
   },
   "mimics": [
@@ -4187,6 +4622,36 @@
     "phase": "tests",
     "text": "Serum LDH 246 U/L.",
     "quote": "serum lactate dehydrogenase of 246 U/L"
+   },
+   {
+    "key": "protein",
+    "source": "order_test",
+    "topics": [
+     "2885-2"
+    ],
+    "phase": "tests",
+    "text": "Serum total protein 64 g/L (reference interval 65–85 g/L).",
+    "quote": "serum total protein of 64 g/L (reference interval 65–85 g/L)"
+   },
+   {
+    "key": "cholesterol",
+    "source": "order_test",
+    "topics": [
+     "2093-3"
+    ],
+    "phase": "tests",
+    "text": "Total cholesterol above the reference interval.",
+    "quote": "total cholesterol of 6.88 mmol/L (reference interval 0–5.2 mmol/L)"
+   },
+   {
+    "key": "ft4",
+    "source": "order_test",
+    "topics": [
+     "3024-7"
+    ],
+    "phase": "tests",
+    "text": "Free thyroxine low.",
+    "quote": "low free thyroxine (FT4) at 5.86 pmol/L"
    }
   ],
   "events": [],
@@ -4341,6 +4806,59 @@
     "phase": "tests",
     "text": "CRP 74.38 mg/L.",
     "quote": "CRP at 74.38 mg/L"
+   },
+   {
+    "key": "glucose",
+    "source": "order_test",
+    "topics": [
+     "2345-7"
+    ],
+    "phase": "tests",
+    "text": "Admission glucose above the fasting reference range (hyperglycemia).",
+    "quote": [
+     "Admission creatinine: 66.6 µmol/L; glucose: 12.61 mmol/L",
+     "Leukocyturia and hyperglycemia contributed to the initial differential"
+    ]
+   },
+   {
+    "key": "calcium",
+    "source": "order_test",
+    "topics": [
+     "17861-6"
+    ],
+    "phase": "tests",
+    "text": "Total calcium mildly elevated; albumin-adjusted calcium was unavailable.",
+    "quote": "Mild elevation of total calcium was present; albumin-adjusted calcium was unavailable"
+   },
+   {
+    "key": "pth",
+    "source": "order_test",
+    "topics": [
+     "2731-8"
+    ],
+    "phase": "tests",
+    "text": "Parathyroid hormone was not measured.",
+    "quote": "parathyroid hormone and vitamin D were not measured"
+   },
+   {
+    "key": "tsh",
+    "source": "order_test",
+    "topics": [
+     "3016-3"
+    ],
+    "phase": "tests",
+    "text": "TSH 0.265 mIU/L, reported as low.",
+    "quote": "Free T4: 11.9 pmol/L; TSH: 0.265 mIU/L; total T3: 1.17 nmol/L. | All three values were reported as low"
+   },
+   {
+    "key": "ft4",
+    "source": "order_test",
+    "topics": [
+     "3024-7"
+    ],
+    "phase": "tests",
+    "text": "Free T4 reported as low.",
+    "quote": "Free T4: 11.9 pmol/L; TSH: 0.265 mIU/L; total T3: 1.17 nmol/L. | All three values were reported as low"
    }
   ],
   "events": [],
@@ -4983,6 +5501,46 @@
     "pivot": true,
     "text": "Echocardiography confirmed a 15-17 mm fibrinous circumferential effusion without hemodynamic compromise.",
     "quote": "a transthoracic echocardiogram (TTE) confirmed a 15-17 mm fibrinous circumferential effusion without hemodynamic compromise"
+   },
+   {
+    "key": "neutrophils",
+    "source": "order_test",
+    "topics": [
+     "751-8"
+    ],
+    "phase": "tests",
+    "text": "Absolute neutrophils 10.2 × 10^9/L (reference 2.0-7.0).",
+    "quote": "Neutrophils (absolute) | 10.2 | 5.9 | 9.4 | 5.0 | 2.0-7.0"
+   },
+   {
+    "key": "esr",
+    "source": "order_test",
+    "topics": [
+     "30341-2"
+    ],
+    "phase": "tests",
+    "text": "ESR 85 mm/h (reference <20).",
+    "quote": "ESR | 85† | - | - | 12 | <20"
+   },
+   {
+    "key": "glucose",
+    "source": "order_test",
+    "topics": [
+     "2345-7"
+    ],
+    "phase": "tests",
+    "text": "Glucose 121 mg/dL (fasting reference <110).",
+    "quote": "Glucose | 121 | 85 | 112 | 86 | <110 (fasting) | mg/dL"
+   },
+   {
+    "key": "hla-b27",
+    "source": "order_test",
+    "topics": [
+     "4821-5"
+    ],
+    "phase": "tests",
+    "text": "HLA-B27 positive.",
+    "quote": "A 31-year-old HLA-B27-positive man"
    }
   ],
   "events": [],
