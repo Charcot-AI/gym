@@ -6,6 +6,7 @@ import json
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from functools import cache
+from hashlib import sha256
 from importlib import import_module, metadata
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -17,6 +18,9 @@ if TYPE_CHECKING:
 
 GYM_FILE = "gym.json"
 _DISTRIBUTION = "clinical-state"
+_HISTORY_MEMBERS = ("profile", "cut", "availability", "coverage", "items", "samples")
+# A receipt depends only on the history and the cutoff, so equal histories share theirs.
+_RECEIPTS: dict[tuple[str, str], dict[str, str]] = {}
 
 
 @cache
@@ -29,6 +33,11 @@ def _protocol() -> Any:
         raise RuntimeError(f"the installed csp module does not come from {_DISTRIBUTION} alone")
     import_module("csp.fhir")
     return import_module("csp")
+
+
+def _history_text(value: Any) -> str:
+    # The digest tells 1 from 1.0 and ignores key order, so the comparison does the same.
+    return json.dumps(value, sort_keys=True)
 
 
 def _instant(start: datetime, minutes: int) -> str:
@@ -46,7 +55,6 @@ class PanelHistory:
         csp = _protocol()
         self._query = csp.query
         self._start = panel.start
-        self._receipts: dict[int, dict[str, str]] = {}
         self.source = source = csp.Source()
         source.profile = csp.fhir.PROFILE
         source.cut = _instant(panel.start, panel.horizon_days * MINUTES_PER_DAY)
@@ -112,15 +120,19 @@ class PanelHistory:
                     "request": {"asOf": _instant(panel.start, event["at_minutes"])},
                 }
             )
+        self._content = sha256(
+            _history_text([getattr(source, member) for member in _HISTORY_MEMBERS]).encode()
+        ).hexdigest()
 
     def receipt(self, minute: int) -> dict[str, str]:
         """Return the cutoff and snapshot digest of the history at a panel minute."""
-        # Sessions of one panel ask for the same minutes, and the history does not change.
-        if minute not in self._receipts:
-            as_of = _instant(self._start, minute)
+        # Episodes of one panel ask for the same minutes, and the history does not change.
+        as_of = _instant(self._start, minute)
+        key = (self._content, as_of)
+        if key not in _RECEIPTS:
             _, receipt = self._query({"asOf": as_of}, self.source)
-            self._receipts[minute] = {"asOf": as_of, "snapshotDigest": receipt["snapshotDigest"]}
-        return self._receipts[minute].copy()
+            _RECEIPTS[key] = {"asOf": as_of, "snapshotDigest": receipt["snapshotDigest"]}
+        return _RECEIPTS[key].copy()
 
 
 def write_panel_dataset(task: Task, directory: str | Path) -> None:
@@ -169,11 +181,6 @@ def require_written_history(task: Task, written: Any) -> None:
     when both hold the same items, marks and coverage.
     """
     built = PanelHistory(task).source
-
-    def text(value: Any) -> str:
-        # The digest tells 1 from 1.0 and ignores key order, so the comparison does the same.
-        return json.dumps(value, sort_keys=True)
-
-    for member in ("profile", "cut", "availability", "coverage", "items", "samples"):
-        if text(getattr(written, member)) != text(getattr(built, member)):
+    for member in _HISTORY_MEMBERS:
+        if _history_text(getattr(written, member)) != _history_text(getattr(built, member)):
             raise ValueError(f"the {member} of dataset {task.id} differ from its task")
