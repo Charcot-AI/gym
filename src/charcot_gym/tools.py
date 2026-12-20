@@ -148,6 +148,9 @@ def _validate_arguments(arguments: Mapping[str, Any], schema: dict[str, Any]) ->
             expected_types = expected if isinstance(expected, list) else [expected]
             expected_text = " or ".join(str(item) for item in expected_types if item)
             detail = f"must be {expected_text}" if expected_text else "does not match its schema"
+            allowed = definition.get("items", {}).get("enum")
+            if allowed and isinstance(value, list):
+                detail = f"items must be one of: {', '.join(map(str, allowed))}"
             raise ToolExecutionError(f"argument {key} {detail}")
         if expected == "object":
             _validate_arguments(value, definition)

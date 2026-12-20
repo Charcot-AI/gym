@@ -26,7 +26,7 @@ from charcot_gym.grading import Score
 from charcot_gym.grading.confidence import CONFIDENCE_SCHEMA
 from charcot_gym.images import ASSET_PNG_SHA256
 from charcot_gym.images import image_data_uri as _image_data_uri
-from charcot_gym.runner.defaults import EPISODE_TIMEOUT
+from charcot_gym.runner.defaults import EPISODE_TIMEOUT, resolve_episode_timeout
 from charcot_gym.runner.model import (
     EpisodeDeadlineError,
     ModelConfig,
@@ -126,7 +126,9 @@ def run_episode(  # noqa: PLR0913
     if episode_timeout_s <= 0:
         raise ValueError("episode_timeout_s must be positive")
     started = time.monotonic()
-    deadline = started + episode_timeout_s
+    deadline = started + resolve_episode_timeout(
+        episode_timeout_s, len(task.panel.events) if task.panel else 0
+    )
     if task.modality == "browser":
         from charcot_gym.runner.browser import run_browser_episode  # noqa: PLC0415
 
