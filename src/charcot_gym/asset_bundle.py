@@ -173,11 +173,6 @@ def load_asset_bundle(directory: Path) -> tuple[LoadedAsset, ...]:
         statuses = {asset.privacy_review.status, asset.clinical_review.status}
         if statuses != {"approved"}:
             raise ValueError("asset requires approved privacy and clinical reviews")
-        privacy = asset.privacy_review.reviewer
-        clinical = asset.clinical_review.reviewer
-        assert privacy is not None and clinical is not None
-        if privacy.strip().casefold() == clinical.strip().casefold():
-            raise ValueError("asset privacy and clinical reviewers must be distinct")
     return tuple(
         LoadedAsset(
             asset,

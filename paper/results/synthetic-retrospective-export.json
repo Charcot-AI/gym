@@ -1,0 +1,49 @@
+{
+  "schema": "retrospective-public-export-v1",
+  "approval_id": "synthetic-paper-fixture",
+  "mechanism": "synthetic-test-only",
+  "epsilon": 1,
+  "delta": 0,
+  "source_aggregate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "cells": [
+    {
+      "model": "Synthetic example",
+      "target": "Mock laboratory measurement",
+      "population": "External weighting",
+      "metric": "WIS",
+      "status": "ok",
+      "n": 25,
+      "estimate": 0.125
+    },
+    {
+      "model": "Synthetic example",
+      "target": "Mock laboratory measurement",
+      "population": "External weighting",
+      "metric": "90% interval coverage",
+      "status": "ok",
+      "estimate": 0.875,
+      "ci95": [
+        0.75,
+        0.95
+      ]
+    },
+    {
+      "model": "Synthetic example",
+      "target": "Mock event",
+      "population": "Practice population",
+      "metric": "Brier score",
+      "status": "suppressed"
+    },
+    {
+      "model": "Synthetic example",
+      "target": "Mock event",
+      "population": "External weighting",
+      "metric": "Brier score",
+      "status": "unavailable",
+      "estimate": null,
+      "n": null,
+      "ci95": null
+    }
+  ],
+  "export_sha256": "e642edf9d94a847e2e315afc97d56c0990501cd77400a5110fc2c5eff0a5a331"
+}
