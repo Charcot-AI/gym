@@ -80,6 +80,7 @@ include = [
     "src/charcot_gym/**/*.py",
     "src/charcot_gym/data/**/*.json",
     "src/charcot_gym/data/**/*.jsonl.gz",
+    "src/charcot_gym/data/case_reports/**/ATTRIBUTION.md",
     "src/charcot_gym/tasks/care_panel/**/*",
     "src/charcot_gym/runner/*.json",
     "src/charcot_gym/tasks/**/*.json",

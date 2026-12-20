@@ -1,0 +1,462 @@
+{
+ "http://hl7.org/fhir/sid/icd-10-cm|A09": {
+  "display": "Infectious gastroenteritis and colitis, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=A09",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|A15.0": {
+  "display": "Tuberculosis of lung",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=A15.0",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|B15.9": {
+  "display": "Hepatitis A without hepatic coma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=B15.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|B34.9": {
+  "display": "Viral infection, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=B34.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|C18.9": {
+  "display": "Malignant neoplasm of colon, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=C18.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|C79.51": {
+  "display": "Secondary malignant neoplasm of bone",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=C79.51",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|C85.90": {
+  "display": "Non-Hodgkin lymphoma, unspecified, unspecified site",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=C85.90",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|C90.00": {
+  "display": "Multiple myeloma not having achieved remission",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=C90.00",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|D51.9": {
+  "display": "Vitamin B12 deficiency anemia, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=D51.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|D59.10": {
+  "display": "Autoimmune hemolytic anemia, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=D59.10",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|E03.9": {
+  "display": "Hypothyroidism, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=E03.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|E05.00": {
+  "display": "Thyrotoxicosis with diffuse goiter without thyrotoxic crisis or storm",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=E05.00",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|E10.10": {
+  "display": "Type 1 diabetes mellitus with ketoacidosis without coma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=E10.10",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|E11.42": {
+  "display": "Type 2 diabetes mellitus with diabetic polyneuropathy",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=E11.42",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|E11.65": {
+  "display": "Type 2 diabetes mellitus with hyperglycemia",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=E11.65",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|E21.0": {
+  "display": "Primary hyperparathyroidism",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=E21.0",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|E23.2": {
+  "display": "Diabetes insipidus",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=E23.2",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|E27.1": {
+  "display": "Primary adrenocortical insufficiency",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=E27.1",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|E83.110": {
+  "display": "Hereditary hemochromatosis",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=E83.110",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|E87.1": {
+  "display": "Hypo-osmolality and hyponatremia",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=E87.1",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|F32.A": {
+  "display": "Depression, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=F32.A",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|G40.909": {
+  "display": "Epilepsy, unspecified, not intractable, without status epilepticus",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=G40.909",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|G43.909": {
+  "display": "Migraine, unspecified, not intractable, without status migrainosus",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=G43.909",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|G61.0": {
+  "display": "Guillain-Barre syndrome",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=G61.0",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|G83.4": {
+  "display": "Cauda equina syndrome",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=G83.4",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|I21.4": {
+  "display": "Non-ST elevation (NSTEMI) myocardial infarction",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=I21.4",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|I26.99": {
+  "display": "Other pulmonary embolism without acute cor pulmonale",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=I26.99",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|I30.9": {
+  "display": "Acute pericarditis, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=I30.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|I33.0": {
+  "display": "Acute and subacute infective endocarditis",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=I33.0",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|I50.9": {
+  "display": "Heart failure, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=I50.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|I60.9": {
+  "display": "Nontraumatic subarachnoid hemorrhage, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=I60.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|I63.9": {
+  "display": "Cerebral infarction, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=I63.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|I71.00": {
+  "display": "Dissection of unspecified site of aorta",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=I71.00",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|J18.9": {
+  "display": "Pneumonia, unspecified organism",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=J18.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|K57.32": {
+  "display": "Diverticulitis of large intestine without perforation or abscess without bleeding",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=K57.32",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|K81.0": {
+  "display": "Acute cholecystitis",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=K81.0",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|K85.90": {
+  "display": "Acute pancreatitis without necrosis or infection, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=K85.90",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|K90.0": {
+  "display": "Celiac disease",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=K90.0",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|M00.9": {
+  "display": "Pyogenic arthritis, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=M00.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|M06.9": {
+  "display": "Rheumatoid arthritis, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=M06.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|M10.9": {
+  "display": "Gout, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=M10.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|M31.6": {
+  "display": "Other giant cell arteritis",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=M31.6",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|M32.9": {
+  "display": "Systemic lupus erythematosus, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=M32.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|M35.3": {
+  "display": "Polymyalgia rheumatica",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=M35.3",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|M54.16": {
+  "display": "Radiculopathy, lumbar region",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=M54.16",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|M54.50": {
+  "display": "Low back pain, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=M54.50",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|N39.0": {
+  "display": "Urinary tract infection, site not specified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=N39.0",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|R73.9": {
+  "display": "Hyperglycemia, unspecified",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=R73.9",
+  "retrieved": "2026-12-19"
+ },
+ "http://hl7.org/fhir/sid/icd-10-cm|T45.1X5A": {
+  "display": "Adverse effect of antineoplastic and immunosuppressive drugs, initial encounter",
+  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=T45.1X5A",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|11545-1": {
+  "display": "Microscopic observation [Identifier] in Specimen by Acid fast stain",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=11545-1",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|11572-5": {
+  "display": "Rheumatoid factor [Units/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=11572-5",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|1742-6": {
+  "display": "Alanine aminotransferase [Enzymatic activity/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=1742-6",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|1751-7": {
+  "display": "Albumin [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=1751-7",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|1975-2": {
+  "display": "Bilirubin.total [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=1975-2",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|1988-5": {
+  "display": "C reactive protein [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=1988-5",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|2132-9": {
+  "display": "Cobalamin (Vitamin B12) [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2132-9",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|2143-6": {
+  "display": "Cortisol [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2143-6",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|2157-6": {
+  "display": "Creatine kinase [Enzymatic activity/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2157-6",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|2160-0": {
+  "display": "Creatinine [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2160-0",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|2276-4": {
+  "display": "Ferritin [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2276-4",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|2345-7": {
+  "display": "Glucose [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2345-7",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|24558-9": {
+  "display": "US Abdomen",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=24558-9",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|24590-2": {
+  "display": "MR Brain",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=24590-2",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|24968-0": {
+  "display": "MR Lumbar spine",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=24968-0",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|2502-3": {
+  "display": "Iron saturation [Mass Fraction] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2502-3",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|2532-0": {
+  "display": "Lactate dehydrogenase [Enzymatic activity/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2532-0",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|2823-3": {
+  "display": "Potassium [Moles/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2823-3",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|28561-9": {
+  "display": "XR Pelvis Views",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=28561-9",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|2951-2": {
+  "display": "Sodium [Moles/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2951-2",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|3016-3": {
+  "display": "Thyrotropin [Units/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=3016-3",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|3024-7": {
+  "display": "Thyroxine (T4) free [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=3024-7",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|30341-2": {
+  "display": "Erythrocyte [Sedimentation Rate] in Blood",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=30341-2",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|3040-3": {
+  "display": "Lipase [Enzymatic activity/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=3040-3",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|30799-1": {
+  "display": "CT Head WO contrast",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=30799-1",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|3084-1": {
+  "display": "Urate [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=3084-1",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|31418-7": {
+  "display": "Heterophile Ab [Presence] in Serum",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=31418-7",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|32218-0": {
+  "display": "Cyclic citrullinated peptide Ab [Units/volume] in Serum by Immunoassay",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=32218-0",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|33358-3": {
+  "display": "Protein.monoclonal [Mass/volume] in Serum or Plasma by Electrophoresis",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=33358-3",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|34552-0": {
+  "display": "Cardiac 2D echo panel",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=34552-0",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|4485-9": {
+  "display": "Complement C3 [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=4485-9",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|4548-4": {
+  "display": "Hemoglobin A1c/Hemoglobin.total in Blood",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=4548-4",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|48065-7": {
+  "display": "Fibrin D-dimer FEU [Mass/volume] in Platelet poor plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=48065-7",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|5130-0": {
+  "display": "DNA double strand Ab [Units/volume] in Serum",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=5130-0",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|5799-2": {
+  "display": "Leukocyte esterase [Presence] in Urine by Test strip",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=5799-2",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|5802-4": {
+  "display": "Nitrite [Presence] in Urine by Test strip",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=5802-4",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|600-7": {
+  "display": "Bacteria identified in Blood by Culture",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=600-7",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|6690-2": {
+  "display": "Leukocytes [#/volume] in Blood by Automated count",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=6690-2",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|6768-6": {
+  "display": "Alkaline phosphatase [Enzymatic activity/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=6768-6",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|718-7": {
+  "display": "Hemoglobin [Mass/volume] in Blood",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=718-7",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|777-3": {
+  "display": "Platelets [#/volume] in Blood by Automated count",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=777-3",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|787-2": {
+  "display": "MCV [Entitic mean volume] in Red Blood Cells by Automated count",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=787-2",
+  "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|8061-4": {
+  "display": "Nuclear Ab [Presence] in Serum",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=8061-4",
+  "retrieved": "2026-12-19"
+ }
+}

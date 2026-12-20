@@ -31,7 +31,7 @@ spec.loader.exec_module(maintenance)
 @pytest.mark.parametrize(
     ("family", "expected_digest"),
     [
-        (None, "c4937880b6bba15a6a87cece3e6096262f3a76edad34a215506002d616ef1b4c"),
+        (None, "d41731f277ed6f723ff8d4364a11aa857967fbf2629797c5cfbcc6f4bf81edb8"),
         (UNCERTAINTY_FAMILY, "c4177eb58dbe447e45d267130b770f39923c0d21dd6b019843120f91723dac85"),
         (PHARMA_FAMILY, "d29b26faa82f56aa0a7b242923d55fa6fc2e2438d20f96d236c52ae5ccfbf3ce"),
     ],
