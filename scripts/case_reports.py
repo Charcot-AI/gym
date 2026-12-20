@@ -217,6 +217,8 @@ def assemble(drafts: Path, screening: Path | None, limit: int) -> int:
             for quote in _quotes(item)
             if (found := locate(quote, full)) is not None
         }
+        # Two drafts of one article share its entry, so each adds its paragraphs.
+        cited |= {item["index"] for item in sources.get(pmcid, {}).get("paragraphs", [])}
         sources[pmcid] = full | {
             "paragraphs": [item for item in full["paragraphs"] if item["index"] in cited]
         }
