@@ -85,7 +85,8 @@ jobs:
           python-version: "3.11"
       - run: uv sync --group hf --extra openenv
       - run: uv run playwright install --with-deps chromium
-      # The suite is serial; four runners each take every fourth test file.
+      # The suite is serial. Each file goes, slowest first, to the runner with the least
+      # measured time so far; a file without a measurement counts as ten seconds.
       - name: Run this shard's test files
         env:
           CHARCOT_REQUIRE_BROWSER: "1"
@@ -93,7 +94,14 @@ jobs:
         run: |
           mapfile -t files < <(
             find tests \( -name 'test_*.py' -o -name '*_test.py' \) | LC_ALL=C sort |
-              awk -v shard="$SHARD" 'NR % 4 == shard % 4'
+              awk 'NR == FNR { seconds[$2] = $1; next } { print ($0 in seconds ? seconds[$0] : 10), $0 }' \
+                .github/pytest-seconds.txt - | LC_ALL=C sort -k1,1nr -k2,2 |
+              awk -v shard="$SHARD" '{
+                least = 1
+                for (i = 2; i <= 4; i++) if (load[i] < load[least]) least = i
+                load[least] += $1
+                if (least == shard) print $2
+              }'
           )
           uv run pytest "${files[@]}"
 

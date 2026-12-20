@@ -640,6 +640,24 @@ def test_duplicate_task_ids_fail_to_load(tmp_path: Path) -> None:
         load_tasks(tmp_path)
 
 
+def test_loaded_tasks_do_not_share_state_between_loads() -> None:
+    task_by_id("smoke-weight").initial_state["entry"].clear()
+    assert task_by_id("smoke-weight").initial_state["entry"]
+
+
+def test_packaged_tasks_are_read_again_after_a_file_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    value = task_by_id("smoke-weight").model_dump(mode="json")
+    monkeypatch.setattr("charcot_gym.task._PACKAGED_TASKS", tmp_path)
+    path = tmp_path / "synthetic" / "task.json"
+    path.parent.mkdir()
+    for prompt in ("first prompt", "second prompt, longer"):
+        path.write_text(json.dumps({**value, "prompt": prompt}), encoding="utf-8")
+        assert [task.prompt for task in load_tasks()] == [prompt]
+        assert [task.prompt for task in load_tasks()] == [prompt]
+
+
 def test_term_guard_runs_cleanly() -> None:
     result = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "maintenance.py"), "check"],
