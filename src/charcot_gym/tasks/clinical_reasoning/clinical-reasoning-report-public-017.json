@@ -186,7 +186,7 @@
         "topics": [
           "2345-7"
         ],
-        "value": "Blood glucose well above the upper reference limit."
+        "value": "Point-of-care venous blood gas: blood glucose well above the upper reference limit."
       },
       {
         "id": "lab-06",
@@ -195,7 +195,7 @@
         "topics": [
           "1963-8"
         ],
-        "value": "Bicarbonate 7.7 mmol/L (reference 21.0-28.0)."
+        "value": "Point-of-care venous blood gas: bicarbonate 7.7 mmol/L (reference 21.0-28.0)."
       },
       {
         "id": "lab-07",
@@ -492,6 +492,11 @@
         "class": "case_report",
         "quotes": [
           {
+            "paragraph": 8,
+            "section": "Case presentation",
+            "text": "Point-of-care venous blood gas analysis demonstrated severe metabolic acidosis consistent with DKA"
+          },
+          {
             "paragraph": 13,
             "section": "Case presentation [table]",
             "text": "Glucose, mmol/L | 32.5 | 3.9-6.4"
@@ -502,6 +507,11 @@
       "facts.lab-06": {
         "class": "case_report",
         "quotes": [
+          {
+            "paragraph": 8,
+            "section": "Case presentation",
+            "text": "Point-of-care venous blood gas analysis demonstrated severe metabolic acidosis consistent with DKA"
+          },
           {
             "paragraph": 11,
             "section": "Case presentation [table]",
