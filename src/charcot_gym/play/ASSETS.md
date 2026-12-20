@@ -35,7 +35,7 @@ this repository and is included for research and teaching, by decision of the pr
 | `records_archive.png` | pokeemerald, `data/layouts/Route114_LanettesHouse` |
 | `records_summary.png` | pokeemerald, `graphics/summary_screen/tiles.png` laid out by `page_info.bin` |
 | `map_town.png` | pokeemerald, a new ground layout of `data/tilesets/primary/general` and `data/tilesets/secondary/petalburg` metatiles |
-| `map_center.png`, `map_mart.png`, `map_hall.png`, `map_harbor.png`, `map_museum.png`, `map_club.png`, `map_house.png` | pokeemerald, buildings of `data/layouts/SlateportCity` |
+| `map_center.png`, `map_mart.png`, `map_hall.png`, `map_harbor.png`, `map_museum.png`, `map_club.png`, `map_house.png`, and `map_lab.png` and `map_trial.png` (recoloured `map_house.png`) | pokeemerald, buildings of `data/layouts/SlateportCity` |
 | `map_gym.png`, `map_school.png`, `map_arcade.png`, `map_cabin.png` | pokeemerald, buildings of `data/layouts/PetalburgCity`, `LilycoveCity`, `MauvilleCity` and `OldaleTown` |
 | `score_card.png`, `score_card_silver.png`, `score_card_gold.png`, `score_card_back.png` | pokeemerald, `graphics/trainer_card/tiles.png` laid out by `front.bin`, `back.bin` and `bg.bin`, in the `green`, `silver` and `gold` palettes |
 | `score_badges.png` | pokeemerald, `graphics/trainer_card/badges.png` |

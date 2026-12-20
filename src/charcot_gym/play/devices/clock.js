@@ -64,7 +64,7 @@
         add(run, { kind: "clock_fade", note: "" });
         const due = pending(run, clock);
         add(run, { kind: "clock_dial", from: before, to, lines: [to?.day ?? "", to ? hhmm(to) : "", spent, ...due.map(d => `Due ${d.at} ${d.what}`)], due });
-        // Lab results come back through the lab's own tube, as printed sheets and films.
+        // Test results come back through the device that ordered them, as printed sheets and films.
         const lab = DEVICES.find(d => d.arrives?.(frame));
         // What else the wait brought (the patient getting worse, a message) is still told at the clock.
         const rest = lab ? out.updates.filter(update => record(update).type !== "result") : [];

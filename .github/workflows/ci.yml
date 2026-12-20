@@ -2,12 +2,17 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
 jobs:
-  test:
+  static:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -20,17 +25,9 @@ jobs:
         with:
           python-version: "3.11"
       - run: uv sync --group hf --extra openenv
-      - run: uv run playwright install --with-deps chromium
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy src
-      - run: uv run pytest
-        env:
-          CHARCOT_REQUIRE_BROWSER: "1"
-      - run: uv run python scripts/maintenance.py check
-      - run: uv run python scripts/maintenance.py tasks --check
-      - run: uv run python scripts/maintenance.py report --check
-      - run: uv run python scripts/maintenance.py bands --check
       - run: uv build
       - name: Check package contents
         run: |
@@ -47,6 +44,91 @@ jobs:
                   names = sdist.getnames()
               assert not any(set(name.split("/")) & {"private", "internal"} for name in names)
           PY
+
+  paper:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install LaTeX
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y latexmk texlive-latex-extra texlive-fonts-recommended
+      - run: make -C paper bundle
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: gym-paper
+          path: |
+            paper/build/main.pdf
+            paper/build/arxiv-source.tar.gz
+          if-no-files-found: error
+
+  pytest:
+    name: pytest (${{ matrix.shard }}/4)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: uv sync --group hf --extra openenv
+      - run: uv run playwright install --with-deps chromium
+      # The suite is serial; four runners each take every fourth test file.
+      - name: Run this shard's test files
+        env:
+          CHARCOT_REQUIRE_BROWSER: "1"
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mapfile -t files < <(
+            find tests \( -name 'test_*.py' -o -name '*_test.py' \) | LC_ALL=C sort |
+              awk -v shard="$SHARD" 'NR % 4 == shard % 4'
+          )
+          uv run pytest "${files[@]}"
+
+  generated-artifacts:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: uv sync --group hf --extra openenv
+      - run: uv run playwright install --with-deps chromium
+      - run: uv run python scripts/maintenance.py check
+      - run: uv run python scripts/maintenance.py tasks --check
+      - run: uv run python scripts/maintenance.py report --check
+      - run: uv run python scripts/maintenance.py bands --check
+
+  # Branch protection requires one check named `test`.
+  test:
+    if: always()
+    needs: [static, pytest, generated-artifacts]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [[ ! "$RESULTS" =~ failure|cancelled|skipped ]]
 
   unlocked-install:
     runs-on: ubuntu-latest

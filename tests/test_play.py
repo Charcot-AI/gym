@@ -18,7 +18,7 @@ from charcot_gym.play import (
     render_html,
     scored_task_ids,
 )
-from charcot_gym.play.stage import place
+from charcot_gym.play.stage import place, staged, study
 from charcot_gym.play.viewer import scenes
 
 PLAYER = Player(kind="agent", name="reference")
@@ -231,3 +231,37 @@ def test_runs_without_a_scored_attempt_of_the_task_are_refused(tmp_path: Path) -
         load_run(write_run(tmp_path / "other", task), TASKS["smoke-precision"])
     with pytest.raises(ValueError, match="no scored attempt"):
         load_run(write_run(tmp_path / "skipped", task, status="not_supported"), task)
+
+
+@pytest.mark.parametrize(
+    ("code", "kind"),
+    [
+        ("718-7", "laboratory"),
+        ("58410-2", "laboratory"),
+        ("24628-0", "imaging"),
+        ("11524-6", "clinical"),
+        ("34552-0", "clinical"),
+        ("G0403", None),
+        ("not-a-code", None),
+    ],
+)
+def test_a_test_is_staged_by_the_class_of_its_code(code: str, kind: str | None) -> None:
+    order = {"type": "tool", "name": "order_test", "arguments": {"code": code, "reason": "x"}}
+
+    assert study(code) == kind
+    assert staged(order) == {"place": "bedside", "verb": "clinical", "study": kind}
+    assert staged({"type": "tool", "name": "examine", "arguments": {"code": code}})["study"] is None
+    assert staged({"type": "tool", "name": "order_test", "arguments": "odd"})["study"] is None
+
+
+def test_every_orderable_loinc_test_of_a_public_task_has_a_class() -> None:
+    orderable = {
+        action.code
+        for task in load_tasks()
+        if task.case is not None
+        for action in task.case.actions
+        if action.tool == "order_test" and action.system == "http://loinc.org"
+    }
+
+    assert orderable
+    assert not {code for code in orderable if study(code) is None}
