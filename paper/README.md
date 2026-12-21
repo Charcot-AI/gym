@@ -1,4 +1,8 @@
-# Charcot Gym uncertainty paper
+# Do LLMs Know How Sure They Are? Evaluating Forecast Uncertainty on Clinical Data
+
+The paper compares 90% prediction intervals from eight language models
+and three baselines against later laboratory measurements in 350 patients.
+It reports a retrospective evaluation, not a training experiment.
 
 The manuscript is a draft for an arXiv preprint ahead of a planned NeurIPS
 2027 Datasets & Benchmarks submission. It uses the official [NeurIPS 2026
@@ -21,38 +25,33 @@ make -C paper arxiv
 
 The build produces `paper/build/main.pdf` and an arXiv source
 bundle at `paper/build/arxiv-source.tar.gz`. The bundle includes the
-manuscript, style, compiled bibliography, and generated plot coordinates
-and table rows. The figures are drawn by TikZ from the included LaTeX
-sources. To compile the extracted bundle, run pdfLaTeX on main.tex twice;
-no BibTeX run, Python scripts, or data files are needed. The synthetic results
-use the committed [later simulation summary](results/r1-v2/summary.json) and
-[EpICL replicate table](../docs/epicl-finetune.md#replicates). The
-[earlier simulation summary](results/r1/summary.json) remains separate. The CI paper job
-builds both and uploads them as the `gym-paper` artifact.
+manuscript, style, compiled bibliography and coordinates for the opening
+figure. To compile the extracted bundle, run pdfLaTeX on `main.tex` until
+references stabilize. No BibTeX run, Python scripts or data files are needed.
+The CI paper job uploads the PDF and source bundle as the `gym-paper` artifact.
 
 ## Result inputs
 
-The build converts the two synthetic sources into
-`paper/build/synthetic-forecasts.json` and `paper/build/synthetic-epicl.json`.
-The synthetic results tables read these files using the
-[aggregate schema](aggregate-results.schema.json).
-The opening lab figure uses one committed synthetic task. It displays
-quantiles of the simulator's reference distribution, not a fitted model.
+The LaTeX tables and plots contain reviewed aggregate estimates, including
+ranges and withheld cells under the small-count policy. The appendix lists
+the two release digests. Building the paper does not re-run inference or
+scoring. Patient records, individual forecasts and prompts remain private.
+The opening illustration uses one public synthetic task and shows the
+simulator's quantiles. Illustrative values do not enter the clinical results.
 
-A result row describes one model, target, and population. Each metric
-records an estimate, an optional released count, and an optional interval
-`[lower, upper]`. Use null for unavailable fields. Use one unit and
-interval definition per metric name; label different interval methods or
-levels explicitly when comparing them. The coverage plot reads the exact
-metric name `90% interval coverage` and expects proportions between zero
-and one. No retrospective data are needed to build; without a public export
-the retrospective display says results are pending.
+## Separate display tools
 
-After disclosure review, build with the approved public post-DP export
-and the digest from the approval record, not a digest copied from the export:
+The [simulation summary](results/r1-v2/summary.json) and
+[EpICL replicate table](../docs/epicl-finetune.md#replicates) remain
+available separately. To generate their tables, run
+`make -C paper build/r1-display.tex build/epicl-display.tex`.
+Neither table enters the manuscript or the source bundle.
+
+To render a separate public post-DP export, use its approval record's
+digest, not a digest copied from the export:
 
 ```sh
-make -C paper bundle PAPER_PYTHON=../.venv/bin/python \
+make -C paper build/retrospective-display.tex PAPER_PYTHON=../.venv/bin/python \
   RETROSPECTIVE_EXPORT=/absolute/path/to/public-export.json \
   RETROSPECTIVE_APPROVED_SHA256="$APPROVED_SHA256"
 ```
@@ -63,17 +62,12 @@ The validator (`uncertainty_export_contract.py`) and
 the data-lake repository under `src/voa_datalake/`; copy both together when updating
 the contract. The [synthetic export](results/synthetic-retrospective-export.json)
 exercises the same format but declares no real privacy mechanism or approval.
-The paper never accepts the restricted aggregate. Only generated LaTeX enters
-the source bundle; do not put restricted inputs in this repository.
+This tool does not change the paper. Do not put restricted inputs in this repository.
 
 ## Submission
 
 The appendices include a datasheet, reproducibility record, access
 conditions, and a draft NeurIPS paper checklist. Before submission, check
-the final 2027 call, confirm the ethics and access statements, and supply
-the permanent reviewer-accessible synthetic release and its Croissant
-metadata if required. The [2026 hosting rules][hosting] require valid
-Croissant metadata and reviewer access for contributed datasets.
+the final 2027 call and confirm the ethics and access statements.
 
 [template]: https://neurips.cc/Conferences/2026/CallForEvaluationsDatasets
-[hosting]: https://neurips.cc/Conferences/2026/EvaluationsDatasetsHosting
