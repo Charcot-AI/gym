@@ -5,8 +5,9 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
+from fractions import Fraction
 from itertools import pairwise
-from math import ceil, isfinite, nan, sqrt
+from math import ceil, isfinite, lcm, nan, sqrt
 from pathlib import Path
 from random import Random
 from statistics import NormalDist, correlation, mean, median, stdev
@@ -68,22 +69,25 @@ def _weekly_grid(history: LabHistory) -> list[float]:
 def _mixture_forecast(
     rows: Sequence[Sequence[float]], weights: Counter[int]
 ) -> tuple[LabInterval, float]:
+    # Count mass in integer units so an exact quantile boundary stays on its atom.
+    denominator = lcm(*(len(rows[week - 1]) for week in weights))
     atoms = sorted(
-        (value, weight / len(rows[week - 1]))
+        (value, weight * denominator // len(rows[week - 1]))
         for week, weight in weights.items()
         for value in rows[week - 1]
     )
-    total = sum(weights.values())
+    total = denominator * sum(weights.values())
+    tail = Fraction(str(ALPHA)) / 2
+    ranks = (ceil(total * level) for level in (tail, Fraction(1, 2), 1 - tail))
     quantiles = []
-    levels = iter((ALPHA / 2, 0.5, 1 - ALPHA / 2))
-    level = next(levels, None)
-    cumulative = 0.0
+    rank = next(ranks, None)
+    cumulative = 0
     for value, mass in atoms:
         cumulative += mass
-        while level is not None and cumulative >= total * level:
+        while rank is not None and cumulative >= rank:
             quantiles.append(value)
-            level = next(levels, None)
-        if level is None:
+            rank = next(ranks, None)
+        if rank is None:
             break
     lower, central, upper = quantiles
     return _bounded_interval(lower, upper), _bound_lab(central)

@@ -1595,7 +1595,7 @@ def _admission(chart: _Chart, start: datetime) -> tuple[dict[str, Any], dict[str
         f"{patient.name} was admitted to the hospital with {admission['reason']}.",
         resources=[encounter],
     )
-    completed = deepcopy(encounter) | {"status": "completed"}
+    completed: dict[str, Any] = deepcopy(encounter) | {"status": "completed"}
     document = _document_reference(patient, *DOCUMENT_TYPES["discharge"], "")
     document["context"] = [{"reference": f"Encounter/{patient.id}-admission"}]
     discharged = _event("state_change", patient, "", resources=[completed, document])
