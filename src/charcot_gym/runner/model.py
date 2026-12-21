@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+OPENROUTER_APP_TITLE = "Charcot Gym"
+OPENROUTER_APP_URL = "https://github.com/Charcot-AI/gym"
 
 if TYPE_CHECKING:
     from langchain_core.language_models import BaseChatModel, LanguageModelInput
@@ -75,6 +79,9 @@ def load_model(config: ModelConfig) -> BaseChatModel:
     kwargs = dict(config.model.kwargs)
     if {"model_provider", "configurable_fields", "config_prefix"} & kwargs.keys():
         raise ValueError("model arguments may not override LangChain provider selection")
+    if config.model.provider == "openrouter":
+        kwargs.setdefault("app_title", os.environ.get("OPENROUTER_APP_TITLE", OPENROUTER_APP_TITLE))
+        kwargs.setdefault("app_url", os.environ.get("OPENROUTER_APP_URL", OPENROUTER_APP_URL))
     provider_retries_off = 1 if config.model.provider == "google_genai" else 0
     if kwargs.pop("max_retries", provider_retries_off) != provider_retries_off:
         raise ValueError("provider retries must be disabled; use retry_attempts instead")
