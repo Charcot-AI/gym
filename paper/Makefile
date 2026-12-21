@@ -6,7 +6,6 @@ EPICL_DISPLAY := build/epicl-display.tex
 RETROSPECTIVE_DISPLAY := build/retrospective-display.tex
 FORECAST_EXAMPLE := build/forecast-example.tex
 FORECAST_TASK := ../src/charcot_gym/tasks/clinical_uncertainty/clinical-uncertainty-public-v2-017.json
-DISPLAY := $(R1_DISPLAY) $(EPICL_DISPLAY) $(RETROSPECTIVE_DISPLAY) $(FORECAST_EXAMPLE)
 PAPER_PYTHON ?= python3
 
 .PHONY: all arxiv bundle clean force-retrospective
@@ -36,7 +35,7 @@ $(RETROSPECTIVE_DISPLAY): retrospective_display.py aggregate_results.py uncertai
 	mkdir -p build
 	$(PAPER_PYTHON) $< "$@" $(if $(RETROSPECTIVE_EXPORT),--export "$(RETROSPECTIVE_EXPORT)") $(if $(RETROSPECTIVE_APPROVED_SHA256),--approved-sha256 "$(RETROSPECTIVE_APPROVED_SHA256)")
 
-$(PDF): $(PUBLIC_SOURCES) refs.bib $(DISPLAY) Makefile
+$(PDF): $(PUBLIC_SOURCES) refs.bib $(FORECAST_EXAMPLE) Makefile
 	mkdir -p build
 	latexmk -pdf -bibtex -Werror -interaction=nonstopmode -halt-on-error -outdir=build main.tex
 	grep -E '(^|[[:space:]])Warning([[:space:]:]|--)|^(Overfull|Underfull) ' build/main.log build/main.blg; test $$? -eq 1
@@ -45,8 +44,8 @@ bundle: arxiv
 
 arxiv: $(BUNDLE)
 
-$(BUNDLE): $(PDF) $(PUBLIC_SOURCES) $(DISPLAY) Makefile
-	tar -czf $@ $(PUBLIC_SOURCES) -C build main.bbl $(notdir $(DISPLAY))
+$(BUNDLE): $(PDF) $(PUBLIC_SOURCES) $(FORECAST_EXAMPLE) Makefile
+	tar -czf $@ $(PUBLIC_SOURCES) -C build main.bbl $(notdir $(FORECAST_EXAMPLE))
 
 clean:
 	rm -rf build

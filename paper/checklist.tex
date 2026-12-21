@@ -1,52 +1,85 @@
 \section*{NeurIPS Paper Checklist}
 
-This draft follows the
-\href{https://neurips.cc/public/guides/PaperChecklist}{NeurIPS paper checklist}.
-Use the official 2027 form when it becomes available.
-
 \begin{enumerate}
-  \item \textbf{Claims.} \answerYes{} The abstract reports synthetic
-  evidence and identifies unmeasured clinical and calibration results.
-  \item \textbf{Limitations.} \answerYes{} Section~\ref{sec:limitations}
-  covers transfer, selective follow-up, and the limits of clinical inference.
-  \item \textbf{Theory, assumptions, and proofs.} \answerNA{} The paper
-  presents no new theoretical results.
-  \item \textbf{Experimental result reproducibility.} \answerNo{}
-  The archived aggregates reproduce the displays, and the recipe
-  reproduces the synthetic design. Some original environment and
-  served-model revisions are not recorded (Section~\ref{sec:reproducibility}).
-  \item \textbf{Open access to data and code.} \answerNo{} The synthetic
-  generator, code, and summaries are public. Patient-level records are
-  restricted (Section~\ref{sec:governance}).
-  \item \textbf{Experimental setting and details.} \answerYes{}
-  The paper describes scoring, splits, and training settings; the
-  reproducibility appendix links the runnable recipe.
-  \item \textbf{Statistical significance.} \answerNo{} The EpICL
-  analysis uses paired bootstrap intervals clustered by seed. The
-  descriptive means from the partial simulation runs have no intervals.
-  \item \textbf{Compute resources.} \answerNo{} Only part of the
-  compute and cost record is available (Section~\ref{sec:reproducibility}).
-  \item \textbf{Code of ethics.} \answerYes{} The author reviewed
-  the Code of Ethics. Section~\ref{sec:governance} states the data
-  basis and the absence of ethics committee review.
-  \item \textbf{Broader impacts.} \answerYes{} The datasheet discusses
-  inappropriate clinical reliance and the limits of the evidence.
-  \item \textbf{Safeguards.} \answerYes{} Section~\ref{sec:governance}
-  describes the release restrictions. This draft does not release
-  a model trained on patient records.
-  \item \textbf{Licenses for existing assets.} \answerNo{} The paper
-  cites model sources and identifies restrictions; a complete
-  review of third-party terms has not been done.
-  \item \textbf{New assets.} \answerYes{} Section~\ref{sec:datasheet}
-  documents the benchmark and the intended use of each split.
-  \item \textbf{Crowdsourcing and human-subject instructions.}
-  \answerNA{} This draft reports no physician pilot or crowdsourcing
-  results. Review materials must accompany any report of the pilot.
-  \item \textbf{Ethics approval.} \answerNo{} The retrospective
-  protocol was not reviewed by a research ethics committee
-  (Section~\ref{sec:governance}). This paper reports no physician
-  pilot.
-  \item \textbf{Declaration of LLM usage.} \answerYes{} The paper
-  identifies language models as evaluated forecasters and gives
-  their retrospective inference protocol.
+
+\item {\bf Claims}
+  \item[] Question: Do the main claims made in the abstract and introduction accurately reflect the paper's contributions and scope?
+  \item[] Answer: \answerYes{}
+  \item[] Justification: The claims are retrospective results for 90\% prediction intervals from eight language models and three statistical baselines on five laboratory outcomes (Table~\ref{tab:real-coverage}), the evaluation design, and a protocol for components not yet evaluated. The abstract states that event and cohort forecasts are not yet evaluated on clinical records.
+
+\item {\bf Limitations}
+  \item[] Question: Does the paper discuss the limitations of the work performed by the authors?
+  \item[] Answer: \answerYes{}
+  \item[] Justification: Section~\ref{sec:limitations} covers the single round, the sample size per test, the single data source, selection bias from selective follow-up, and the absence of evidence on clinical decisions.
+
+\item {\bf Theory assumptions and proofs}
+  \item[] Question: For each theoretical result, does the paper provide the full set of assumptions and a complete (and correct) proof?
+  \item[] Answer: \answerNA{}
+  \item[] Justification: The paper presents no theoretical results.
+
+\item {\bf Experimental result reproducibility}
+  \item[] Question: Does the paper fully disclose all the information needed to reproduce the main experimental results of the paper to the extent that it affects the main claims and/or conclusions of the paper (regardless of whether the code and data are provided or not)?
+  \item[] Answer: \answerNo{}
+  \item[] Justification: The protocol, models, scoring rules, and released aggregates are described (Sections~\ref{sec:retrospective} and~\ref{sec:reproducibility}), but the patient records and prompts are private, so the results cannot be reproduced outside the secure research environment.
+
+\item {\bf Open access to data and code}
+  \item[] Question: Does the paper provide open access to the data and code, with sufficient instructions to faithfully reproduce the main experimental results, as described in supplemental material?
+  \item[] Answer: \answerNo{}
+  \item[] Justification: The scoring code is public (Section~\ref{sec:reproducibility}). Patient-level records, prompts, and predictions are not, so the results cannot be reproduced outside the secure research environment (Section~\ref{sec:governance}).
+
+\item {\bf Experimental setting/details}
+  \item[] Question: Does the paper specify all the training and test details (e.g., data splits, hyperparameters, how they were chosen, type of optimizer) necessary to understand the results?
+  \item[] Answer: \answerYes{}
+  \item[] Justification: Section~\ref{sec:retrospective} gives the sampling, cutoff, outcome window, models, baselines, and scoring rules. No model is trained.
+
+\item {\bf Experiment statistical significance}
+  \item[] Question: Does the paper report error bars suitably and correctly defined or other appropriate information about the statistical significance of the experiments?
+  \item[] Answer: \answerNo{}
+  \item[] Justification: The split by interval width carries 95\% bootstrap intervals over patients (Figure~\ref{fig:real-sharpness}), as do the widths and scores (Section~\ref{sec:retrospective-results-display}). The per-model coverage in Table~\ref{tab:real-coverage} is reported without intervals, and many cells are ranges under the small-count rule.
+
+\item {\bf Experiments compute resources}
+  \item[] Question: For each experiment, does the paper provide sufficient information on the computer resources (type of compute workers, memory, time of execution) needed to reproduce the experiments?
+  \item[] Answer: \answerNo{}
+  \item[] Justification: Section~\ref{sec:reproducibility} reports the number of requests and their cost. The run time of the baselines was not recorded.
+
+\item {\bf Code of ethics}
+  \item[] Question: Does the research conducted in the paper conform, in every respect, with the NeurIPS Code of Ethics \url{https://neurips.cc/public/EthicsGuidelines}?
+  \item[] Answer: \answerYes{}
+  \item[] Justification: The results use de-identified records and are reported as aggregates. Section~\ref{sec:governance} states the basis for using the records and the absence of research ethics committee review.
+
+\item {\bf Broader impacts}
+  \item[] Question: Does the paper discuss both potential positive societal impacts and negative societal impacts of the work performed?
+  \item[] Answer: \answerYes{}
+  \item[] Justification: The introduction motivates calibrated forecasts for clinical use. Section~\ref{sec:limitations} warns against reading forecast accuracy as clinical benefit.
+
+\item {\bf Safeguards}
+  \item[] Question: Does the paper describe safeguards that have been put in place for responsible release of data or models that have a high risk for misuse (e.g., pre-trained language models, image generators, or scraped datasets)?
+  \item[] Answer: \answerYes{}
+  \item[] Justification: Patient-level records, outcomes, and predictions are not released; only reviewed aggregates under small-count controls are (Section~\ref{sec:governance}). No model trained on patient records is released.
+
+\item {\bf Licenses for existing assets}
+  \item[] Question: Are the creators or original owners of assets (e.g., code, data, models), used in the paper, properly credited and are the license and terms of use explicitly mentioned and properly respected?
+  \item[] Answer: \answerNo{}
+  \item[] Justification: The paper cites EpICL, Chronos-3, and Timestral. It names the evaluated language models without citing them and does not state the licenses of models or libraries.
+
+\item {\bf New assets}
+  \item[] Question: Are new assets introduced in the paper well documented and is the documentation provided alongside the assets?
+  \item[] Answer: \answerYes{}
+  \item[] Justification: Section~\ref{sec:datasheet} documents composition, collection, intended uses, and distribution. The scoring code is released under Apache~2.0.
+
+\item {\bf Crowdsourcing and research with human subjects}
+  \item[] Question: For crowdsourcing experiments and research with human subjects, does the paper include the full text of instructions given to participants and screenshots, if applicable, as well as details about compensation (if any)?
+  \item[] Answer: \answerNA{}
+  \item[] Justification: The paper reports no crowdsourcing and no results from human participants.
+
+\item {\bf Institutional review board (IRB) approvals or equivalent for research with human subjects}
+  \item[] Question: Does the paper describe potential risks incurred by study participants, whether such risks were disclosed to the subjects, and whether Institutional Review Board (IRB) approvals (or an equivalent approval/review based on the requirements of your country or institution) were obtained?
+  \item[] Answer: \answerNo{}
+  \item[] Justification: The retrospective evaluation uses de-identified records, was not reviewed by a research ethics committee, and patients gave no study-specific consent (Section~\ref{sec:governance}).
+
+\item {\bf Declaration of LLM usage}
+  \item[] Question: Does the paper describe the usage of LLMs if it is an important, original, or non-standard component of the core methods in this research? Note that if the LLM is used only for writing, editing, or formatting purposes and does \emph{not} impact the core methodology, scientific rigor, or originality of the research, declaration is not required.
+  \item[] Answer: \answerYes{}
+  \item[] Justification: Language models are the evaluated forecasters; Section~\ref{sec:retrospective} describes their inputs and querying.
+
 \end{enumerate}

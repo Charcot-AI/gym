@@ -1,6 +1,7 @@
 \documentclass{article}
 
 \usepackage[T1]{fontenc}
+\PassOptionsToPackage{numbers,sort&compress}{natbib}
 \usepackage[eandd,preprint]{neurips_2026}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs,longtable,tabularx}
@@ -14,7 +15,8 @@
 \definecolor{gymMist}{HTML}{E9E9EC}
 \definecolor{gymDim}{HTML}{7C7C84}
 \definecolor{gymAccent}{HTML}{8236FF}
-\newcommand{\figstep}[2]{{\ttfamily\footnotesize\textcolor{gymAccent}{#1}\hspace{.6em}\textcolor{gymDim}{\MakeUppercase{#2}}}}
+\newcommand{\figtitle}[1]{{\sffamily\footnotesize\textcolor{gymDim}{#1}}}
+
 
 \hypersetup{
   colorlinks=true,
@@ -24,35 +26,41 @@
   pdfauthor={Solano Amadori - charcot.ai}
 }
 
-\title{Before Clinical Autonomy: Evaluating Forecast Uncertainty With Synthetic and Clinical Data}
+\title{Do LLMs Know How Sure They Are?\\Evaluating Forecast Uncertainty on Clinical Data}
 \author{Solano Amadori\\\nolinkurl{charcot.ai}}
 
 \begin{document}
 \raggedbottom
-\input{r1-display.tex}
-\input{epicl-display.tex}
-\input{retrospective-display.tex}
 \maketitle
 
 \begin{abstract}
-Autonomous clinical care requires forecasts whose confidence matches
-what happens to patients. Clinical benchmarks such as MedAgentBench
-and HealthBench score task completion or responses
-\citep{jiang2025medagentbench,arora2025healthbench}. We test a different
-capability: whether models forecast later lab results and clinical
-events with calibrated uncertainty. Our benchmark pairs public
-simulation with retrospective evaluation against observed outcomes.
-Under the protocol, patient records stay in a secure research
-environment. Only approved differentially private aggregates leave for
-simulator calibration. In simulation, fine-tuned EpICL achieved a
-weighted interval score about 13--23\% lower than the Bayesian
-baseline in test settings covered by the training prior. The public
-benchmark lets researchers train and compare forecasts without
-access to patient records. Retrospective evaluation tests calibration
-against real outcomes before models are evaluated in supervised
-clinical use. We report simulation results here; retrospective
-performance and the effect of simulator calibration with clinical
-aggregates remain unmeasured.
+In 2024, 71\% of US hospitals reported predictive AI integrated with
+their electronic health record \citep{onc2025predictive}, and language
+models now complete over 90\% of the tasks in a clinical agent
+benchmark \citep{stanford2026medicalai}. Evaluation has not kept pace.
+Of 519 evaluations of language models in health care, 5\% used
+patient-care data \citep{bedi2025}, and clinical benchmarks score task
+completion or response quality
+\citep{jiang2025medagentbench,arora2025healthbench}, not whether the
+confidence a model states matches what later happens to the patient.
+No system should act on its own forecast before that match is
+measured. We measure it on electronic health records held in a secure
+research environment. For each of 350 patients, eight frontier
+language models received the preceding year of history, an
+irregularly sampled series of earlier results, and were asked for a
+90\% prediction interval for the next result of one of five routine
+laboratory tests, scored against the result recorded later. What a
+stated 90\% meant depended on the test. For glucose, the intervals of
+seven of eight models covered 85--99\% of later results; for
+creatinine and HbA1c, coverage ranged from 62\% to 99\% across
+models; for LDL cholesterol, no model exceeded 76\%. Reference
+forecasters built from each patient's earlier results covered
+88--99\% on the four tests with 84 or more patients. In each of the
+seven models with a releasable split, the narrower half of the
+intervals tended to cover less than the wider half. Four models
+returned a valid interval for every patient; one did so for fewer
+than half. Event and cohort forecasts
+have not yet been evaluated on clinical records.
 \end{abstract}
 
 \begin{figure}[!ht]
@@ -72,9 +80,9 @@ aggregates remain unmeasured.
     }
     \draw[gymInk] (0,6.2) -- (0,7.9);
     \node[below] at (0,6.16) {Cutoff};
-    \node[below,text=gymDim] at (-75,5.93) {Days before the forecast cutoff};
-    \node[anchor=north west] at (-161,7.87) {\figstep{01}{History the model sees}};
-    \node[anchor=north west] at (4,7.87) {\figstep{02}{Forecast, scored later}};
+    \node[below,text=gymDim] at (-75,5.93) {Days relative to the forecast cutoff};
+    \node[anchor=north west] at (-161,7.87) {\figtitle{History}};
+    \node[anchor=north west] at (4,7.87) {\figtitle{Forecast}};
     \newcommand{\ForecastHistory}[1]{%
       \draw[semithick,gymInk] plot[mark=*,mark size=1.7pt] coordinates {#1}
         coordinate (last);}
@@ -88,324 +96,698 @@ aggregates remain unmeasured.
       \node[right,text=gymDim] at ([xshift=4pt]#1,#3) {50\% interval};
       \node[right,text=gymDim] at ([xshift=4pt]#1,#4) {Median};}
     \newcommand{\ForecastObserved}[2]{%
-      \fill[gymAccent] (#1,#2) circle[radius=2.6pt];
-      \node[right,text=gymAccent] at ([xshift=4pt]#1,#2) {\textbf{Observed #2}};}
+      \fill[gymInk] (#1,#2) circle[radius=2.6pt];
+      \node[right] at ([xshift=4pt]#1,#2) {\textbf{Observed #2}};}
     \input{forecast-example.tex}
   \end{tikzpicture}
-  \caption{A forecast is a range, and the later result scores it. Dots
-  are one simulated patient's glycated hemoglobin (HbA1c) measurements
-  up to the cutoff. The shaded fan is the simulator's reference forecast
-  for the follow-up day: the dashed line is the median, the darker band
-  holds the central 50\% of outcomes (25th--75th percentiles), and the
-  lighter band the central 90\% (5th--95th). The purple dot is the
-  simulated follow-up result, on the upper edge of the 50\% band.
-  Forecasting uses only the history; scoring uses only the later
-  result. Layout inspired by Figure~1 of \citet{braun2026epicl}.}
+  \caption{Illustrative example with simulated values, not a patient
+  record. A model sees the earlier results of a test up to the cutoff
+  and states an interval for the next result (shaded: 50\% and 90\%).
+  The result recorded later scores the forecast. The evaluation
+  elicits the 90\% interval only.}
   \label{fig:forecast-example}
 \end{figure}
 
-\noindent \href{https://github.com/Charcot-AI/gym}{Charcot source code}.
-
 \section{Introduction}
 
-Before a clinical system acts on a forecast, we need to know whether
-the uncertainty it reports matches observed outcomes. A study of 1,072
-machine-learning clinical prediction models published in 2017--2019
-found that only 5.2\% reached clinical implementation by its August
-2025 citation cutoff \citep{suh2026implementation}. The MedAgentBench
-team reported that task completion rose from under 70\% in early
-2025 to over 90\% by 2026 \citep{stanford2026medicalai}. That benchmark
-measures task completion rather than calibration against future patient
-outcomes \citep{jiang2025medagentbench}.
+In 2024, 71\% of US hospitals reported using predictive AI in their
+electronic health record \citep{onc2025predictive}, and the best
+models' task completion rate on MedAgentBench rose from under 70\% in
+early 2025 to over 90\% by 2026 \citep{stanford2026medicalai}.
+Evaluation has not kept pace. Only 5\% of 519 studies of language
+models in health care used data from patient care \citep{bedi2025},
+and of 1,072 machine-learning clinical prediction models published in
+2017--2019, 5.2\% had reached clinical implementation by August 2025
+\citep{suh2026implementation}. Clinical benchmarks such as
+MedAgentBench and HealthBench grade actions and answers with automated
+checks or physician-written criteria
+\citep{jiang2025medagentbench,arora2025healthbench}. Neither evaluates
+calibration, the agreement between a model's stated uncertainty and
+observed patient outcomes.
 
-Simulation and retrospective evaluation both test forecasts without
-altering care. We use prediction-model evaluation terminology from
-TRIPOD+AI \citep{collins2024tripod}. Prospective silent evaluation
-generates predictions without showing them to clinicians
-\citep{zachariah2022prospective}. In supervised clinical use, physicians
-retain final decision authority; DECIDE-AI addresses early evaluation
-of decision support in that setting \citep{vasey2022decide}. Those later
-stages and regulatory clearance are outside this study.
+Calibration is what makes a forecast usable. \citet{ledley1959}
+formalized diagnosis as Bayesian updating of a pre-test probability,
+and clinicians apply the rule imperfectly: 14 of 61 physicians and
+trainees correctly computed the probability of disease after a
+positive result \citep{manrai2014}. Uncertainty elicited from language
+models shows comparable deficits. On hospital records, verbalized
+diagnostic confidence discriminated worse than a classifier trained
+on the structured records
+\citep{gao2025}; on general numeric questions, none of eleven recent
+models reached nominal coverage with its 90\% prediction intervals
+\citep{qin2026quantsightbench}. Agreement among a model's sampled
+answers is no substitute, since the answers can be unanimous and wrong
+\citep{wang2026unanimously}. We found no evaluation of such intervals
+from general-purpose language models for the future laboratory values of individual patients, although
+later measurements supply a reference that depends neither on
+annotator judgment nor on a model-generated label.
 
-When a clinic freezes patient histories, an interval for
-one patient's next HbA1c can inform whether to seek another measurement
-(Figure~\ref{fig:forecast-example}).
-An interval for the number of patients whose next HbA1c will exceed a
-threshold estimates how much follow-up the clinic might need.
-Agreement among model answers can coexist with error
-\citep{wang2026unanimously}. Proper scores reward honest reporting of
-uncertainty in expectation \citep{gneiting2007proper}.
+We report that evaluation. On electronic health records held in a
+secure research environment, eight frontier language models were each
+asked for a 90\% prediction interval for the next result of a routine
+laboratory test, given the preceding year of a patient's history
+(Figure~\ref{fig:forecast-example}), for 350 patients and five tests:
+creatinine, estimated glomerular filtration rate (eGFR), glucose,
+glycated hemoglobin (HbA1c), and low-density lipoprotein (LDL)
+cholesterol. The intervals are scored against the result recorded
+later, by empirical coverage, width, and the interval score
+\citep{gneiting2007proper}. The task is probabilistic forecasting of
+an irregularly sampled series: a test is measured when a clinician
+orders it, and the forecast is for the next measurement, whenever it
+falls in the following 90 days.
 
-Public clinical benchmarks often grade answers or actions using
-automated checks or criteria written by physicians
-\citep{jiang2025medagentbench,arora2025healthbench}. To check a forecast
-against a later chart event, an evaluator must see both the history
-at the cutoff and the outcome. Those records are private. Even inside
-the secure research environment, follow-up is selective. We observe the
-next HbA1c only if the patient is tested and the result is recorded.
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[x=.15cm,y=1cm,font=\sffamily\small,text=gymInk]
+    \fill[gymMist!55] (40,-3.75) rectangle (100,.5);
+    \foreach \t in {40,50,60,70,80,100} {
+      \draw[gymInk!10] (\t,-3.75) -- (\t,.5);
+      \node[below,text=gymDim,font=\sffamily\footnotesize] at (\t,-3.8) {\t\%};
+    }
+    \draw[gymInk] (40,-3.75) -- (100,-3.75);
+    \draw[gymInk,densely dashed] (90,-3.75) -- (90,.5);
+    \node[above,font=\sffamily\footnotesize] at (90,.5) {Nominal 90\%};
+    \node[below,text=gymDim] at (70,-4.25) {Empirical coverage of 90\% intervals};
+    \node[anchor=east] at (37,0.00) {Glucose};
+    \node[anchor=east,text=gymDim,font=\sffamily\scriptsize] at (37,-0.36) {$n=84$};
+    \node[anchor=west,text=gymDim,font=\sffamily\scriptsize] at (100.5,0.00) {7 models};
+    \fill[gymAccent!36] (85,-0.13) rectangle (99,0.13);
+    \foreach \c in {66}
+      \fill[gymAccent,draw=white,line width=.4pt] (\c,0.00) circle[radius=2.6pt];
+    \fill[gymDim!45] (88,-0.42) rectangle (99,-0.32);
+    \node[anchor=east] at (37,-1.00) {HbA1c};
+    \node[anchor=east,text=gymDim,font=\sffamily\scriptsize] at (37,-1.36) {$n=85$};
+    \node[anchor=west,text=gymDim,font=\sffamily\scriptsize] at (100.5,-1.00) {4 models};
+    \fill[gymAccent!36] (88,-1.13) rectangle (99,-0.87);
+    \foreach \c in {62,84,88}
+      \fill[gymAccent,draw=white,line width=.4pt] (\c,-1.00) circle[radius=2.6pt];
+    \fill[gymDim!45] (88,-1.42) rectangle (99,-1.32);
+    \node[anchor=east] at (37,-2.00) {Creatinine};
+    \node[anchor=east,text=gymDim,font=\sffamily\scriptsize] at (37,-2.36) {$n=84$};
+    \node[anchor=west,text=gymDim,font=\sffamily\scriptsize] at (100.5,-2.00) {2 models};
+    \fill[gymAccent!36] (89,-2.13) rectangle (99,-1.87);
+    \foreach \c in {66,78,79,82,88}
+      \fill[gymAccent,draw=white,line width=.4pt] (\c,-2.00) circle[radius=2.6pt];
+    \fill[gymDim!45] (88,-2.42) rectangle (99,-2.32);
+    \node[anchor=east] at (37,-3.00) {LDL cholesterol};
+    \node[anchor=east,text=gymDim,font=\sffamily\scriptsize] at (37,-3.36) {$n=84$};
+    \node[anchor=west,text=gymDim,font=\sffamily\scriptsize] at (100.5,-3.00) {1 model};
+    \fill[gymAccent!36] (60,-3.13) rectangle (67,-2.87);
+    \foreach \c in {48,60,68,71,74,75,76}
+      \fill[gymAccent,draw=white,line width=.4pt] (\c,-3.00) circle[radius=2.6pt];
+    \fill[gymDim!45] (89,-3.42) rectangle (99,-3.32);
+    \fill[gymAccent] (41,-5.1) circle[radius=2.6pt];
+    \node[anchor=west,text=gymDim,font=\sffamily\footnotesize] at (42,-5.1) {language model};
+    \fill[gymAccent!36] (60,-5.23) rectangle (64,-4.97);
+    \node[anchor=west,text=gymDim,font=\sffamily\footnotesize] at (65,-5.1) {range (small-count rule)};
+    \fill[gymDim!45] (87,-5.15) rectangle (91,-5.05);
+    \node[anchor=west,text=gymDim,font=\sffamily\footnotesize] at (92,-5.1) {three baselines};
+  \end{tikzpicture}
+  \caption{The same stated 90\% means something different for each
+    test. A dot is the exact coverage of one language model; a band
+    holds the models whose coverage is released as a range, with their
+    number beside it. Gray: range over the three baselines. $n$:
+    patients per test. Two cells are not released; eGFR ($n=13$) is in
+    Table~\ref{tab:real-egfr}.}
+  \label{fig:overview}
+\end{figure}
 
-\paragraph{What the benchmark adds.}
+Calibration depended on the test (Figure~\ref{fig:overview},
+\S\ref{sec:real-results}). For glucose, seven of eight models covered
+85--99\% of later results. For creatinine and HbA1c, coverage ranged
+from 62\% to 99\% across models. For LDL cholesterol, no model
+exceeded 76\%. Three reference forecasters built from each patient's
+earlier results covered 88--99\% on these four tests; eGFR, with 13
+patients, is too small to compare. Only four models returned a
+usable interval for every patient. Nothing in a stated 90\% tells a user which of these cases
+applies.
+
+\paragraph{Contributions.}
 \begin{enumerate}
-  \item Public simulation tasks and a fine-tuned comparator that
-  researchers can reproduce (\S\ref{sec:synthetic} and
-  Figure~\ref{fig:epicl-wis}).
-  \item A clinical protocol using the same rules to score future labs,
-  events, and cohort outcomes (\S\ref{sec:retrospective}).
-  \item A release contract for approved differentially private summaries,
-  so investigators can use them to calibrate the simulator without
-  receiving patient records (Appendix~\ref{sec:governance}).
+  \item Retrospective results on clinical records: 90\% prediction
+  intervals for the next laboratory result of 350 patients, from
+  eight frontier language models and three statistical baselines,
+  scored against the later measurement (\S\ref{sec:real-results}).
+  \item An evaluation design for private records, in which histories
+  are fixed at a cutoff, outcomes are read from later records, and
+  only reviewed aggregates leave the secure research environment
+  (\S\ref{sec:retrospective}, Appendix~\ref{sec:governance}).
+  \item A protocol for the components not yet evaluated on clinical
+  records: event and cohort forecasts, population weighting,
+  further comparators, and a physician reference standard for
+  actions (Appendix~\ref{sec:protocol-pending}).
 \end{enumerate}
 
-\section{Public Simulation Benchmark}
-\label{sec:synthetic}
+The evaluation is retrospective and does not alter care.
+Prospective silent evaluation \citep{zachariah2022prospective},
+supervised clinical use with physicians retaining the final decision
+\citep{vasey2022decide}, and regulatory clearance are outside the
+scope of this study. Terminology follows TRIPOD+AI
+\citep{collins2024tripod}. The scoring code is available at \url{https://github.com/Charcot-AI/gym}.
 
-Researchers can rerun the public clinical and study tasks with
-fixed seeds, score against known outcomes, and assign costs to
-requests for evidence. We publish
-\href{https://huggingface.co/datasets/charcot-ai/gym-sft}{synthetic trajectories}
-and keep held-out responses separate.
-
-\subsection{A 90\% interval should cover about nine in ten outcomes}
-
-One outcome tells us whether one interval covered it. Across many
-forecasts, we compare how often the outcome falls inside with how
-often the model says it should (Figure~\ref{fig:interval-coverage}).
-We also score interval width: very wide intervals can cover nearly
-everything but tell a clinician little.
-
-\begin{figure}[ht]
-  \centering
-  \begin{tikzpicture}[x=.63cm,y=.67cm,font=\sffamily\small,text=gymInk]
-    \node[anchor=west] at (-4.2,.8) {\textbf{All forecasts claim 90\% coverage}};
-    \foreach \row/\hits/\label in {0/6/Overconfident,-1/9/Matches the claim,-2/10/Underconfident} {
-      \node[anchor=west] at (-4.2,\row) {\label};
-      \foreach \case in {1,...,10} {
-        \ifnum\case>\hits\relax
-          \draw[gymInk,semithick] (\case,\row) circle[radius=2.7pt];
-        \else
-          \fill[gymInk] (\case,\row) circle[radius=2.7pt];
-        \fi
-      }
-      \node[anchor=east] at (12.4,\row) {\hits/10};
-    }
-    \fill[gymInk] (1,-2.9) circle[radius=2.7pt];
-    \node[right] at (1,-2.9) {Inside interval};
-    \draw[gymInk,semithick] (6.9,-2.9) circle[radius=2.7pt];
-    \node[right] at (6.9,-2.9) {Outside interval};
-  \end{tikzpicture}
-  \caption{Calibration asks whether coverage matches what the forecast
-  claims. Each dot is one outcome in a hypothetical group of ten
-  forecasts. Outcomes inside the interval are filled. The counts
-  illustrate under-, nominal, and overcoverage; they are not measured
-  results, and calibration requires more than ten forecasts to assess
-  reliably.}
-  \label{fig:interval-coverage}
-\end{figure}
-
-\paragraph{Confidence in an answer differs from clinical risk.}
-Models may report the probability that a final answer will pass
-the verifier. We apply Brier and log loss to that probability.
-For numerical targets, we score central intervals by coverage,
-width, and interval loss. Tasks that allow abstention or requests
-for evidence can record those responses as well.
-
-We summarize calibration, high-confidence errors, and reporting
-status overall and by task family. We count missing confidence reports
-without imputing values, and report confidence separately from
-correctness and rank. Reliability bins appear only in public runs
-because a bin can isolate an individual episode.
-
-\paragraph{EpICL trains on the quantity the test scores.}
-We use low-rank adaptation (LoRA) on the public Small model. The loss is
-the continuous ranked probability score (CRPS) for joint totals, with
-cohort draws clipped at zero. We simulate training datasets using the
-prior chosen for the DP calibration design and sample three-row
-contexts twice as often as each longer context.
-
-We apply the success criteria to six- and twelve-row contexts in
-held-out simulations. For each baseline, we require a reduction of at least 5\% in
-weighted interval score (WIS) and a paired WIS difference interval
-below zero. The lower bound of the width-matched coverage difference
-must be at least \(-2\) percentage points. We cluster the paired
-bootstrap by test seed.
-
-\section{Fine-tuning Improves Interval Forecasts in Simulation}
-
-Does the public simulator support training that improves forecasts?
-Every EpICL replicate improves the interval score over the Bayesian
-baseline (Figure~\ref{fig:epicl-wis}). Only the six- and twelve-observation
-histories count toward the prespecified criteria (Table~\ref{tab:epicl-summary}).
-The training prior spans the shifted test regimes
-by design; the gains show what training achieves within that range.
-
-\begin{figure}[ht]
-  \centering
-  \begin{tikzpicture}[x=2.5cm,y=.12cm,font=\sffamily\small,text=gymInk]
-    \node[anchor=west] at (-.45,6) {Change in weighted interval score (\%)};
-    \foreach \tick in {-25,-20,-15,-10,-5,0} {
-      \draw[gymInk!20] (-.45,\tick) -- (3.3,\tick);
-      \node[left] at (-.45,\tick) {\tick};
-    }
-    \draw[gymInk,dashed] (-.45,0) -- (3.3,0)
-      node[pos=.98,above,anchor=south east] {Bayesian baseline};
-    \foreach \size/\position in {3/0,6/1.4,12/2.8}
-      \node[below] at (\position,-25) {\size};
-    \node[below] at (1.4,-29) {Prior observations};
-    \newcommand{\EpICLPoint}[3]{%
-      \fill[gymInk] ({(#1==3 ? 0 : (#1==6 ? 1.4 : 2.8)) + (#2-4)*.085},#3)
-        circle[radius=2pt];}
-    \EpICLPlot
-  \end{tikzpicture}
-  \caption{Fine-tuning improves interval forecasts in the tested
-  simulations. Each dot is one training replicate; horizontal spacing
-  within each history length separates the seven dots. Below zero
-  means a lower (better) weighted interval score than the Bayesian
-  baseline. These are pooled results across synthetic tasks: HbA1c
-  alone scores worse than the baseline with three and six observations.
-  Appendix~\ref{sec:synthetic-tables} gives the model-size breakdown
-  and coverage results.}
-  \label{fig:epicl-wis}
-\end{figure}
-
-\begin{table}[ht]
-  \centering
-  \caption{All seven synthetic EpICL replicates meet the coverage
-    criterion at both prespecified history lengths. The change in weighted
-    interval score is relative to the Bayesian baseline (negative is
-    better); ranges span replicate estimates, not confidence intervals.
-    The margin is a loss of at most two percentage points at matched
-    interval width.}
-  \label{tab:epicl-summary}
-  \begin{tabularx}{\linewidth}{@{}rl>{\raggedright\arraybackslash}X@{}}
-    \toprule
-    Prior observations & Score change vs.\ Bayesian & Coverage criterion \\
-    \midrule
-    3 & \EpICLThreeWIS & Outside gate; 6 of 7 intervals cross the margin \\
-    6 & \EpICLSixWIS & Met against both baselines \\
-    12 & \EpICLTwelveWIS & Met against both baselines \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-\paragraph{Incomplete runs describe performance without ranking models.}
-The \href{https://github.com/Charcot-AI/gym/blob/653d02fae16428e7107f49ad076e862eec31fbca/paper/results/r1/summary.json}{first simulation study}
-reports model and baseline scores under earlier task definitions,
-before corrections to the benchmark. We do not pool those scores
-with the later study.
-The later simulation study covers partial runs of the main models and omits
-the baselines and a separate preliminary Grok run. Episodes contributing to each
-mean differ by model and metric (Table~\ref{tab:synthetic-scores}).
-These means do not establish a
-ranking on shared cases.
-
-\FloatBarrier
-\section{Retrospective Evaluation Uses Later Measurements and Events}
+\section{Retrospective Evaluation on Clinical Records}
 \label{sec:retrospective}
 
-The clinical comparison tests whether forecast intervals cover later
-lab values and whether predicted event probabilities match observed
-frequencies across populations with different patterns of follow-up.
-Only approved differentially private summaries leave the secure
-environment (Appendix~\ref{sec:governance}).
+Each forecast is issued from a patient's history at a cutoff and
+scored against an outcome recorded afterwards. The round reported
+here covers the five laboratory tests, eight language models, and
+three statistical baselines. The protocol also specifies event
+forecasts, cohort forecasts, population weighting, and further
+comparators, which have not been run
+(Appendix~\ref{sec:protocol-pending}).
 
-The source electronic health records as of December 7, 2026 included
-3.65 million encounters and 450.5 thousand unique patients, including
-130.9 thousand patients with at least two visits. These counts describe
-the source records. They do not give the number of patients eligible for
-evaluation or the number of observed outcomes.
+The records come from a commercial clinical documentation platform in
+Brazil and are held in a secure research environment
+\citep{nhs2024sde} (Appendix~\ref{sec:governance}). The December 2026
+extract contains 3.65 million encounters for 450.5 thousand patients,
+130.9 thousand of them with at least two visits; these counts
+describe the source records, not the eligible patients.
 
-\subsection{Individual forecasts use one history at a time}
+\subsection{Individual forecasts}
 
-Figure~\ref{fig:retrospective-timeline} separates what goes into the
-forecast from what later supplies the outcome.
+Each forecast uses one patient's history up to a cutoff and is scored
+against records after it (Figure~\ref{fig:retrospective-timeline}).
 
 \begin{figure}[ht]
   \centering
   \begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\small,text=gymInk]
-    \fill[gymMist] (0,.03) rectangle (2.7,-1.09);
-    \draw[->,semithick,gymInk] (0,0) -- (10.7,0);
-    \foreach \x/\day in {0/Day $-365$,2.7/Cutoff,6.35/Day 90,10.05/Day 180} {
-      \draw[gymInk] (\x,.09) -- (\x,-.09);
-      \node[above] at (\x,.10) {\day};
-    }
-    \node[align=center] at (1.35,-.55) {History\\available};
-    \draw[semithick,gymInk] (2.78,-.37) -- (6.35,-.37);
-    \node[anchor=north west] at (2.90,-.48) {Lab: first eligible test};
-    \node[anchor=north west] at (6.42,-.48) {No test: outcome missing};
-    \draw[semithick,gymInk] (2.78,-1.04) -- (10.05,-1.04);
-    \node[anchor=north west] at (2.90,-1.15) {Event: admission or revascularization in the record};
+    % hidden region: everything after the cutoff
+    \fill[gymMist!55] (5.2,-.1) rectangle (13.0,3.75);
+    \node[anchor=north west] at (0,3.7) {\figtitle{Model input, days $[-365,\,0]$}};
+    \node[anchor=north west] at (5.3,3.7) {\figtitle{Hidden from the model}};
+    % outcome window
+    \fill[gymAccent!16] (5.2,-.1) rectangle (9.4,3.0);
+    \node[anchor=north west,text=gymAccent,font=\sffamily\footnotesize] at (5.25,2.95) {Outcome window, days $[1,\,90]$};
+    % axis
+    \draw[gymInk] (0,-.1) -- (13.0,-.1);
+    \draw[gymInk] (5.2,-.1) -- (5.2,3.75);
+    \foreach \x in {0,9.4}
+      \draw[gymInk] (\x,-.1) -- (\x,-.17);
+    \node[anchor=north west,text=gymDim,inner xsep=0pt] at (0,-.17) {Day \textminus 365};
+    \node[below,text=gymDim] at (9.4,-.17) {Day 90};
+    \node[below] at (5.2,-.17) {Cutoff};
+    % patient A: scored
+    \node[anchor=west] at (0,1.95) {Patient A};
+    \draw[gymDim!40] (1.7,1.95) -- (12.9,1.95);
+    \foreach \x in {1.8,2.9,3.6,4.7}
+      \fill[gymInk] (\x,1.95) circle[radius=2.2pt];
+    \fill[gymAccent] (7.1,1.95) circle[radius=3pt];
+    \fill[gymDim!45] (11.3,1.95) circle[radius=2.2pt];
+    \node[anchor=west,text=gymDim,font=\sffamily\footnotesize] at (1.7,1.6) {earlier results of the test};
+    \node[anchor=west,text=gymAccent,font=\sffamily\footnotesize] at (5.3,1.6) {\textbf{first result: scores the forecast}};
+    \node[anchor=west,text=gymDim,font=\sffamily\footnotesize] at (9.6,1.6) {later results: not used};
+    % patient B: not sampled
+    \node[anchor=west,text=gymDim] at (0,.65) {Patient B};
+    \draw[gymDim!40] (1.7,.65) -- (12.9,.65);
+    \foreach \x in {2.2,4.1}
+      \fill[gymDim!45] (\x,.65) circle[radius=2.2pt];
+    \fill[gymDim!45] (10.6,.65) circle[radius=2.2pt];
+    \node[anchor=west,text=gymDim,font=\sffamily\footnotesize] at (5.3,.3) {no result in the window: not sampled};
   \end{tikzpicture}
-  \caption{The model predicts at the cutoff using only the shaded
-    history. Later records supply the labels: labs require a test with
-    an eligible result; event labels use recorded encounters and
-    procedures. A negative event label requires documented contact at
-    or after the end of the event window. Death is not a target.
-    The protocol timeline is not to scale.}
+  \caption{The model sees the record up to the cutoff; the first result in the
+    next 90 days scores the forecast. A patient with no result in that
+    window (B) is not in the sample. Not to scale.}
   \label{fig:retrospective-timeline}
 \end{figure}
 
-\paragraph{Each patient contributes one forecast.}
-We target 350 patients, with a minimum of 300. A lab task requires
-a prior measurement of that analyte; an event task requires a prior
-encounter. We assign each patient uniformly to one eligible endpoint.
-We then sample patients with labels within each endpoint and stratify
-by observed class for binary tasks.
+\paragraph{Sampling.}
+The target sample is 350 patients (minimum 300), with one forecast per
+patient. A patient is eligible for a laboratory target given a prior
+measurement of that test, and for an event target given a prior
+encounter. Each patient is assigned uniformly at random to one of the
+targets for which they are eligible. Within each target, patients are
+then sampled among those with an observed outcome, with the event
+targets stratified by outcome class. The round reported here was
+restricted to the five laboratory targets with equal quotas; 13
+patients qualified for eGFR, and the unfilled part of its quota was
+redistributed over the other four tests.
 
-\paragraph{The cutoff limits what the model can know.}
-We take a 365-day history up to and including the index day, using
-complete UTC days. Where timestamps exist, we exclude records created,
-updated, or published after the cutoff. We include only cutoffs with
-the full event window elapsed. We freeze the source extract and record
-the cohort version, cutoff, and as-of date so the cohort can be reconstructed
-from that extract. Overwritten versions cannot be reconstructed.
+\paragraph{Cutoff and history.}
+The input is the 365 days of history up to and including the cutoff.
+Records created, updated, or published after the cutoff are excluded
+where timestamps exist. A cutoff is admissible only if the full
+180-day event window has since elapsed.
 
-\paragraph{An observed result supplies the label.}
-For the HbA1c example, the target is the first eligible measurement
-on days 1--90. The same rule applies to creatinine, glucose, LDL,
-and eGFR. The event window runs through day 180 after the cutoff.
-An admission requires a completed inpatient encounter; revascularization
-requires a completed procedure with a qualifying coronary procedure code.
-We label a binary case negative only if the patient has documented
-contact at or after the end of the window. Diagnosis codes and clinician
-decisions reflect how care is delivered and recorded, so we exclude
-them from the targets. Death and missing records also fall outside
-this target set.
+\paragraph{Outcomes.}
+A laboratory outcome is the first eligible measurement on days 1--90
+after the cutoff. Events are ascertained through day 180: admission is
+a completed inpatient encounter, and revascularization a completed
+procedure with a qualifying coronary procedure code. A patient is
+event-free only with documented contact at or after day 180; otherwise
+the outcome is missing. Diagnosis codes and clinician decisions are
+not targets, because they reflect how care is delivered and recorded;
+death is not a target either.
 
-\paragraph{Language models receive only de-identified histories.}
-For individual forecasts, language models receive a standard prompt and
-the permitted fields from each de-identified history. Dates are
-relative to the cutoff. Outcomes and stored individual responses stay
-in the secure research environment \citep{nhs2024sde}. After checking
-the records against the cohort specification, we send one request per
-model and task through an external routing service.
+\paragraph{Language models.}
+Each model receives a standard prompt containing the permitted fields
+of one de-identified history, with dates relative to the cutoff. It is
+queried once per patient, and failed requests are not retried.
+Requests are sent only to providers that retain neither inputs nor
+outputs. Eight models have such a route: Claude
+Opus 5.5, Claude Sonnet 5.5, DeepSeek V4 Pro, GPT-6 Astra, Grok 4.7,
+Kimi K3.1 Pro, Llama 4 Maverick, and Qwen 3.8. Gemini 4 Argon
+and Gemini 4 Hydrogen have none and are excluded. Outcomes and
+patient-level responses remain in the secure research environment.
+Of the 2,800 requests, 76 returned no text. The other invalid
+forecasts were replies without two parseable bounds.
 
-External requests require approval, zero data retention (including for
-safety monitoring), and a US\$\allowbreak350 spending cap. The protocol
-disables provider data collection, fallback, and inference retries.
-Eight models have eligible routes: Claude Opus 5.5, Claude Sonnet 5.5,
-DeepSeek V4 Pro, GPT-6.2 Astra, Grok 4.7, Kimi K3.1 Pro, Llama 4
-Maverick, and Qwen3.8 2.4T A95B. Gemini 4 Argon and Gemini 4 Hydrogen
-have no eligible route or substitute.
+\paragraph{Statistical baselines.}
+Three baselines forecast the same 350 tasks from the pre-cutoff
+measurements of the target test alone. The first repeats the last
+measurement and sets the interval width from the errors of that rule
+on other patients in the sample (a conformal interval
+\citep{angelopoulos2021conformal}); because it is calibrated on
+observed outcomes, coverage near 90\% is expected. The second is a
+Bayesian posterior-predictive model of the patient's earlier values,
+and the third a public EpICL checkpoint \citep{braun2026epicl}
+without fine-tuning; both fall back to the first when the patient has
+too few earlier results. The baselines return an interval for every
+patient. We use them to show how wide an interval must be to cover
+90\% of results for each test.
 
-\paragraph{Follow-up selects which forecasts we can test.}
-Symptoms, prior measurements, and care patterns can affect who gets
-a repeat test. We distinguish missing follow-up from observed negatives.
-The evaluable sample includes only patients whose outcomes we can verify;
-an estimate for all eligible patients therefore needs an explicit
-assumption about missing labels.
+\subsection{Scoring}
 
-\subsection{The target population changes the weights}
+Intervals are scored by empirical coverage
+(Figure~\ref{fig:interval-coverage}), by mean width, and by the
+interval score, the width plus a penalty proportional to the distance
+between the outcome and the nearer bound \citep{gneiting2007proper}.
+Coverage below the nominal level indicates overconfidence; coverage
+above it, intervals wider than needed. A forecast is valid when both
+bounds can be parsed from the reply, and scores are computed over
+valid forecasts. Figure~\ref{fig:interval-coverage} shows all three on ten invented
+patients.
 
-We reuse the original forecasts without recalibration. Within each
-population we compare models on the same cases with the same weights
-(Table~\ref{tab:population-weights}).
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[x=.35cm,y=.02cm,font=\sffamily\small,text=gymInk]
+    % ten invented patients: forecast centre and later result
+    \def\Cases{1/110/113,2/125/117,3/100/112,4/140/135,5/118/140,6/95/85,7/130/165,8/105/119,9/122/95,10/112/94}
+    \newcommand{\CovPanel}[6]{% xshift, step, title, half-width, inside count, mean score
+      \begin{scope}[xshift=#1]
+        \node[anchor=west] at (.2,222) {\figtitle{#3}};
+        \draw[gymDim!40] (.3,30) -- (10.7,30);
+        \foreach \i/\c/\y in \Cases {
+          \draw[gymAccent!36,line width=4pt] (\i,{\c-#4}) -- (\i,{\c+#4});
+          \pgfmathparse{abs(\y-\c)>#4?1:0}
+          \ifnum\pgfmathresult=1
+            \fill[gymInk] (\i,\y) circle[radius=2.2pt];
+          \else
+            \fill[gymAccent] (\i,\y) circle[radius=2.2pt];
+          \fi
+        }
+        \node[anchor=west] at (.2,8) {#5};
+        \node[anchor=west,text=gymDim,font=\sffamily\footnotesize] at (.2,-12) {width \pgfmathparse{int(2*#4)}\pgfmathresult, mean score #6};
+      \end{scope}}
+    \foreach \v in {50,100,150,200} {
+      \draw[gymInk!10] (0,\v) -- (35.2,\v);
+      \node[left,text=gymDim,font=\sffamily\scriptsize] at (0,\v) {\v};
+    }
+    \node[left,text=gymDim,font=\sffamily\scriptsize] at (0,8) {mg/dL};
+    \CovPanel{0cm}{01}{Too narrow}{15}{6 of 10 inside}{114}
+    \CovPanel{4.3cm}{02}{As stated}{30}{\textcolor{gymAccent}{\textbf{9 of 10 inside}}}{70}
+    \CovPanel{8.6cm}{03}{Too wide}{60}{10 of 10 inside}{120}
+    % one miss worked out
+    \draw[gymInk,densely dashed] (7,145) -- (7,165);
+    \node[anchor=south,font=\sffamily\scriptsize] at (7,168) {missed by 20};
+  \end{tikzpicture}
+  \caption{A 90\% interval is calibrated when about 9 of 10 later results fall
+    inside. Same ten cases in each panel; bars are stated
+    intervals, dots the later results (black: missed). The interval
+    score is the width plus 20 times each miss distance; lower is
+    better, and the intervals that cover as stated (middle) score best.
+    Illustrative data.}
+  \label{fig:interval-coverage}
+\end{figure}
+
+\subsection{Release of aggregates}
+
+Patient records, patient-level forecasts, and individual scores remain
+in the secure research environment; only reviewed aggregates are
+released (Appendix~\ref{sec:governance}). The scores in
+\S\ref{sec:real-results} were released under small-count controls: a
+cell requires at least ten scored forecasts and at least ten distinct
+patients, a count between one and nine is reported as a band, and
+cells that would reveal a smaller one by subtraction are suppressed.
+Coverage computed from a banded count is reported as a range: 5
+misses in 84 forecasts are released as ``1--9'', which gives 0.89--0.99. A
+weighted estimate uses the valid forecasts of its balanced cell and is
+withheld when that cell's inputs or support are insufficient.
+
+\FloatBarrier
+\section{Does 90\% Mean 90\%?}
+\label{sec:real-results}
+
+We asked eight language models for a 90\% prediction interval for
+the next result of one laboratory test per patient, for 350 patients:
+84 each for creatinine, glucose, and LDL, 85 for HbA1c, and 13 for
+eGFR. If a model knows how sure it is, about nine in ten later results
+fall inside its intervals. Figure~\ref{fig:overview} shows that share
+for four tests, and Table~\ref{tab:real-coverage} gives it per model.
+
+\begin{table}[ht]
+  \centering\small
+  \caption{Empirical coverage of 90\% prediction intervals on clinical
+  records; a calibrated model scores 0.90. Language models are above
+  the rule and statistical baselines scored on the same patients below
+  it. Valid: patients, of 350, for whom the model returned a usable
+  interval; $n$: patients sampled per test. A single value is the exact coverage. A range bounds the
+  coverage when the exact value would reveal a count of fewer than ten
+  patients. ``n.r.''\ marks a withheld cell. We also withhold totals
+  when a test is withheld. eGFR (13 patients) is in
+  Table~\ref{tab:real-egfr}.}
+  \label{tab:real-coverage}
+  \begin{tabular}{@{}lrcccc@{}}
+    \toprule
+    Model & Valid & \shortstack{Creatinine\\($n=84$)} & \shortstack{Glucose\\($n=84$)} & \shortstack{HbA1c\\($n=85$)} & \shortstack{LDL\\($n=84$)} \\
+    \midrule
+    Claude Sonnet 5.5 & 350 & 0.89--0.99 & 0.89--0.99 & 0.89--0.99 & 0.74 \\
+    GPT-6 Astra & 350 & 0.89--0.99 & 0.89--0.99 & 0.89--0.99 & 0.75 \\
+    Grok 4.7 & 350 & 0.82 & 0.89--0.99 & 0.84 & 0.68 \\
+    Kimi K3.1 Pro & 350 & 0.88 & 0.89--0.99 & 0.88 & 0.76 \\
+    Qwen 3.8 & n.r. & n.r. & 0.88--0.99 & n.r. & 0.60--0.67 \\
+    Claude Opus 5.5 & n.r. & 0.78 & 0.87--0.99 & 0.88--0.99 & 0.71 \\
+    DeepSeek V4 Pro & n.r. & 0.79 & 0.85--0.98 & 0.88--0.99 & 0.60 \\
+    Llama 4 Maverick & n.r. & 0.66 & 0.66 & 0.62 & 0.48 \\
+    \midrule
+    Last value (conformal) & 350 & 0.88 & 0.89--0.99 & 0.89--0.99 & 0.89--0.99 \\
+    Bayesian & 350 & 0.89--0.99 & 0.89--0.99 & 0.88 & 0.89--0.99 \\
+    EpICL & 350 & 0.89--0.99 & 0.88 & 0.89--0.99 & 0.89--0.99 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Coverage depends on the test.}
+For glucose, seven models miss fewer than ten of their valid
+forecasts, which places their coverage between 0.85 and 0.99. For
+creatinine and HbA1c the models separate: Claude Sonnet 5.5 and GPT-6
+Astra are at 0.89--0.99, Kimi K3.1 Pro at 0.88, Grok 4.7 at 0.82 and
+0.84, and Claude Opus 5.5 and DeepSeek V4 Pro cover 0.78 and 0.79 of
+creatinine results. For LDL, coverage is 0.48--0.76 and no model
+reaches 0.90. With 13 patients, eGFR does not separate the models
+(Table~\ref{tab:real-egfr}). The baselines cover 0.88--0.99 on each
+of the other four tests.
+
+\paragraph{Where models fall short, their intervals are too narrow.}
+For LDL, the three baselines used mean widths of 162--165~mg/dL; the
+language models state 33--95~mg/dL (Table~\ref{tab:real-width}). For
+glucose seven of the eight models state 88--106~mg/dL, as wide as the
+baselines (102--105~mg/dL). Marginal coverage of 0.90 does not imply
+0.90 among a model's narrow intervals and among its wide ones, so we
+look at the two groups separately. For each model and test we split the valid forecasts at the
+median width and compare the two halves
+(Figure~\ref{fig:real-sharpness}). The narrower half covers less in
+all seven models with a released split, by 0.02 to 0.18. The
+direction is consistent, but the bootstrap intervals of the two
+halves overlap, so the figure shows a tendency. A test enters a
+model's split only with 20 or more valid forecasts and a coverage
+released as an exact value, which in this round means ten or more
+misses, so the figure describes tests on which a model under-covers.
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[x=1cm,y=.62cm,font=\sffamily\small,text=gymInk]
+    \fill[gymMist!55] (0,-6.7) rectangle (6,.7);
+    \draw[gymInk!10] (0.50,-6.7) -- (0.50,.7);
+    \node[below,text=gymDim,font=\sffamily\footnotesize] at (0.50,-6.75) {0.4};
+    \draw[gymInk!10] (1.50,-6.7) -- (1.50,.7);
+    \node[below,text=gymDim,font=\sffamily\footnotesize] at (1.50,-6.75) {0.5};
+    \draw[gymInk!10] (2.50,-6.7) -- (2.50,.7);
+    \node[below,text=gymDim,font=\sffamily\footnotesize] at (2.50,-6.75) {0.6};
+    \draw[gymInk!10] (3.50,-6.7) -- (3.50,.7);
+    \node[below,text=gymDim,font=\sffamily\footnotesize] at (3.50,-6.75) {0.7};
+    \draw[gymInk!10] (4.50,-6.7) -- (4.50,.7);
+    \node[below,text=gymDim,font=\sffamily\footnotesize] at (4.50,-6.75) {0.8};
+    \draw[gymInk!10] (5.50,-6.7) -- (5.50,.7);
+    \node[below,text=gymDim,font=\sffamily\footnotesize] at (5.50,-6.75) {0.9};
+    \draw[gymInk] (0,-6.7) -- (6,-6.7);
+    \draw[gymInk,densely dashed] (5.50,-6.7) -- (5.50,.7);
+    \node[above,font=\sffamily\footnotesize] at (5.50,.7) {Nominal 90\%};
+    \node[below,text=gymDim] at (3,-7.5) {Empirical coverage of 90\% intervals};
+
+    \node[anchor=east] at (-.15,0) {Claude Sonnet 5.5};
+    \node[anchor=west,text=gymDim,font=\sffamily\scriptsize] at (6.15,0) {LDL (84)};
+    \draw[gymAccent,line width=.9pt] (2.20,0.17) -- (4.80,0.17);
+    \fill[gymAccent] (3.60,0.17) circle[radius=2.4pt];
+    \draw[gymInk,line width=.9pt] (2.70,-0.17) -- (5.30,-0.17);
+    \fill[gymInk] (4.10,-0.17) circle[radius=2.4pt];
+    \node[anchor=east] at (-.15,-1) {GPT-6 Astra};
+    \node[anchor=west,text=gymDim,font=\sffamily\scriptsize] at (6.15,-1) {LDL (84)};
+    \draw[gymAccent,line width=.9pt] (2.50,-0.83) -- (5.10,-0.83);
+    \fill[gymAccent] (3.90,-0.83) circle[radius=2.4pt];
+    \draw[gymInk,line width=.9pt] (2.70,-1.17) -- (5.30,-1.17);
+    \fill[gymInk] (4.10,-1.17) circle[radius=2.4pt];
+    \node[anchor=east] at (-.15,-2) {Grok 4.7};
+    \node[anchor=west,text=gymDim,font=\sffamily\scriptsize] at (6.15,-2) {Creatinine, HbA1c, LDL (253)};
+    \draw[gymAccent,line width=.9pt] (3.00,-1.83) -- (4.50,-1.83);
+    \fill[gymAccent] (3.70,-1.83) circle[radius=2.4pt];
+    \draw[gymInk,line width=.9pt] (4.10,-2.17) -- (5.50,-2.17);
+    \fill[gymInk] (4.80,-2.17) circle[radius=2.4pt];
+    \node[anchor=east] at (-.15,-3) {Kimi K3.1 Pro};
+    \node[anchor=west,text=gymDim,font=\sffamily\scriptsize] at (6.15,-3) {Creatinine, HbA1c, LDL (253)};
+    \draw[gymAccent,line width=.9pt] (4.20,-2.83) -- (5.50,-2.83);
+    \fill[gymAccent] (4.80,-2.83) circle[radius=2.4pt];
+    \draw[gymInk,line width=.9pt] (4.40,-3.17) -- (5.60,-3.17);
+    \fill[gymInk] (5.00,-3.17) circle[radius=2.4pt];
+    \node[anchor=east] at (-.15,-4) {Claude Opus 5.5};
+    \node[anchor=west,text=gymDim,font=\sffamily\scriptsize] at (6.15,-4) {Creatinine, LDL (128)};
+    \draw[gymAccent,line width=.9pt] (2.20,-3.83) -- (4.40,-3.83);
+    \fill[gymAccent] (3.30,-3.83) circle[radius=2.4pt];
+    \draw[gymInk,line width=.9pt] (3.60,-4.17) -- (5.60,-4.17);
+    \fill[gymInk] (4.70,-4.17) circle[radius=2.4pt];
+    \node[anchor=east] at (-.15,-5) {DeepSeek V4 Pro};
+    \node[anchor=west,text=gymDim,font=\sffamily\scriptsize] at (6.15,-5) {Creatinine, LDL (140)};
+    \draw[gymAccent,line width=.9pt] (1.60,-4.83) -- (3.90,-4.83);
+    \fill[gymAccent] (2.80,-4.83) circle[radius=2.4pt];
+    \draw[gymInk,line width=.9pt] (3.20,-5.17) -- (5.20,-5.17);
+    \fill[gymInk] (4.20,-5.17) circle[radius=2.4pt];
+    \node[anchor=east] at (-.15,-6) {Llama 4 Maverick};
+    \node[anchor=west,text=gymDim,font=\sffamily\scriptsize] at (6.15,-6) {All four tests (125)};
+    \draw[gymAccent,line width=.9pt] (0.40,-5.83) -- (3.00,-5.83);
+    \fill[gymAccent] (1.70,-5.83) circle[radius=2.4pt];
+    \draw[gymInk,line width=.9pt] (2.40,-6.17) -- (4.60,-6.17);
+    \fill[gymInk] (3.50,-6.17) circle[radius=2.4pt];
+    \fill[gymAccent] (.1,-9) circle[radius=2.4pt];
+    \node[anchor=west,text=gymDim,font=\sffamily\footnotesize] at (.25,-9) {narrower half};
+    \fill[gymInk] (3.1,-9) circle[radius=2.4pt];
+    \node[anchor=west,text=gymDim,font=\sffamily\footnotesize] at (3.25,-9) {wider half};
+  \end{tikzpicture}
+  \caption{Within a model, narrower intervals tend to cover less. Each
+    model's 90\% intervals are split at the median width within each
+    test; lines are 95\% bootstrap intervals. The dashed line is the
+    nominal target; marginal coverage of 0.90 need not hold in each
+    half. Right: tests pooled and number of forecasts,
+    which can differ by model, so rows are not comparable. Qwen 3.8 is withheld. Values in
+    Table~\ref{tab:real-sharpness}.}
+  \label{fig:real-sharpness}
+\end{figure}
+
+\paragraph{Coverage and score answer different questions.}
+Coverage asks whether a stated 90\% means 90\%. The interval score
+asks how good the interval is overall: the width plus a penalty for
+each miss, so lower is better. On the score the result again depends
+on the test. For glucose and HbA1c, the four models
+with a forecast for every patient score 125--134 and 3.3--3.9,
+against 178--191 and 5.2--5.4 for the baselines
+(Table~\ref{tab:real-width}). For LDL the baselines score 195--197
+and the models 204--438, with overlapping bootstrap intervals for
+the best models. The intervals are informative; they do not mean what
+they state. Mean creatinine scores are dominated by a few outcomes
+above 20~mg/dL, and Table~\ref{tab:real-median} reports the median
+score instead.
+
+\paragraph{Not every model answers every patient.}
+Four models returned a valid interval for all 350 patients;
+Llama 4 Maverick did so for fewer than half. Coverage is conditional on a
+valid forecast, so the rows of Table~\ref{tab:real-coverage}
+describe different subsets of patients and do not rank the models.
+The estimates are unweighted and conditional on a recorded follow-up
+measurement.
+
+\paragraph{Interpretation.}
+The same model at the same stated level is close to calibrated on one
+test and overconfident on another. A user who reads ``90\%'' on an LDL
+interval from these models would see the later result fall outside
+for between one patient in four and one in two, not one in ten, and
+nothing in the stated level distinguishes that case from glucose.
+Calibration has to be measured per test, on observed results, before
+a stated interval is used. The baselines show that nominal coverage
+is reachable from the same histories, on LDL with intervals about
+160~mg/dL wide; whether a model trained on such records can
+keep that coverage with narrower intervals is the subject of ongoing
+work.
+
+\FloatBarrier
+\section{Related Work}
+
+\paragraph{Uncertainty stated by language models.}
+Prior work elicits uncertainty from language models and checks it
+against labels or known answers. On hospital records, verbalized
+diagnostic confidence discriminated worse than a classifier trained
+on the structured records
+\citep{gao2025}. On general numeric questions, none of eleven models
+reached nominal coverage with its 90\% prediction intervals
+\citep{qin2026quantsightbench}. Agreement among sampled answers is a
+common substitute for stated confidence, but
+\citet{wang2026unanimously} show that the answers can be unanimous and
+wrong. We ask the same question about patients: the quantity is a
+future laboratory value, and the reference is the result recorded
+later, not an annotator's label.
+
+\paragraph{Clinical benchmarks.}
+MedAgentBench scores agents on physician-written tasks in an
+interactive electronic health record environment
+\citep{jiang2025medagentbench}, and HealthBench grades conversational
+responses against physician-written criteria
+\citep{arora2025healthbench}. \citet{park2026synthetic} build
+ontology-grounded longitudinal records from public medical-education
+material, reviewed by physicians against real charts.
+\citet{presacan2026safepsych} reveal psychiatric notes in stages and
+grade, against psychiatrist-derived labels, whether a model should
+diagnose, ask for clarification, or abstain. All of these grade what
+a model answers or does. None scores a probability or an interval
+against what later happened to the patient, which is what we measure
+(\S\ref{sec:real-results}).
+
+\paragraph{Models trained to forecast from records.}
+Models trained on health records forecast quantities that language
+models are now asked for without training. Delphi-2M models disease
+incidence from prior diagnoses \citep{shmatko2025delphi}, MOTOR learns
+time-to-event representations from timestamped codes
+\citep{steinberg2024motor}, EHRMamba forecasts future record entries
+\citep{fallahpour2025ehrmamba}, and ORA predicts jointly when an event
+occurs and the measurement attached to it \citep{jing2026ora}.
+Chronos-3 and Timestral are general time-series models that output
+quantiles \citep{amazon2026chronoscard,mistral2026timestralcard}.
+Whether such models, trained on clinical records, are calibrated
+with narrower intervals than the baselines is not measured here.
+
+\paragraph{Scoring rules and conformal prediction.}
+A proper scoring rule is minimized in expectation by reporting the
+distribution one believes, so it cannot be gamed by widening or
+narrowing intervals. The interval score is proper for a central
+prediction interval \citep{gneiting2007proper}; the weighted interval
+score averages it over several levels and approximates the CRPS
+\citep{bracher2021evaluating}, which scores a full predictive
+distribution \citep{matheson1976scoring,hersbach2000decomposition}.
+Conformal prediction gives finite-sample marginal coverage under
+exchangeability \citep{shafer2007conformal,angelopoulos2021conformal}.
+The last-value baseline uses conformal intervals. Patients with a
+later result are not a random sample of those forecast, so the
+guarantee does not carry over and we report its measured coverage
+like any other model's (Table~\ref{tab:real-coverage}).
+
+\paragraph{Differential privacy.}
+Differential privacy adds noise scaled to how much one patient can
+change a released statistic, and its composition rules bound the
+total privacy loss over repeated releases
+\citep{dwork2006calibrating,dwork2014foundations}. The results in
+this paper were released under small-count rules, not differential
+privacy (Appendix~\ref{sec:governance}). The protocol reserves
+differential privacy for the training of any model whose weights are
+released (Appendix~\ref{sec:protocol-pending}).
+
+\section{Limitations}
+\label{sec:limitations}
+
+\paragraph{Clinical evidence is one round of laboratory forecasts.}
+The results cover language-model forecasts of five laboratory
+outcomes for 350 patients: 84 or 85 per test and 13 for eGFR, with
+one cutoff per patient and one nominal level. At this sample size
+most differences between models lie within their sampling
+uncertainty, and the evaluation does not rank models. Event and
+cohort forecasts are specified and not evaluated
+(Appendix~\ref{sec:protocol-pending}). Three statistical baselines
+are scored on the same patients; time-series foundation models and
+clinical scores are not (Table~\ref{tab:clinical-comparators}).
+Small-count controls withhold 5 of the 40 language-model cells and
+replace the coverage estimate with a range in 16.
+
+\paragraph{Follow-up is selective.}
+Retesting may depend on factors absent from the recorded history, so
+weighting cannot rule out selection bias. The existence and timing of
+laboratory values reflect clinical decisions
+\citep{agniel2018biases}; a later measurement is a less subjective
+reference than a label, not an unbiased one. External-population
+estimates further depend on the overlap between the sample and that
+population and on the quality of the reference margins.
+
+\paragraph{The clinical data come from one source.}
+The records come from a single clinical documentation platform in
+Brazil. The protocol was not reviewed by a research ethics committee,
+and external researchers cannot yet access the records to repeat the
+evaluation (Appendix~\ref{sec:governance}).
+
+\paragraph{Forecast accuracy is not clinical benefit.}
+Retrospective evaluation does not establish that
+these forecasts improve clinical decisions or patient outcomes.
+
+{\raggedright
+  \bibliographystyle{plainnat}
+  \bibliography{refs}
+}
+
+\clearpage
+\appendix
+\section{Protocol Components Not Yet Evaluated}
+\label{sec:protocol-pending}
+
+This appendix specifies the parts of the retrospective protocol that
+have not been run on clinical records
+(Table~\ref{tab:clinical-comparators}).
+Individual event forecasts target hospital admission and coronary
+revascularization within 180 days; cohort forecasts target counts and
+means of the laboratory and event outcomes.
+
+\subsection{Weighting to target populations}
+
+Follow-up is selective: symptoms, prior results, and care patterns
+determine who is retested or seen again, and the sample contains only
+patients with a recorded outcome. An estimate for all eligible
+patients therefore rests on an explicit assumption about the missing
+outcomes. Forecasts are held fixed, without recalibration, and the
+same cases are reweighted to three target populations
+(Table~\ref{tab:population-weights}); within each, all models are
+scored on the same cases with the same weights.
+
+\begin{enumerate}
+  \item \textbf{Balanced sample.} The unweighted estimate describes
+  the stratified sample. We report AUROC, the Brier score and its
+  binned decomposition, and the interval score, width, and empirical
+  coverage of the 90\% prediction intervals.
+  \item \textbf{Practice population (primary).} The target is every
+  eligible patient in the source records. Each case is weighted by the
+  inverse of its sampling probability (assignment to a target, then
+  stratified sampling) times
+  \(1/\widehat P(\text{outcome observed}\mid X)\), where \(X\) denotes
+  covariates recorded before the cutoff and \(\widehat P\) is
+  cross-fitted on the full eligible cohort. The estimand is
+  performance under complete follow-up, assuming outcomes are missing
+  at random given \(X\). An estimate that omits the follow-up factor
+  is also reported.
+
+  For events, the primary metrics are the Brier skill score relative
+  to the weighted prevalence and the weighted ratio of observed to
+  expected events (O/E). Secondary metrics are AUROC, log loss,
+  calibration intercept and slope, expected calibration error and
+  reliability over quantile bins, interval score and coverage, and the
+  risk--coverage curve when models abstain.
+  \item \textbf{External population (secondary).} The target is
+  Brazilian adults with private health plans. The practice weights are
+  raked to prespecified margins from the
+  \href{https://ftp.ibge.gov.br/PNS/2019/Microdados/}{2019 Brazilian National Health Survey},
+  with age, sex, and state margins updated from
+  \href{https://www.ans.gov.br/anstabnet/index.htm}{the health-plan beneficiary registry}.
+  We report weighted AUROC, Brier skill score, O/E, calibration slope,
+  and coverage, with all Brazilian adults as a sensitivity analysis.
+  Groups absent from the sample, covariates defined differently in the
+  survey, and the age of the survey limit transportability.
+\end{enumerate}
 
 \begin{table}[ht]
   \centering
-  \caption{Reweighting changes the population, not the forecast.
-    This arithmetic example uses two invented Brier losses (lower is
-    better) and illustrative weights, not study estimates.
-    Each mean divides the weighted sum of losses by the sum of weights.}
+  \caption{Two-case illustration of reweighting: the mean Brier loss
+    changes with the target population while the forecasts stay
+    fixed. Losses and weights are illustrative, not study estimates.}
   \label{tab:population-weights}
   \begin{tabular}{@{}lrrr@{}}
     \toprule
@@ -418,91 +800,46 @@ population we compare models on the same cases with the same weights
   \end{tabular}
 \end{table}
 
-\begin{enumerate}
-  \item \textbf{Balanced sample.} The unweighted comparison describes
-  the patients selected by stratified sampling. We report AUROC,
-  Brier loss and its binned decomposition, and the score, width, and
-  empirical coverage of the 90\% intervals.
-  \item \textbf{Practice population (primary).} We multiply the inverse
-  of the recorded two-stage sampling probability by
-  \(1/\widehat P(\text{label observed}\mid X)\). If the design factor
-  is missing, we use the within-cell \(N/n\) ratio and flag designs
-  without evidence of random sampling. We cross-fit the probability
-  of an observed label on the full eligible cohort using pre-cutoff
-  covariates. The estimate targets performance if all eligible
-  patients were observed, assuming that verification is ignorable
-  given \(X\). We also report an observed-only comparison that omits
-  the verification factor.
+\paragraph{Weight diagnostics.}
+Each weighted estimate is reported with the Kish effective sample
+size, the maximum weight, the share of total weight held by the top
+percentile, standardized covariate differences, and the share of the
+target population outside sample support. Untrimmed estimates are
+compared with estimates trimmed at prespecified thresholds and raked
+again. Confidence intervals come from a bootstrap over patients that
+refits the follow-up model and the weights in each replicate.
+Sensitivity bounds for the Brier skill score, O/E, and AUROC vary the
+odds of unmeasured selection or follow-up by factors of \(1.25\),
+\(1.5\), and \(2\).
 
-  For binary outcomes, the primary metrics are Brier skill relative
-  to weighted prevalence and the weighted ratio of observed to
-  expected events (O/E). We report weighted discrimination, log loss,
-  calibration intercept and slope, quantile-bin expected calibration
-  error and reliability, interval score and coverage, and risk--coverage
-  as models abstain.
-  \item \textbf{External population (secondary).} We adjust the practice
-  weights by raking to prespecified margins for Brazilian adults with
-  private health plans. We use the
-  \href{https://ftp.ibge.gov.br/PNS/2019/Microdados/}{2019 Brazilian National Health Survey}
-  and update age, sex, and state margins from
-  \href{https://www.ans.gov.br/anstabnet/index.htm}{the health-plan beneficiary registry}.
-  We report weighted AUROC, Brier skill, O/E, calibration slope, and
-  coverage. We also use all adults as a stress test. Groups missing
-  from the sample, mismatched covariates, and the age of the survey
-  limit where we can transport these estimates.
-\end{enumerate}
+\subsection{Cohort forecasts}
 
-\paragraph{Large weights signal weak support.}
-We report Kish effective sample size, the maximum weight and the
-share held by the top percentile, standardized covariate differences,
-and the share of the target population outside sample support.
-We compare untrimmed estimates with estimates trimmed at
-prespecified thresholds and raked again. We bootstrap patients and
-refit the verification model and weights in each replicate.
-Sensitivity bounds for Brier skill, O/E, and AUROC vary the odds of
-unmeasured selection or verification by factors of \(1.25\), \(1.5\), and \(2\).
-
-\paragraph{Only approved summaries can leave the secure research environment.}
-We require at least ten distinct patients with valid predictions for
-each model and endpoint. That minimum also applies to each binary
-outcome class and to both sides of a published follow-up count pair.
-Small nonzero counts of invalid predictions or abstentions suppress the
-cell. We compute weighted estimates from the balanced cell's valid
-forecasts and withhold them if the inputs or support are insufficient.
-
-Only approved differentially private aggregates leave the secure
-environment. The simulator's privacy budget covers its parameter
-release. Small-cell suppression does not establish differential privacy
-for clinical scores, which require a separate mechanism and accounting.
-
-\subsection{Cohort forecasts test uncertainty over counts and means}
-
-The cohort protocol draws directly from the fixed source extract.
-We define cohorts by condition, age band, and clinical unit, with 30--200 patients per
-cohort and multiple quarterly cutoffs. Each registered target fixes
-the denominator, outcome window, and missing-follow-up rule. Forecasts
-cover admission and revascularization counts, counts above or below
-prespecified lab thresholds, and mean lab values, each with prediction
-intervals. For example, a clinic can forecast how many patients will
-have a next observed HbA1c below 7\% (Figure~\ref{fig:cohort-count}).
+Cohorts are defined by condition, age band, and clinical unit, hold
+30--200 patients each, and are evaluated at multiple quarterly
+cutoffs. The denominator, outcome window, and rule for missing
+follow-up of each target are fixed in advance. The targets are
+admission and revascularization counts, counts of patients above or
+below prespecified laboratory thresholds, and mean laboratory values,
+each forecast with a prediction interval
+(Figure~\ref{fig:cohort-count}).
 
 \begin{figure}[ht]
   \centering
   \begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\small,text=gymInk]
-    \node[anchor=west] at (0,2.75) {\figstep{01}{Cohort at the cutoff}};
+    \node[anchor=west] at (0,2.75) {\figtitle{Cohort at the cutoff}};
     \foreach \col in {0,...,9}
       \foreach \row in {0,...,2}
         \fill[gymDim!45] (.18+.3*\col,1.55+.3*\row) circle[radius=2.6pt];
     \node[anchor=west,text=gymDim] at (0,1.05) {30 patients in one clinic};
 
     \draw[->,gymDim] (3.45,1.85) -- (4.15,1.85);
-    \node[anchor=west] at (4.5,2.75) {\figstep{02}{Forecast}};
+    \node[anchor=west] at (4.5,2.75) {\figtitle{Forecast}};
     \node[anchor=west,font=\sffamily\LARGE] at (4.45,1.9) {12--23};
     \node[anchor=west,text=gymDim,align=left] at (4.5,1.05)
       {patients below 7\%, 90\% interval};
 
     \draw[->,gymDim] (8.75,1.85) -- (9.45,1.85);
-    \node[anchor=west] at (9.8,2.75) {\figstep{03}{Next HbA1c results}};
+    \node[anchor=west] at (9.8,2.75) {\figtitle{Next HbA1c results}};
     \foreach \col in {0,...,9}
       \foreach \row in {0,...,2} {
         \pgfmathtruncatemacro{\index}{\col+10*(2-\row)}
@@ -531,298 +868,142 @@ have a next observed HbA1c below 7\% (Figure~\ref{fig:cohort-count}).
         {Patients with a next observed HbA1c below 7\%};
     \end{scope}
   \end{tikzpicture}
-  \caption{A cohort forecast predicts a count for a group of patients.
-    In this invented example the forecast says that 12 to 23 of 30
-    patients will have a next HbA1c below 7\%, with 90\% confidence.
-    The observed count is 19, inside the shaded range, so this forecast
-    counts as covered. Coverage is the share of covered forecasts over
-    many cohorts and cutoffs.}
+  \caption{A cohort count forecast, illustrated with an HbA1c
+    threshold. The 90\% prediction interval (12--23 patients) covers
+    the observed count (19); empirical coverage is taken over cohorts
+    and cutoffs.}
   \label{fig:cohort-count}
 \end{figure}
 
-The same external-request rules and budget apply to the summary
-tables provided to language models. Bayesian and EpICL forecasts aggregate
-each joint draw before computing quantiles; adding the endpoints of
-individual intervals would ignore dependence. We score aggregate
-intervals against outcomes observed at each cohort and cutoff, and
-account for overlap when estimating uncertainty in coverage.
+Language models receive a summary table of the cohort under the same
+conditions as individual histories. For the Bayesian and EpICL
+comparators (Table~\ref{tab:clinical-comparators}), joint draws are
+aggregated across patients before quantiles are taken, because summing
+the endpoints of individual intervals ignores dependence between
+patients. Each interval is scored against the outcome observed for its
+cohort and cutoff, and the uncertainty in coverage accounts for the
+dependence among overlapping cohorts and cutoffs. Observed outcomes
+use recorded follow-up only; weighted estimates, which depend on
+assumptions about missing follow-up, are reported separately with
+their effective sample size.
 
-We compute the reference outcome in the secure research environment using recorded
-follow-up. Any weighted estimate targets a separately defined
-population, depends on the follow-up assumptions, and is reported
-apart from the observed reference, with effective sample size. Approved
-cohort summaries require at least ten contributing patients per
-released cell and complementary suppression where totals would
-otherwise reveal a small cell.
+\subsection{Comparators and shared scores}
 
-\subsection{Simulator calibration from clinical aggregates}
-
-The design maps approved differentially private summaries to simulator
-parameters (Figure~\ref{fig:public-release}) and targets a cumulative
-\(\varepsilon\) near \(1.0\). The paired evaluation holds task templates
-and random seeds fixed when comparing default and calibrated parameters,
-so differences in scores reflect the parameter changes.
-
-\begin{figure}[ht]
-  \centering
-  \begin{tikzpicture}[font=\sffamily\small,text=gymInk,
-      stepbox/.style={draw=gymInk,align=center,minimum height=1cm,inner sep=4pt}]
-    \fill[gymMist] (-1.05,-.75) rectangle (8.17,1.15);
-    \node[anchor=west] at (-.94,.86) {\textbf{Secure research environment}};
-    \node[stepbox] (records) at (0,0) {Patient\\records};
-    \node[stepbox] (scores) at (2.42,0) {Scores and\\aggregates};
-    \node[stepbox] (review) at (5.73,0) {Approved privacy mechanism\\and small-cell checks};
-    \node[stepbox] (export) at (9.04,0) {Public\\export};
-    \node[align=center] (uses) at (9.04,-1.65) {Simulator calibration\\and paper tables};
-    \draw[->,gymInk] (records) -- (scores);
-    \draw[->,gymInk] (scores) -- (review);
-    \draw[->,gymInk] (review) -- (export);
-    \draw[->,thick,gymInk] (export.south) -- (uses.north);
-  \end{tikzpicture}
-  \caption{Only approved differentially private summaries cross the
-    shaded boundary. Released cells require at least ten contributing
-    patients under the applicable rules; that minimum alone does not
-    provide differential privacy. Records and individual scores stay
-    inside. Public summaries can inform simulator calibration and
-    populate retrospective tables.}
-  \label{fig:public-release}
-\end{figure}
-
-\section{Clinical Comparators and Shared Scores}
-
-None of the 102 clinical calculators or 33 benchmark scores in
-our inventory directly predicts either event at the study
-horizon. We start with statistical baselines and defer clinical
-scores until we can validate their inputs and adapt them to the
-outcomes we measure. Table~\ref{tab:clinical-comparators} shows which
-forecasts can be compared on the same outcomes.
+The protocol compares six groups of models on three kinds of
+forecast (Table~\ref{tab:clinical-comparators}). Models in the same
+column forecast the same quantity over the same horizon and are
+scored by the same rule; models in different columns are never
+compared. Intervals are scored by coverage, width, and the interval
+score; probabilities by the Brier score; lower is better for both
+scores. Only the next-lab column has results so far, for the language
+models and three statistical baselines (\S\ref{sec:real-results}).
 
 \begin{table}[ht]
-  \centering
-  \caption{Comparators in the retrospective protocol. Only forecasts
-    of the same outcome and horizon share scores. The weighted interval
-    score measures error and interval width; the Brier score measures
-    probability error. Lower is better for both.}
+  \centering\small
+  \caption{Comparators in the protocol and what has been scored.
+  Models in the same column forecast the same quantity and share a
+  score. \checkmark: scored in this paper
+  (\S\ref{sec:real-results}); $\circ$: specified, not run; --: the
+  model has no such output.}
   \label{tab:clinical-comparators}
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.21\linewidth}
-      >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X
-      >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{.14\linewidth}@{}}
+  \begin{tabular}{@{}lccc@{}}
     \toprule
-    Model family & Input at cutoff & Forecast output & Study fit on clinical data & Shared score \\
+    & Next lab result & Event by day 180 & Cohort total \\
+    Model & (90\% interval) & (probability) & (90\% interval) \\
     \midrule
-    Language models & Patient history or cohort summary & Event probabilities; lab or cohort intervals & None (zero-shot) & Brier or interval \\
-    \addlinespace[2pt]
-    Chronos-3 and Timestral & Weekly lab series & Next-lab intervals & None (zero-shot) & Interval \\
-    \addlinespace[2pt]
-    Fine-tuned EpICL & Lab history & Lab or cohort intervals & None (synthetic fine-tuning) & Interval \\
-    \addlinespace[2pt]
-    Joint event model & Event and measurement history & Event probabilities; lab intervals & Clinical training specified & Brier or interval \\
-    \addlinespace[2pt]
-    Statistical baselines & Training-fold outcomes or pre-cutoff history & Event probabilities; lab or cohort intervals & Fold-based fitting or calibration where needed & Brier or interval \\
-    \addlinespace[2pt]
-    Clinical scores & Validated risk factors & Recalibrated event probabilities & Fold-based recalibration & Brier \\
+    \multicolumn{4}{@{}l}{\emph{Never fitted to the clinical records}} \\
+    Language models (8) & \checkmark & $\circ$ & $\circ$ \\
+    Chronos-3, Timestral & $\circ$ & -- & -- \\
+    \addlinespace
+    \multicolumn{4}{@{}l}{\emph{Fitted or recalibrated on other patients}} \\
+    Last value, Bayesian, EpICL & \checkmark & $\circ$ & $\circ$ \\
+    Clinical risk scores & -- & $\circ$ & -- \\
+    \addlinespace
+    \multicolumn{4}{@{}l}{\emph{Trained on the clinical records}} \\
+    Fine-tuned EpICL, Chronos-3 & $\circ$ & -- & -- \\
+    Joint event model & $\circ$ & $\circ$ & -- \\
     \bottomrule
-  \end{tabularx}
+  \end{tabular}
 \end{table}
 
-\paragraph{Prevalence and the last measurement anchor the comparisons.}
-For admission and revascularization, we compare forecasts with
-training-fold prevalence. We also fit regularized logistic regression
-twice: once with the history shown in the prompt and once with
-additional structured covariates. We report those fits separately.
+\paragraph{Simple baselines show what a forecast must beat.}
+For admission and revascularization the baseline probability is the
+event rate among training-fold patients; two regularized logistic
+regressions are added, one on the variables shown to the language
+models and one with further structured covariates. For laboratory
+targets the baseline repeats the last measurement and sets its
+interval from the errors of that rule on other patients
+\citep{angelopoulos2021conformal}. A Bayesian model and EpICL, as released, receive the pre-cutoff
+measurements of the target test. These three baselines are the ones
+scored in \S\ref{sec:real-results}.
 
-For the next HbA1c and other labs, we carry the last measurement
-forward and center a conformal interval on it. We estimate residuals
-from other patients \citep{angelopoulos2021conformal}. Bayesian
-posterior prediction, public EpICL, and EpICL adapted on synthetic
-data receive the same pre-cutoff lab history as the language models.
-
-\paragraph{Time-series foundation models forecast the next lab zero-shot.}
-Chronos-3 is Amazon's time-series foundation model family, released
-on December 4, 2026 under Apache 2.0. Its checkpoints range from
-25 million to 1.5 billion parameters and output quantiles. We use
-it zero-shot because the release does not support fine-tuning
-\citep{chronosteam2026chronos3,amazon2026chronoscard}. Mistral's
-Timestral is the second time-series baseline. It offers 5M, 28M,
-123M, and 209M parameter checkpoints that
-output 21 quantiles per step and support CPU inference
-\citep{mistral2026timestral,mistral2026timestralcard}. Mistral offers
-fine-tuning through its hosted service; our comparison uses zero-shot weights.
-
-Timestral's code is Apache 2.0; the weights use a
-\href{https://huggingface.co/mistralai/Timestral-209M/blob/9874d252ab0aae16f7f7c999f98f98d6ad7d8365/LICENSE}{Modified MIT license}
-that withholds rights over the model and derivatives when the
-company's global consolidated monthly revenue exceeds US\$20 million
-for the preceding month. The study team accepted the weights license
-after confirming that its organization is below that threshold.
-Mistral reports post-training on real and
-synthetic data without identifying the real sources
-\citep{mistral2026timestral}. Private follow-up offers a separate test
-when overlap with public benchmarks cannot be ruled out.
-
-The protocol calls for local inference with checkpoint files pinned
-by hash, as in the public synthetic lab adapter. We put readings on a
-weekly grid, keeping gaps as NaNs rather than filling them with zeros.
-To forecast the next observed
-value, we mix the week 1--13 distributions represented by the
-predicted quantiles, weighting weeks by the gaps between exams
-observed before cutoff. The actual date of the next exam is not an
-input. Histories with fewer than three readings fall back to
-last-value-carried-forward with conformal intervals. We report the
-fallback rate separately. The protocol uses the same five lab targets,
-weekly grid, horizon mixture, fallback, and scores for both models.
-
-\paragraph{Restricted variables stay in the secure research environment.}
-Age is calculated at cutoff. When available, we use the latest
-valid systolic blood pressure, total cholesterol, and HDL measurements
-as of that date. The structured fields for Charlson (Quan), Elixhauser
-readmission score, current smoking, antihypertensive use, and statin
-use remain null because they lack validated mappings. Prompts omit
-these restricted covariates.
-
-\paragraph{Clinical scores need validated inputs and recalibration.}
-With validated mappings, the protocol compares ICD-coded Charlson and
-Elixhauser scores for admission
-\citep{quan2005coding,vanwalraven2009elixhauser} and PREVENT
-\citep{khan2024prevent} for revascularization. PREVENT targets
-longer-term cardiovascular events, so the comparison rescales it to
-the study horizon and validates it against this endpoint. All three
-comparisons use logistic recalibration and require complete inputs.
-
-\paragraph{Each comparator faces the same scoring rules.}
-We fit and recalibrate on patient-disjoint folds. For shared
-targets, we compare predictions in pairs: interval coverage, weighted
-interval score (WIS), interval width, and abstention for labs and
-cohort intervals, and probability calibration and Brier score for
-individual events. We use the same weighting and suppression rules
-on shared cases and report the fraction each model could score.
-The separate local lab evaluation covers all eligible patients in the
-fixed source extract for HbA1c, creatinine, eGFR, glucose, and LDL.
-Language-model forecasts for individuals use the 350-patient sample.
-We keep the local evaluation separate from the matched comparison.
-The 28M Timestral checkpoint fit the synthetic census and cohort
-workloads within four vCPUs and 16 GiB of memory
-(Appendix~\ref{sec:cpu-benchmark}).
+\paragraph{Time-series foundation models.}
+Chronos-3 \citep{chronosteam2026chronos3,amazon2026chronoscard} and
+Timestral \citep{mistral2026timestral,mistral2026timestralcard}
+receive each lab history as a weekly series in which weeks without a
+measurement stay missing. These models forecast a value for every
+future week, but the week of the next test is unknown. We therefore
+average their forecasts for weeks 1--13, weighting each week by how
+often the patient's earlier tests were that many weeks apart.
+Histories with fewer than three measurements fall back to the
+last-measurement baseline, and the fallback rate is reported. Both
+are applied as released; Chronos-3 and EpICL are also to be
+fine-tuned on the clinical records. None of these has been scored
+yet.
+Timestral was trained partly on real series from undisclosed sources
+\citep{mistral2026timestral}, so its scores on public benchmarks may
+reflect series seen in training; the clinical records used here were
+never public.
 
 \paragraph{A joint event model forecasts timing and values.}
-The ORA-inspired model design \citep{jing2026ora} predicts the next
-event time for each event type and the associated measurement, if
-present, using only the history at cutoff. The evaluation uses the same
-held-out lab and event targets. The weight-release design specifies
-patient-level DP-SGD \citep{abadi2016deep} at \(\varepsilon=4\) and
-\(\delta=10^{-6}\), subject to release review and separate from the
-simulator privacy budget.
-A synthetic GPU pilot measured training throughput but not forecast
-quality (Appendix~\ref{sec:gpu-pilot}).
+Following \citet{jing2026ora}, this model predicts when the next
+event of each type occurs and, when the event is a test, its value,
+and is scored on the same held-out lab and event targets. Because it
+would be trained on clinical records, any weights intended for release
+would be trained with patient-level differentially private stochastic gradient
+descent \citep{abadi2016deep} at \(\varepsilon=4\) and
+\(\delta=10^{-6}\). It has not been trained on clinical records.
 
-\section{Physician Reference Standard for Decisions}
+\paragraph{Clinical scores await validated inputs.}
+No clinical score has been computed. No established score predicts
+admission or revascularization within 180 days, so the protocol
+adapts three built for other endpoints: the Charlson and Elixhauser
+comorbidity scores for admission
+\citep{quan2005coding,vanwalraven2009elixhauser}, and the PREVENT
+equations, which estimate longer-term cardiovascular risk, for
+revascularization \citep{khan2024prevent}. Each would be recalibrated
+to the 180-day outcome by logistic regression in patient-disjoint
+folds. The records supply age, systolic blood pressure, total
+cholesterol, and HDL cholesterol, but not yet a validated mapping for
+comorbidities, smoking, antihypertensive use, or statin use; until
+they do, the comparison is deferred.
 
-The pilot protocol asks two physicians to independently judge which
-actions are reasonable using the history and guidance available at
-the cutoff. A third physician adjudicates disagreements. The panel
-records acceptable alternatives and their citations; unresolved cases
-remain indeterminate. The protocol fixes the review materials and
-excludes any whose availability at the cutoff is uncertain. Agreement,
-disagreements and review time are distinct from forecast accuracy.
-The reference standard judges decisions separately from observed
-outcomes, without changing care.
+\paragraph{All comparators are scored under the same rules.}
+Models that require fitting or recalibration use patient-disjoint
+folds. Models are compared pairwise on the cases both could score,
+under the small-count rules of \S\ref{sec:retrospective}, and the
+share of patients with a valid forecast is reported for each. The
+matched comparison uses the sampled patients who also receive
+language-model forecasts (350 in the round reported). Comparators
+that run inside the secure research environment are evaluated
+separately on all eligible patients for the lab targets.
 
-\section{Related Work}
+\subsection{Physician reference standard for clinical actions}
 
-\paragraph{Clinical tasks can grade the next action.}
-MedAgentBench scores physician-written tasks in an interactive
-electronic health record environment \citep{jiang2025medagentbench}.
-\citet{park2026synthetic} construct ontology-grounded longitudinal
-records from public medical-education materials and validate them
-with physicians.
-\citet{presacan2026safepsych} reveal psychiatric notes in stages and
-use psychiatrist-derived labels to grade when to diagnose, clarify, or
-abstain. \citet{wang2026unanimously} use agreement across sampled
-answers and requests for evidence to assess selective risk.
-Our public tasks assign an explicit cost to requesting evidence so we
-can score the expected loss of ordering or deferring. The private
-forecasting tasks score the numerical prediction against what happened later.
+This pilot has not been run. A later result can score a forecast but
+not an action: the record shows what the clinician did, not which
+choices were reasonable at the time. The protocol therefore asks
+physicians which actions were reasonable.
 
-\paragraph{Longitudinal models forecast diagnoses, events, and measurements.}
-Delphi-2M models disease incidence conditional on prior diagnoses
-\citep{shmatko2025delphi}. MOTOR learns time-to-event representations from
-timestamped medical codes \citep{steinberg2024motor}, and EHRMamba uses
-one fine-tuning stage for several clinical tasks and a separate head for
-event forecasts \citep{fallahpour2025ehrmamba}. ORA models both when an
-event occurs and its associated value \citep{jing2026ora}. Chronos-3
-and Timestral instead forecast numerical series as quantiles
-\citep{amazon2026chronoscard,mistral2026timestralcard}.
-These output types differ; we compare only forecasts that target
-the same outcome and horizon.
-
-\paragraph{Tabular posteriors let us score uncertainty over a total.}
-\citet{segal2026trialagentbench} evaluate analyses on new simulated
-trials and compare decisions by the value achieved in a drug
-development program. Our synthetic study tasks ask how uncertain
-treatment effects and cohort feasibility are. EpICL approximates
-posterior uncertainty over conditional response distributions and
-supports intervals for derived quantities such as average treatment
-effects \citep{braun2026epicl}. That makes it a candidate for predicting
-joint outcomes from short histories.
-
-\paragraph{A proper score can assess the whole distribution.}
-The continuous ranked probability score (CRPS) scores a predictive
-distribution and can be computed from ensemble draws
-\citep{matheson1976scoring,hersbach2000decomposition}.
-Conformal prediction provides finite-sample marginal coverage under
-exchangeability \citep{shafer2007conformal,angelopoulos2021conformal}.
-We measure empirical coverage and make no conformal guarantee for
-this evaluation.
-
-\paragraph{DP lets a release account for repeated queries.}
-Differential privacy calibrates randomization to the sensitivity of
-the released statistic and accounts for composition
-\citep{dwork2006calibrating,dwork2014foundations}.
-
-\section{Status and Remaining Work}
-
-\begin{table}[!ht]
-  \centering\small
-  \caption{What remains before reporting clinical performance.
-  The rows separate work still needed on synthetic data from clinical
-  evaluation and the checks required to publish its results.}
-  \label{tab:study-status}
-  \begin{tabularx}{\linewidth}{@{}lX@{}}
-    \toprule
-    Component & Remaining work \\
-    \midrule
-    Retrospective results & Run the matched and full-cohort comparisons; report performance by endpoint and population with uncertainty and model coverage (Appendix~\ref{sec:retrospective-results-display}). Record the cohort version, cutoff, model versions, and verified routes. \\
-    Simulator calibration & Release approved clinical aggregates with privacy accounting, document and apply the parameter mapping, compare with default settings, and test parameter and model ranking stability across privacy budgets. Record the public artifact revisions. \\
-    Chronos-3 and Timestral & Complete the pending synthetic CPU runs, select the largest feasible Timestral checkpoint, and score both models on the five lab targets. \\
-    Joint event model & Train and evaluate the ORA-inspired model; verify the privacy accounting and review the weight release. \\
-    Clinical scores & Validate input mappings for Charlson, Elixhauser, and PREVENT; recalibrate and compare with the initial baselines. \\
-    Cohort forecasts & Construct the registered cohorts and score count and mean forecasts against observed follow-up. \\
-    Decision-task pilot & Convene the physician panel, fix the review materials, and measure agreement and review time. \\
-    Cohort and outcome counts & Report release-safe eligibility, follow-up, observed outcomes, and unavailable strata for the individual and cohort evaluations; account separately for any private release of clinical metrics. \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-\FloatBarrier
-\section{Limitations}
-\label{sec:limitations}
-
-The EpICL gains establish performance within the simulated regimes the
-training prior covers. They do not establish transfer beyond those
-regimes. Clinical follow-up may depend on factors absent from patient
-histories, so weighting cannot by itself rule out selection bias.
-External-population estimates also depend on overlap with the
-practice population and on the quality of the reference margins.
-Neither simulation nor retrospective evaluation establishes that
-using these forecasts improves clinical decisions or patient outcomes.
-
-{\raggedright
-  \bibliographystyle{plainnat}
-  \bibliography{refs}
-}
+Two physicians independently list every action they consider
+reasonable for a case, using only the history and the clinical
+guidance dated up to the cutoff. Actions both list are accepted; a
+third physician decides the rest, and a case the panel cannot resolve
+stays indeterminate. The pilot reports the share of cases on which
+the two physicians agree, the cases sent to the third, and review
+time per case, separately from forecast accuracy.
 
 \clearpage
-\appendix
 \input{appendices.tex}
 \clearpage
 \input{checklist.tex}
