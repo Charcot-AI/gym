@@ -1,6 +1,6 @@
 # Keep contributions reproducible
 
-Contributions must keep task behavior reproducible and public exports safe. Use synthetic data. The one exception is approved, de-identified clinical PNG derivatives that pass the bundle, split, and gold-review gates below; test fixtures stay synthetic. Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+Contributions must keep task behavior reproducible and public exports safe. Use synthetic data except for approved, de-identified clinical PNG derivatives that pass the bundle, split, and gold-review gates below and attributed [case report adaptations](docs/case-reports.md) under CC BY or CC0. Test fixtures stay synthetic. Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 Write short, direct prose. Comment only to explain why non-obvious behavior is needed. Prefer parametrized tests through public APIs.
 
@@ -196,7 +196,7 @@ The export holds Parquet rows with the same PNG bytes the runner opens. It is lo
 set -e
 : "${HF_TOKEN:?Set HF_TOKEN}"
 uv run --group hf python scripts/hf_datasets.py push --public
-uv run --group hf python scripts/hf_datasets.py verify --repo charcot-ai/gym --revision v2.2.0
+uv run --group hf python scripts/hf_datasets.py verify --repo charcot-ai/gym --revision v2.3.0
 ```
 
 Benchmark review does not authorize training. Supervised fine-tuning (SFT) projection requires a replay explicitly authorized for public training. For asset-backed replays, it checks PNG hashes against the reviewed public source task. When replay images are detached, pass the trusted public and held-out staged tasks as `asset_cohort`; each matching hash still needs a reviewed public source task.

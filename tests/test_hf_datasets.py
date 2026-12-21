@@ -150,28 +150,32 @@ def test_columns_follow_task_model_fields() -> None:
     assert [column.name for column in COLUMNS] == [*Task.model_fields, "images"]
 
 
-def test_uncertainty_is_in_the_local_card_but_cannot_be_pushed() -> None:
-    tasks = [task for task in PUBLIC_TASKS if task.family == "clinical_uncertainty"]
-    assert tasks
-    assert "| Clinical uncertainty | Forecasts labs" in hf_datasets.render_card(
-        tasks, repo_id="charcot-ai/gym", version=hf_datasets.project_version()
-    )
-    with pytest.raises(ValueError, match="can be built locally only"):
-        hf_datasets.push_dataset("charcot-ai/gym", public=True)
+def test_push_includes_both_public_forecast_families_but_no_private_rows(monkeypatch) -> None:
+    tasks = [
+        next(task for task in PUBLIC_TASKS if task.family == family)
+        for family in ("clinical_uncertainty", "pharma_uncertainty")
+    ]
+    private = tasks[0].model_copy(update={"id": "held-out-synthetic", "split": "private"})
+    uploaded = []
 
+    def upload(*, folder_path: Path, **kwargs: Any) -> SimpleNamespace:
+        card = (folder_path / "README.md").read_text(encoding="utf-8")
+        assert "| Clinical uncertainty | Forecasts labs" in card
+        assert "| Pharma uncertainty | Estimates randomized treatment effects" in card
+        parquet = next((folder_path / "data").glob("*.parquet"))
+        uploaded.extend(row_task(row) for row in datasets.Dataset.from_parquet(str(parquet)))
+        return SimpleNamespace(oid="new-revision")
 
-def test_pharma_cases_are_in_the_local_card_but_cannot_be_pushed(monkeypatch) -> None:
-    tasks = [task for task in PUBLIC_TASKS if task.family == "pharma_uncertainty"]
-    assert tasks
-    monkeypatch.setattr(hf_datasets, "load_tasks", lambda: tasks)
-    assert (
-        "| Pharma uncertainty | Estimates randomized treatment effects"
-        in hf_datasets.render_card(
-            tasks, repo_id="charcot-ai/gym", version=hf_datasets.project_version()
-        )
+    monkeypatch.setenv("HF_TOKEN", "test-token")
+    monkeypatch.setattr(hf_datasets, "load_tasks", lambda: [*tasks, private])
+    monkeypatch.setattr(huggingface_hub, "create_repo", lambda *args, **kwargs: None)
+    monkeypatch.setattr(huggingface_hub, "upload_folder", upload)
+    monkeypatch.setattr(
+        huggingface_hub.HfApi, "list_repo_refs", lambda *args, **kwargs: SimpleNamespace(tags=[])
     )
-    with pytest.raises(ValueError, match="can be built locally only"):
-        hf_datasets.push_dataset("charcot-ai/gym", public=True)
+    monkeypatch.setattr(huggingface_hub.HfApi, "create_tag", lambda *args, **kwargs: None)
+    assert hf_datasets.push_dataset("charcot-ai/gym", public=True) == 0
+    assert uploaded == tasks
 
 
 @pytest.fixture
@@ -528,28 +532,28 @@ def test_verify_rejects_card_that_differs_from_generated_card(
 
 
 @pytest.mark.parametrize("family", [hf_datasets.UNCERTAINTY_FAMILY, hf_datasets.PHARMA_FAMILY])
-def test_verify_uses_only_publishable_tasks_and_card(
+def test_verify_requires_public_forecasts_in_data_and_card(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, family: str
 ) -> None:
     published = next(
         task for task in PUBLIC_TASKS if task.family == "claims" and task.modality == "text"
     )
-    local_only = next(task for task in PUBLIC_TASKS if task.family == family)
+    forecast = next(task for task in PUBLIC_TASKS if task.family == family)
     repo_id = "charcot-ai/gym"
     version = hf_datasets.project_version()
-    card = hf_datasets.render_card([published], repo_id=repo_id, version=version)
-    assert family not in card
+    card = hf_datasets.render_card([published, forecast], repo_id=repo_id, version=version)
+    assert family in card
     readme = tmp_path / "README.md"
     readme.write_text(card, encoding="utf-8")
-    rows = [hf_datasets.task_row(published, None)]
+    rows = [hf_datasets.task_row(task, None) for task in (published, forecast)]
     monkeypatch.setenv("HF_TOKEN", "test-token")
-    monkeypatch.setattr(hf_datasets, "load_tasks", lambda: [published, local_only])
+    monkeypatch.setattr(hf_datasets, "load_tasks", lambda: [published, forecast])
     monkeypatch.setattr(datasets, "load_dataset", lambda *args, **kwargs: rows)
     monkeypatch.setattr(huggingface_hub, "hf_hub_download", lambda *args, **kwargs: readme)
     monkeypatch.setattr(hf_datasets, "wait_for_viewer", lambda *_: None)
 
     assert hf_datasets.verify_dataset(repo_id, f"v{version}") == 0
 
-    rows.append(hf_datasets.task_row(local_only, None))
+    rows.pop()
     with pytest.raises(ValueError, match="dataset tasks differ"):
         hf_datasets.verify_dataset(repo_id, f"v{version}")
