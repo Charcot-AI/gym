@@ -194,6 +194,8 @@ def run_episode(  # noqa: PLR0913
     track_tool_turns = (
         bool(evidence) or task.verifier == "claims" or task.family in {"acute_care", "ips_summary"}
     )
+    # The band is measured from model runs, so the model being measured must not read it.
+    view = {key: value for key, value in task.public_view().items() if key != "band"}
     messages: list[dict[str, Any]] = (
         []
         if panel
@@ -202,7 +204,7 @@ def run_episode(  # noqa: PLR0913
                 "role": "user",
                 "content": (
                     f"{task.prompt}\n\nPublic task view:\n"
-                    + json.dumps(task.public_view(), ensure_ascii=False, sort_keys=True)
+                    + json.dumps(view, ensure_ascii=False, sort_keys=True)
                     + (
                         "\n\nPresentation:\n"
                         + json.dumps(observation.result, ensure_ascii=False, sort_keys=True)

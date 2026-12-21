@@ -78,8 +78,8 @@ def test_pass_counts_pool_selected_models_and_skip_unscored(tmp_path):
 
 
 def test_task_fields_load_and_promote_metadata_source_level():
-    task = TASKS["document-fhir-public-001"]
-    assert (task.band, task.source_level) == (None, "f0")
+    task = _variant(TASKS["document-fhir-public-001"], band="d1")
+    assert (task.band, task.source_level) == ("d1", "f0")
 
     data = task.model_dump(mode="json")
     promoted = Task.model_validate(
@@ -195,11 +195,11 @@ def test_prompt_answer_leaks_ignore_case_and_whitespace():
 
 
 def test_report_band_and_skeleton_sections():
-    base = TASKS["document-fhir-public-001"]
+    base = _variant(TASKS["document-fhir-public-001"], band=None)
     tasks = [
         _variant(base, band="d1"),
         _variant(base, id="copy", source_level="f2"),
-        TASKS["claims-hard-public-001"],
+        _variant(TASKS["claims-hard-public-001"], band=None),
     ]
 
     assert maintenance._band_lines(tasks) == [
@@ -230,7 +230,9 @@ def test_bands_command_writes_and_checks_task_files(tmp_path, capsys):
     family_dir.mkdir(parents=True)
     source = maintenance.TASKS_ROOT / "document_fhir"
     for name in ("document-fhir-public-001.json", "document-fhir-public-002.json"):
-        (family_dir / name).write_text((source / name).read_text())
+        task = json.loads((source / name).read_text())
+        task.pop("band", None)
+        (family_dir / name).write_text(json.dumps(task, indent=2) + "\n")
     results = tmp_path / "results" / "run"
     results.mkdir(parents=True)
     (results / "summary.json").write_text(json.dumps({"model": "model-a"}))
