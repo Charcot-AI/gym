@@ -124,11 +124,6 @@
   "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=G83.4",
   "retrieved": "2026-12-19"
  },
- "http://hl7.org/fhir/sid/icd-10-cm|I21.4": {
-  "display": "Non-ST elevation (NSTEMI) myocardial infarction",
-  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=I21.4",
-  "retrieved": "2026-12-19"
- },
  "http://hl7.org/fhir/sid/icd-10-cm|I26.99": {
   "display": "Other pulmonary embolism without acute cor pulmonale",
   "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=I26.99",
@@ -244,6 +239,11 @@
   "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=T45.1X5A",
   "retrieved": "2026-12-19"
  },
+ "http://loinc.org|1007-4": {
+  "display": "Direct antiglobulin test.polyspecific reagent [Presence] on Red Blood Cells",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=1007-4",
+  "retrieved": "2026-12-20"
+ },
  "http://loinc.org|11545-1": {
   "display": "Microscopic observation [Identifier] in Specimen by Acid fast stain",
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=11545-1",
@@ -264,6 +264,21 @@
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=1751-7",
   "retrieved": "2026-12-19"
  },
+ "http://loinc.org|17849-1": {
+  "display": "Reticulocytes/Erythrocytes in Blood by Automated count",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=17849-1",
+  "retrieved": "2026-12-20"
+ },
+ "http://loinc.org|17861-6": {
+  "display": "Calcium [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=17861-6",
+  "retrieved": "2026-12-20"
+ },
+ "http://loinc.org|1963-8": {
+  "display": "Bicarbonate [Moles/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=1963-8",
+  "retrieved": "2026-12-20"
+ },
  "http://loinc.org|1975-2": {
   "display": "Bilirubin.total [Mass/volume] in Serum or Plasma",
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=1975-2",
@@ -273,6 +288,16 @@
   "display": "C reactive protein [Mass/volume] in Serum or Plasma",
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=1988-5",
   "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|20454-5": {
+  "display": "Protein [Presence] in Urine by Test strip",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=20454-5",
+  "retrieved": "2026-12-20"
+ },
+ "http://loinc.org|2093-3": {
+  "display": "Cholesterol [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2093-3",
+  "retrieved": "2026-12-20"
  },
  "http://loinc.org|2132-9": {
   "display": "Cobalamin (Vitamin B12) [Mass/volume] in Serum or Plasma",
@@ -329,6 +354,16 @@
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2532-0",
   "retrieved": "2026-12-19"
  },
+ "http://loinc.org|26515-7": {
+  "display": "Platelets [#/volume] in Blood",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=26515-7",
+  "retrieved": "2026-12-20"
+ },
+ "http://loinc.org|2731-8": {
+  "display": "Parathyrin.intact [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2731-8",
+  "retrieved": "2026-12-20"
+ },
  "http://loinc.org|2823-3": {
   "display": "Potassium [Moles/volume] in Serum or Plasma",
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2823-3",
@@ -338,6 +373,11 @@
   "display": "XR Pelvis Views",
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=28561-9",
   "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|2885-2": {
+  "display": "Protein [Mass/volume] in Serum or Plasma",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=2885-2",
+  "retrieved": "2026-12-20"
  },
  "http://loinc.org|2951-2": {
   "display": "Sodium [Moles/volume] in Serum or Plasma",
@@ -374,6 +414,11 @@
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=3084-1",
   "retrieved": "2026-12-19"
  },
+ "http://loinc.org|31017-7": {
+  "display": "Tissue transglutaminase IgA Ab [Units/volume] in Serum",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=31017-7",
+  "retrieved": "2026-12-20"
+ },
  "http://loinc.org|31418-7": {
   "display": "Heterophile Ab [Presence] in Serum",
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=31418-7",
@@ -394,6 +439,11 @@
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=34552-0",
   "retrieved": "2026-12-19"
  },
+ "http://loinc.org|36643-5": {
+  "display": "XR Chest 2 Views",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=36643-5",
+  "retrieved": "2026-12-20"
+ },
  "http://loinc.org|4485-9": {
   "display": "Complement C3 [Mass/volume] in Serum or Plasma",
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=4485-9",
@@ -404,15 +454,20 @@
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=4548-4",
   "retrieved": "2026-12-19"
  },
- "http://loinc.org|48065-7": {
-  "display": "Fibrin D-dimer FEU [Mass/volume] in Platelet poor plasma",
-  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=48065-7",
-  "retrieved": "2026-12-19"
+ "http://loinc.org|4821-5": {
+  "display": "HLA-B27 [Presence]",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=4821-5",
+  "retrieved": "2026-12-20"
  },
  "http://loinc.org|5130-0": {
   "display": "DNA double strand Ab [Units/volume] in Serum",
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=5130-0",
   "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|5794-3": {
+  "display": "Hemoglobin [Presence] in Urine by Test strip",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=5794-3",
+  "retrieved": "2026-12-20"
  },
  "http://loinc.org|5799-2": {
   "display": "Leukocyte esterase [Presence] in Urine by Test strip",
@@ -443,6 +498,11 @@
   "display": "Hemoglobin [Mass/volume] in Blood",
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=718-7",
   "retrieved": "2026-12-19"
+ },
+ "http://loinc.org|751-8": {
+  "display": "Neutrophils [#/volume] in Blood by Automated count",
+  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=751-8",
+  "retrieved": "2026-12-20"
  },
  "http://loinc.org|777-3": {
   "display": "Platelets [#/volume] in Blood by Automated count",
