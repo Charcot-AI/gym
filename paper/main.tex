@@ -58,7 +58,8 @@ forecasters built from each patient's earlier results covered
 88--99\% on the four tests with 84 or more patients. In each of the
 seven models with a releasable split, the narrower half of the
 intervals tended to cover less than the wider half. Four models
-returned a valid interval for all 350 patients and one for 130. Event and cohort forecasts
+returned a valid interval for every patient; one did so for fewer
+than half. Event and cohort forecasts
 have not yet been evaluated on clinical records.
 \end{abstract}
 
@@ -217,9 +218,8 @@ Calibration depended on the test (Figure~\ref{fig:overview},
 from 62\% to 99\% across models. For LDL cholesterol, no model
 exceeded 76\%. Three reference forecasters built from each patient's
 earlier results covered 88--99\% on these four tests; eGFR, with 13
-patients, is too small to compare. Models also differed
-in how often they returned a usable interval, from 130 to 350 of 350
-patients. Nothing in a stated 90\% tells a user which of these cases
+patients, is too small to compare. Only four models returned a
+usable interval for every patient. Nothing in a stated 90\% tells a user which of these cases
 applies.
 
 \paragraph{Contributions.}
@@ -452,8 +452,8 @@ for four tests, and Table~\ref{tab:real-coverage} gives it per model.
   it. Valid: patients, of 350, for whom the model returned a usable
   interval; $n$: patients sampled per test. A single value is the exact coverage. A range bounds the
   coverage when the exact value would reveal a count of fewer than ten
-  patients. ``n.r.''\ marks a cell not released under the same
-  small-count rule. eGFR (13 patients) is in
+  patients. ``n.r.''\ marks a withheld cell. We also withhold totals
+  when a test is withheld. eGFR (13 patients) is in
   Table~\ref{tab:real-egfr}.}
   \label{tab:real-coverage}
   \begin{tabular}{@{}lrcccc@{}}
@@ -464,10 +464,10 @@ for four tests, and Table~\ref{tab:real-coverage} gives it per model.
     GPT-6 Astra & 350 & 0.89--0.99 & 0.89--0.99 & 0.89--0.99 & 0.75 \\
     Grok 4.7 & 350 & 0.82 & 0.89--0.99 & 0.84 & 0.68 \\
     Kimi K3.1 Pro & 350 & 0.88 & 0.89--0.99 & 0.88 & 0.76 \\
-    Qwen 3.8 & 340--349 & n.r. & 0.88--0.99 & n.r. & 0.60--0.67 \\
-    Claude Opus 5.5 & 286 & 0.78 & 0.87--0.99 & 0.88--0.99 & 0.71 \\
-    DeepSeek V4 Pro & 282 & 0.79 & 0.85--0.98 & 0.88--0.99 & 0.60 \\
-    Llama 4 Maverick & 130 & 0.66 & 0.66 & 0.62 & 0.48 \\
+    Qwen 3.8 & n.r. & n.r. & 0.88--0.99 & n.r. & 0.60--0.67 \\
+    Claude Opus 5.5 & n.r. & 0.78 & 0.87--0.99 & 0.88--0.99 & 0.71 \\
+    DeepSeek V4 Pro & n.r. & 0.79 & 0.85--0.98 & 0.88--0.99 & 0.60 \\
+    Llama 4 Maverick & n.r. & 0.66 & 0.66 & 0.62 & 0.48 \\
     \midrule
     Last value (conformal) & 350 & 0.88 & 0.89--0.99 & 0.89--0.99 & 0.89--0.99 \\
     Bayesian & 350 & 0.89--0.99 & 0.89--0.99 & 0.88 & 0.89--0.99 \\
@@ -596,8 +596,8 @@ above 20~mg/dL, and Table~\ref{tab:real-median} reports the median
 score instead.
 
 \paragraph{Not every model answers every patient.}
-Four models returned a valid interval for all 350 patients; the
-others returned between 130 and 349. Coverage is conditional on a
+Four models returned a valid interval for all 350 patients;
+Llama 4 Maverick did so for fewer than half. Coverage is conditional on a
 valid forecast, so the rows of Table~\ref{tab:real-coverage}
 describe different subsets of patients and do not rank the models.
 The estimates are unweighted and conditional on a recorded follow-up
