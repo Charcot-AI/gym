@@ -45,6 +45,37 @@ def test_unknown_provider_fails_at_load() -> None:
         load_model(config_for("unknown"))
 
 
+def test_openrouter_attribution_identifies_gym(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OPENROUTER_APP_TITLE", raising=False)
+    monkeypatch.delenv("OPENROUTER_APP_URL", raising=False)
+
+    model = load_model(config_for("openrouter"))
+
+    assert model.app_title == "Charcot Gym"
+    assert model.app_url == "https://github.com/Charcot-AI/gym"
+
+
+def test_openrouter_attribution_uses_environment_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENROUTER_APP_TITLE", "Env Eval")
+    monkeypatch.setenv("OPENROUTER_APP_URL", "https://env.example.com")
+
+    model = load_model(config_for("openrouter"))
+
+    assert model.app_title == "Env Eval"
+    assert model.app_url == "https://env.example.com"
+
+
+def test_openrouter_attribution_can_be_overridden() -> None:
+    model = load_model(
+        config_for("openrouter", app_title="Custom Eval", app_url="https://example.com")
+    )
+
+    assert model.app_title == "Custom Eval"
+    assert model.app_url == "https://example.com"
+
+
 @pytest.mark.parametrize(
     "reference",
     [ref for ref in FIXTURE["models"] if "provider" in ref],
