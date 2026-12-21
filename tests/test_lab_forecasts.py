@@ -74,6 +74,30 @@ def test_foundation_lab_cli_contract_and_gold_isolation(
         assert all(isnan(grid[i]) for i in (1, 2, 4, 5))
 
 
+@pytest.mark.parametrize("baseline", ["chronos3", "timestral"])
+@pytest.mark.parametrize("batch_size", [1, 4])
+def test_weekly_mixture_quantiles_at_exact_mass_boundaries(baseline, batch_size):
+    def quantiles(grids):
+        weeks = [list(range(1, 101))] + [[50.0] * 100 for _ in range(12)]
+        return [weeks for _ in grids]
+
+    histories = [
+        LabHistory("glucose", tuple((day, 100.0 + day) for day in range(-7 * (n - 1), 1, 7)))
+        for n in (3, 6, 12)
+    ]
+    # Two of five gaps select the second week, whose entire mass is at 50.
+    days = (-49, -35, -21, -14, -7, 0)
+    histories.append(LabHistory("glucose", tuple((day, 100.0 + day) for day in days)))
+
+    forecasts = predict_labs(histories, baseline, quantiles=quantiles, batch_size=batch_size)
+    assert [(bounds.lower, median, bounds.upper) for bounds, median in forecasts] == [
+        (5, 50, 95),
+        (5, 50, 95),
+        (5, 50, 95),
+        (9, 50, 92),
+    ]
+
+
 def test_lab_panel_has_all_endpoints_and_short_histories_fall_back():
     cases = synthetic_labs(2)
     assert {case.history.endpoint for case in cases} == set(LABS)
