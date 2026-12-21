@@ -250,7 +250,8 @@ def assemble(drafts: Path, screening: Path | None, limit: int) -> int:
             )
             continue
         seen[spec["diagnosis"]["code"]] += 1
-        kept.append(spec)
+        # The number names the task, so a case keeps it when another is retired.
+        kept.append({"number": len(kept) + 1} | spec)
     _write_bundle(kept, sources, codes)
     record: dict[str, Any] = {"drafted": drafted, "kept": len(kept), "dropped": dropped}
     if screening is not None:

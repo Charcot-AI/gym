@@ -555,11 +555,11 @@ def public_case_report_tasks() -> list[dict[str, Any]]:
     """Build the public tasks from every bundled specification, in order."""
     bundle = load_case_reports()
     tasks = []
-    for index, spec in enumerate(bundle["cases"], start=1):
+    for spec in bundle["cases"]:
         errors = case_report_errors(spec, bundle["sources"].get(spec["source"]), bundle["codes"])
         if errors:
             raise ValueError(f"{spec['id']}: {'; '.join(errors)}")
-        tasks.append(case_report_task(spec, index))
+        tasks.append(case_report_task(spec, spec["number"]))
     return tasks
 
 

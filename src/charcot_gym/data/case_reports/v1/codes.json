@@ -124,11 +124,6 @@
   "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=G83.4",
   "retrieved": "2026-12-19"
  },
- "http://hl7.org/fhir/sid/icd-10-cm|I21.4": {
-  "display": "Non-ST elevation (NSTEMI) myocardial infarction",
-  "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=I21.4",
-  "retrieved": "2026-12-19"
- },
  "http://hl7.org/fhir/sid/icd-10-cm|I26.99": {
   "display": "Other pulmonary embolism without acute cor pulmonale",
   "table": "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code&df=code,name&terms=I26.99",
@@ -457,11 +452,6 @@
  "http://loinc.org|4548-4": {
   "display": "Hemoglobin A1c/Hemoglobin.total in Blood",
   "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=4548-4",
-  "retrieved": "2026-12-19"
- },
- "http://loinc.org|48065-7": {
-  "display": "Fibrin D-dimer FEU [Mass/volume] in Platelet poor plasma",
-  "table": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?sf=LOINC_NUM&df=LOINC_NUM,LONG_COMMON_NAME&terms=48065-7",
   "retrieved": "2026-12-19"
  },
  "http://loinc.org|4821-5": {
