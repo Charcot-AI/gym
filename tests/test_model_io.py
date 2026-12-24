@@ -189,6 +189,28 @@ def test_openrouter_round_trips_reference_conversation(reference: dict[str, str]
     assert "found" in reference["native_round_trip"]
 
 
+@pytest.mark.parametrize("settings", [{}, {"max_tokens": 4096}])
+def test_openrouter_only_sends_explicit_output_limits(settings: dict[str, int]) -> None:
+    requests = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json=completion("synthetic"))
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        sdk = OpenRouter(api_key="synthetic-key", client=http, server_url="https://example.invalid")
+        config = config_for("openrouter", client=sdk, **settings)
+        bound = bind_model(load_model(config), FIXTURE["tools"], config)
+        bound.invoke([HumanMessage(content="Look up S1.")])
+
+    (payload,) = requests
+    assert "max_completion_tokens" not in payload
+    if settings:
+        assert payload["max_tokens"] == settings["max_tokens"]
+    else:
+        assert "max_tokens" not in payload
+
+
 @pytest.mark.parametrize("provider", ["openai", "openrouter"])
 def test_provider_uses_one_transport_request_per_langchain_attempt(provider: str) -> None:
     calls = 0

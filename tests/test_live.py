@@ -5,6 +5,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -193,6 +194,22 @@ def test_failed_model_stops_the_others_before_their_next_task(tmp_path: Path) ->
     events = log.after(0)
     assert events[-1]["type"] == "closed"
     assert len([event for event in events if event["type"] == "ended"]) <= 1
+
+
+def test_live_uses_provider_output_limits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    task = public_task("claims")
+    monkeypatch.setattr(cli, "load_tasks", lambda *_: [task])
+    monkeypatch.setattr(cli, "threading", Mock())
+    monkeypatch.setattr(
+        "charcot_gym.play.live.serve", Mock(return_value=Mock(server_address=("", 0)))
+    )
+    play_models = Mock()
+    monkeypatch.setattr("charcot_gym.play.live.play", play_models)
+
+    cli.main(["play", "--live", str(tmp_path), "--task", task.id, "--model", "m"])
+
+    configs = play_models.call_args.args[1]
+    assert "max_tokens" not in configs["m"].model.kwargs
 
 
 def test_live_session_directory_is_not_reused(tmp_path: Path) -> None:

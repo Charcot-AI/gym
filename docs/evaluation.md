@@ -26,6 +26,8 @@ Add `--confidence` to let the agent report a probability, interval or abstention
 
 For another LangChain provider or an OpenAI-compatible endpoint, pass `--provider`, `--base-url` and `--api-key-env`. The key stays in the named environment variable. `--model-config` loads the model settings from a JSON file.
 
+`eval` and `play --live` leave the output token limit to the provider by default, regardless of task difficulty. To set a limit for `eval`, pass `--max-tokens` or set `model.max_tokens` when using `--model-config`. This limits each response, not the input context. A `null` value for `max_tokens` in the run summary means Gym did not set a limit.
+
 ## Watch runs being played
 
 Export public runs as one HTML page that replays them as a handheld-style game. A trainer walks the room of the case, and each recorded action is played at the thing it uses: documents are read from the mail tray, the chart is a shelf of records, a question to the health plan is a phone call, and at the end the leader inspects the work check by check:
