@@ -85,7 +85,10 @@ def _openrouter_max_output(spec: ModelSpec) -> dict[str, Any] | None:
         prefix, _, suffix = tag.rpartition("/")
         if suffix in {"fast", "priority"}:
             slugs.update({f"{prefix}/fast", f"{prefix}/priority"})
-        providers = slugs | {tag.partition("/")[0], endpoint.get("provider_name")}
+        providers = slugs | {endpoint.get("provider_name")}
+        while prefix:
+            providers.add(prefix)
+            prefix = prefix.rpartition("/")[0]
         if any(group and providers.isdisjoint(group) for group in (only, required_order)):
             continue
         if not providers.isdisjoint(routing.get("ignore") or []):

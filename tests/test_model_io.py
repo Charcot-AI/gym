@@ -288,6 +288,8 @@ def test_openrouter_sends_maximum_or_override(
         ("floor", {"service_tier": "default"}, 32768),
         ("nitro", {"model_kwargs": {"service_tier": "default"}}, 32768),
         ("floor", {"openrouter_provider": {"order": ["host/fast"]}}, 131072),
+        ("nitro", {"openrouter_provider": {"only": ["other/fp8"]}}, 235929),
+        ("floor", {"openrouter_provider": {"only": ["other/fp8"]}}, 196608),
     ],
 )
 def test_openrouter_variant_uses_the_requested_tier(
@@ -303,6 +305,15 @@ def test_openrouter_variant_uses_the_requested_tier(
         }
         for tier, limit in [("priority", 131072), ("flex", 65536)]
     ]
+    rows.extend(
+        {
+            "tag": f"other/fp8/region/{tier}",
+            "service_tier": tier,
+            "max_completion_tokens": limit,
+            "supported_parameters": ["tools", "max_tokens"],
+        }
+        for tier, limit in [("priority", 235929), ("flex", 196608)]
+    )
     rows.append(
         {
             "tag": "host",
