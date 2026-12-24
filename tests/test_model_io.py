@@ -192,18 +192,22 @@ def test_openrouter_round_trips_reference_conversation(reference: dict[str, str]
 @pytest.mark.parametrize(
     ("settings", "expected"),
     [
+        ({}, {"max_tokens": 262144}),
         (
-            {},
-            {"max_tokens": 262144, "provider": {"only": ["large"], "ignore": ["large/slow"]}},
+            {"openrouter_provider": {"only": ["large/fast"]}},
+            {"max_tokens": 524288, "provider": {"only": ["large/fast"]}},
         ),
         (
             {"openrouter_provider": {"only": ["small", "alternate"], "sort": "price"}},
-            {"max_completion_tokens": 262144, "provider": {"only": ["alternate"], "sort": "price"}},
+            {
+                "max_completion_tokens": 262144,
+                "provider": {"only": ["small", "alternate"], "sort": "price"},
+            },
         ),
         ({"max_tokens": 4096}, {"max_tokens": 4096}),
         (
             {"openrouter_provider": {"only": ["small"]}},
-            {"max_completion_tokens": 32768, "provider": {"only": ["small/a"]}},
+            {"max_completion_tokens": 32768, "provider": {"only": ["small"]}},
         ),
         (
             {"base_url": "https://example.invalid", "max_completion_tokens": 8192},
@@ -230,6 +234,12 @@ def test_openrouter_sends_maximum_or_override(
                 "supported_parameters": ["tools", "max_tokens"],
                 "context_length": 1048576,
                 "max_completion_tokens": 262144,
+            },
+            {
+                "tag": "large/fast",
+                "service_tier": "priority",
+                "supported_parameters": ["tools", "max_tokens"],
+                "max_completion_tokens": 524288,
             },
             {
                 "tag": "large/slow",

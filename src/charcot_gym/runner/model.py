@@ -70,34 +70,30 @@ def _openrouter_max_output(spec: ModelSpec) -> dict[str, Any] | None:
     endpoints = response.json()["data"]["endpoints"]
     routing = spec.kwargs.get("openrouter_provider") or {}
     only = routing.get("only") or []
-    order = [] if routing.get("allow_fallbacks", True) else routing.get("order") or []
-    candidates: dict[str, tuple[int, set[str]]] = {}
-    eligible = set()
+    order = routing.get("order") or []
+    required_order = [] if routing.get("allow_fallbacks", True) else order
+    candidates: list[tuple[int, str]] = []
     for endpoint in endpoints:
         tag = endpoint.get("tag") or ""
         providers = {tag, tag.partition("/")[0], endpoint.get("provider_name")}
-        if any(group and providers.isdisjoint(group) for group in (only, order)):
+        if any(group and providers.isdisjoint(group) for group in (only, required_order)):
             continue
         if not providers.isdisjoint(routing.get("ignore") or []):
             continue
-        if not tag or endpoint.get("status", 0) != 0:
+        if endpoint.get("status", 0) != 0:
             continue
-        eligible.add(tag)
+        if endpoint.get("service_tier") and tag not in only and tag not in order:
+            continue
         params = endpoint.get("supported_parameters") or []
         keys = {"max_tokens", "max_completion_tokens"}.intersection(params)
         limit = endpoint.get("max_completion_tokens")
         if "tools" in params and keys and type(limit) is int and limit > 0:
-            candidates[tag] = (limit, keys)
+            candidates.extend((limit, key) for key in keys)
     if not candidates:
         return None
-    maximum, parameter = max((n, key) for n, keys in candidates.values() for key in keys)
-    allowed = [tag for tag, (n, keys) in candidates.items() if n == maximum and parameter in keys]
-    # A base slug in `only` includes all its variants, even those with smaller limits.
-    excluded = [tag for tag in eligible.difference(allowed) if tag.partition("/")[0] in allowed]
-    provider = {**routing, "only": allowed}
-    if excluded:
-        provider["ignore"] = [*(routing.get("ignore") or []), *sorted(excluded)]
-    return {parameter: maximum, "openrouter_provider": provider}
+    # OpenRouter filters by response length. Naming routes ourselves can opt into paid tiers.
+    maximum, parameter = max(candidates, key=lambda item: (item[0], item[1] == "max_tokens"))
+    return {parameter: maximum}
 
 
 def _model_max_output(config: ModelConfig) -> dict[str, Any]:
