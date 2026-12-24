@@ -279,6 +279,31 @@ def test_openrouter_sends_maximum_or_override(
     assert {key: payload[key] for key in keys & payload.keys()} == expected
 
 
+@pytest.mark.parametrize(("variant", "maximum"), [("nitro", 131072), ("floor", 65536)])
+def test_openrouter_variant_uses_the_requested_tier(
+    monkeypatch: pytest.MonkeyPatch, variant: str, maximum: int
+) -> None:
+    model = f"lab/synthetic:{variant}"
+    rows = [
+        {
+            "tag": f"host/{tier}",
+            "service_tier": tier,
+            "max_completion_tokens": limit,
+            "supported_parameters": ["tools", "max_tokens"],
+        }
+        for tier, limit in [("priority", 131072), ("flex", 65536)]
+    ]
+
+    def endpoints(url: str, **kwargs: Any) -> httpx.Response:
+        return httpx.Response(
+            200, request=httpx.Request("GET", url), json={"data": {"endpoints": rows}}
+        )
+
+    monkeypatch.setattr(httpx, "get", endpoints)
+    config = config_for("openrouter", model, openrouter_provider={"only": ["host"]})
+    assert with_max_output(config).model.kwargs["max_tokens"] == maximum
+
+
 @pytest.mark.parametrize("status", [200, 503])
 def test_no_silent_default_when_maximum_is_unknown(
     monkeypatch: pytest.MonkeyPatch, status: int

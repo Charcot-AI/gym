@@ -72,6 +72,7 @@ def _openrouter_max_output(spec: ModelSpec) -> dict[str, Any] | None:
     only = routing.get("only") or []
     order = routing.get("order") or []
     required_order = [] if routing.get("allow_fallbacks", True) else order
+    variant_tier = {"nitro": "priority", "floor": "flex"}.get(spec.model.rpartition(":")[2])
     candidates: list[tuple[int, str]] = []
     for endpoint in endpoints:
         tag = endpoint.get("tag") or ""
@@ -82,7 +83,8 @@ def _openrouter_max_output(spec: ModelSpec) -> dict[str, Any] | None:
             continue
         if endpoint.get("status", 0) != 0:
             continue
-        if endpoint.get("service_tier") and tag not in only and tag not in order:
+        tier = endpoint.get("service_tier")
+        if tier and tier != variant_tier and tag not in only and tag not in order:
             continue
         params = endpoint.get("supported_parameters") or []
         keys = {"max_tokens", "max_completion_tokens"}.intersection(params)
