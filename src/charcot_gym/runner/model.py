@@ -68,15 +68,24 @@ def _openrouter_max_output(spec: ModelSpec) -> dict[str, Any] | None:
     )
     response.raise_for_status()
     endpoints = response.json()["data"]["endpoints"]
-    routing = spec.kwargs.get("openrouter_provider") or {}
+    extra = spec.kwargs.get("model_kwargs") or {}
+    routing = spec.kwargs.get("openrouter_provider", extra.get("provider")) or {}
     only = routing.get("only") or []
     order = routing.get("order") or []
     required_order = [] if routing.get("allow_fallbacks", True) else order
-    variant_tier = {"nitro": "priority", "floor": "flex"}.get(spec.model.rpartition(":")[2])
+    requested_tier = spec.kwargs.get("service_tier", extra.get("service_tier"))
+    if not requested_tier and not order:
+        requested_tier = {"nitro": "priority", "floor": "flex"}.get(spec.model.rpartition(":")[2])
+    if requested_tier == "fast":
+        requested_tier = "priority"
     candidates: list[tuple[int, str]] = []
     for endpoint in endpoints:
         tag = endpoint.get("tag") or ""
-        providers = {tag, tag.partition("/")[0], endpoint.get("provider_name")}
+        slugs = {tag}
+        prefix, _, suffix = tag.rpartition("/")
+        if suffix in {"fast", "priority"}:
+            slugs.update({f"{prefix}/fast", f"{prefix}/priority"})
+        providers = slugs | {tag.partition("/")[0], endpoint.get("provider_name")}
         if any(group and providers.isdisjoint(group) for group in (only, required_order)):
             continue
         if not providers.isdisjoint(routing.get("ignore") or []):
@@ -84,7 +93,7 @@ def _openrouter_max_output(spec: ModelSpec) -> dict[str, Any] | None:
         if endpoint.get("status", 0) != 0:
             continue
         tier = endpoint.get("service_tier")
-        if tier and tier != variant_tier and tag not in only and tag not in order:
+        if tier and tier != requested_tier and slugs.isdisjoint(only) and slugs.isdisjoint(order):
             continue
         params = endpoint.get("supported_parameters") or []
         keys = {"max_tokens", "max_completion_tokens"}.intersection(params)

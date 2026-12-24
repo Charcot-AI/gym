@@ -279,9 +279,19 @@ def test_openrouter_sends_maximum_or_override(
     assert {key: payload[key] for key in keys & payload.keys()} == expected
 
 
-@pytest.mark.parametrize(("variant", "maximum"), [("nitro", 131072), ("floor", 65536)])
+@pytest.mark.parametrize(
+    ("variant", "settings", "maximum"),
+    [
+        ("nitro", {"openrouter_provider": {"only": ["host"]}}, 131072),
+        ("floor", {"openrouter_provider": {"only": ["host"]}}, 65536),
+        ("nitro", {"openrouter_provider": {"order": ["host"]}}, 32768),
+        ("floor", {"service_tier": "default"}, 32768),
+        ("nitro", {"model_kwargs": {"service_tier": "default"}}, 32768),
+        ("floor", {"openrouter_provider": {"order": ["host/fast"]}}, 131072),
+    ],
+)
 def test_openrouter_variant_uses_the_requested_tier(
-    monkeypatch: pytest.MonkeyPatch, variant: str, maximum: int
+    monkeypatch: pytest.MonkeyPatch, variant: str, settings: dict[str, Any], maximum: int
 ) -> None:
     model = f"lab/synthetic:{variant}"
     rows = [
@@ -293,6 +303,13 @@ def test_openrouter_variant_uses_the_requested_tier(
         }
         for tier, limit in [("priority", 131072), ("flex", 65536)]
     ]
+    rows.append(
+        {
+            "tag": "host",
+            "max_completion_tokens": 32768,
+            "supported_parameters": ["tools", "max_tokens"],
+        }
+    )
 
     def endpoints(url: str, **kwargs: Any) -> httpx.Response:
         return httpx.Response(
@@ -300,7 +317,7 @@ def test_openrouter_variant_uses_the_requested_tier(
         )
 
     monkeypatch.setattr(httpx, "get", endpoints)
-    config = config_for("openrouter", model, openrouter_provider={"only": ["host"]})
+    config = config_for("openrouter", model, **settings)
     assert with_max_output(config).model.kwargs["max_tokens"] == maximum
 
 
