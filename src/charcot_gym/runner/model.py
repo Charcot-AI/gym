@@ -99,7 +99,15 @@ def _openrouter_max_output(spec: ModelSpec) -> tuple[int, str] | None:
 def _model_max_output(config: ModelConfig) -> tuple[int, str]:
     spec = config.model
     error = f"Cannot determine maximum output tokens for {spec.model}; set --max-tokens."
-    if spec.kwargs.get("base_url") or spec.kwargs.get("openai_api_base"):
+    base_env = {
+        "openrouter": ("OPENROUTER_API_BASE",),
+        "openai": ("OPENAI_API_BASE", "OPENAI_BASE_URL"),
+    }
+    if (
+        spec.kwargs.get("base_url")
+        or spec.kwargs.get(f"{spec.provider}_api_base")
+        or any(os.environ.get(key) for key in base_env.get(spec.provider, ()))
+    ):
         raise ValueError(error)
     if spec.provider == "openrouter":
         try:

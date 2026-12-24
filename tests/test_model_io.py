@@ -260,6 +260,32 @@ def test_no_silent_default_when_maximum_is_unknown(
         with_max_output(config_for("openrouter", "lab/synthetic"))
 
 
+@pytest.mark.parametrize(
+    ("provider", "variable"),
+    [
+        ("openrouter", "OPENROUTER_API_BASE"),
+        ("openai", "OPENAI_BASE_URL"),
+        ("openai", "OPENAI_API_BASE"),
+        ("openrouter", "openrouter_api_base"),
+        ("openai", "openai_api_base"),
+    ],
+)
+def test_custom_endpoint_never_uses_public_limits(
+    monkeypatch: pytest.MonkeyPatch, provider: str, variable: str
+) -> None:
+    url = "https://example.invalid"
+    options = {}
+    if variable.isupper():
+        monkeypatch.setenv(variable, url)
+    else:
+        options[variable] = url
+    monkeypatch.setattr(httpx, "get", lambda *a, **kw: pytest.fail("public catalog lookup"))
+    config = config_for(provider, "lab/synthetic", profile={"max_output_tokens": 98765}, **options)
+    with pytest.raises(ValueError, match="--max-tokens"):
+        with_max_output(config)
+    assert with_max_output(config, 4096).model.kwargs["max_tokens"] == 4096
+
+
 def test_other_providers_use_the_model_profile() -> None:
     config = config_for("openai", profile={"max_output_tokens": 98765})
     assert with_max_output(config).model.kwargs["max_tokens"] == 98765
