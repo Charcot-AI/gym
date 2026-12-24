@@ -76,8 +76,9 @@ def _openrouter_max_output(spec: ModelSpec) -> dict[str, Any] | None:
     requested_tier = spec.kwargs.get("service_tier", extra.get("service_tier"))
     if not requested_tier and not order:
         requested_tier = {"nitro": "priority", "floor": "flex"}.get(spec.model.rpartition(":")[2])
-    if requested_tier == "fast":
-        requested_tier = "priority"
+    tiers = {"priority" if requested_tier == "fast" else requested_tier}
+    if requested_tier == "ultrafast" and routing.get("allow_fallbacks", True):
+        tiers.add("priority")
     candidates: list[tuple[int, str]] = []
     for endpoint in endpoints:
         tag = endpoint.get("tag") or ""
@@ -96,7 +97,7 @@ def _openrouter_max_output(spec: ModelSpec) -> dict[str, Any] | None:
         if endpoint.get("status", 0) != 0:
             continue
         tier = endpoint.get("service_tier")
-        if tier and tier != requested_tier and slugs.isdisjoint(only) and slugs.isdisjoint(order):
+        if tier and tier not in tiers and slugs.isdisjoint(only) and slugs.isdisjoint(order):
             continue
         params = endpoint.get("supported_parameters") or []
         keys = {"max_tokens", "max_completion_tokens"}.intersection(params)

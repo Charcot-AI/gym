@@ -290,6 +290,7 @@ def test_openrouter_sends_maximum_or_override(
         ("floor", {"openrouter_provider": {"order": ["host/fast"]}}, 131072),
         ("nitro", {"openrouter_provider": {"only": ["other/fp8"]}}, 235929),
         ("floor", {"openrouter_provider": {"only": ["other/fp8"]}}, 196608),
+        ("nitro", {"service_tier": "ultrafast", "openrouter_provider": {"only": ["host"]}}, 131072),
     ],
 )
 def test_openrouter_variant_uses_the_requested_tier(
