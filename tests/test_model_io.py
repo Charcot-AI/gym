@@ -192,21 +192,29 @@ def test_openrouter_round_trips_reference_conversation(reference: dict[str, str]
 @pytest.mark.parametrize(
     ("settings", "expected"),
     [
-        ({}, 262144),
-        ({"max_tokens": 4096}, 4096),
-        ({"openrouter_provider": {"only": ["small"]}}, 32768),
+        ({}, {"max_tokens": 262144}),
+        ({"max_tokens": 4096}, {"max_tokens": 4096}),
+        ({"openrouter_provider": {"only": ["small"]}}, {"max_completion_tokens": 32768}),
+        (
+            {"base_url": "https://example.invalid", "max_completion_tokens": 8192},
+            {"max_completion_tokens": 8192},
+        ),
     ],
 )
 def test_openrouter_sends_maximum_or_override(
-    monkeypatch: pytest.MonkeyPatch, settings: dict[str, Any], expected: int
+    monkeypatch: pytest.MonkeyPatch, settings: dict[str, Any], expected: dict[str, int]
 ) -> None:
     requests = []
 
     def endpoints(url: str, **kwargs: Any) -> httpx.Response:
-        assert "max_tokens" not in settings
+        assert {"max_tokens", "max_completion_tokens"}.isdisjoint(settings)
         assert url == "https://openrouter.ai/api/v1/models/lab/synthetic/endpoints"
         rows = [
-            {"tag": "small/a", "max_completion_tokens": 32768},
+            {
+                "tag": "small/a",
+                "supported_parameters": ["tools", "max_completion_tokens"],
+                "max_completion_tokens": 32768,
+            },
             {"tag": "large", "context_length": 1048576, "max_completion_tokens": 262144},
             {"tag": "offline", "status": -1, "max_completion_tokens": 524288},
             {
@@ -232,7 +240,8 @@ def test_openrouter_sends_maximum_or_override(
         bound.invoke([HumanMessage(content="Look up S1.")])
 
     (payload,) = requests
-    assert payload["max_tokens"] == expected
+    keys = {"max_tokens", "max_completion_tokens"}
+    assert {key: payload[key] for key in keys & payload.keys()} == expected
 
 
 @pytest.mark.parametrize("status", [200, 503])

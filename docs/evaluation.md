@@ -26,9 +26,9 @@ Add `--confidence` to let the agent report a probability, interval or abstention
 
 For another LangChain provider or an OpenAI-compatible endpoint, pass `--provider`, `--base-url` and `--api-key-env`. The key stays in the named environment variable. `--model-config` loads the model settings from a JSON file.
 
-`eval` and `play --live` request each model's maximum output length, regardless of task difficulty. For OpenRouter, Gym looks up the largest `max_completion_tokens` advertised by an available endpoint that supports tools and `max_tokens`. For other providers it reads `max_output_tokens` from the LangChain model profile. This is a per-response maximum, not the context window. The provider may have less room available after the input.
+`eval` and `play --live` request each model's maximum output length, regardless of task difficulty. For OpenRouter, Gym looks up the largest `max_completion_tokens` advertised by an available endpoint that supports tools and either `max_tokens` or `max_completion_tokens`. For other providers it reads `max_output_tokens` from the LangChain model profile. This is a per-response maximum, not the context window. The provider may have less room available after the input.
 
-For a custom base URL or a model without a known maximum, specify `--max-tokens` or `model.max_tokens` in the `eval` configuration file. Otherwise Gym stops before running episodes rather than relying on an unknown default. `--max-tokens` takes precedence over the file and applies to all models in a live session. The run summary records the requested `max_tokens`.
+For a custom base URL or a model without a known maximum, specify `--max-tokens` or set `model.max_tokens` in the `eval` configuration file. OpenRouter and OpenAI also accept `model.max_completion_tokens`. Otherwise Gym stops before running episodes rather than relying on an unknown default. `--max-tokens` takes precedence over the file and applies to all models in a live session. The run summary records the requested value as `max_tokens`.
 
 ## Watch runs being played
 

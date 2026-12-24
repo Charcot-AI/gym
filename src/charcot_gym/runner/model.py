@@ -60,7 +60,7 @@ class EpisodeDeadlineError(TimeoutError):
     """The episode exhausted its wall-clock budget."""
 
 
-def _openrouter_max_output(spec: ModelSpec) -> int | None:
+def _openrouter_max_output(spec: ModelSpec) -> tuple[int, str] | None:
     if not re.fullmatch(r"[\w~-][\w.~-]*/[\w~-][\w.~:-]*", spec.model):
         return None
     response = httpx.get(
@@ -82,45 +82,58 @@ def _openrouter_max_output(spec: ModelSpec) -> int | None:
         if endpoint.get("status", 0) != 0:
             continue
         params = endpoint.get("supported_parameters")
-        if params is not None and not {"tools", "max_tokens"}.issubset(params):
-            continue
+        parameter = "max_tokens"
+        if params is not None:
+            if "tools" not in params:
+                continue
+            if "max_tokens" not in params:
+                if "max_completion_tokens" not in params:
+                    continue
+                parameter = "max_completion_tokens"
         limit = endpoint.get("max_completion_tokens")
         if type(limit) is int and limit > 0:
-            limits.append(limit)
+            limits.append((limit, parameter))
     return max(limits, default=None)
 
 
-def _model_max_output(config: ModelConfig) -> int:
+def _model_max_output(config: ModelConfig) -> tuple[int, str]:
     spec = config.model
     error = f"Cannot determine maximum output tokens for {spec.model}; set --max-tokens."
     if spec.kwargs.get("base_url") or spec.kwargs.get("openai_api_base"):
         raise ValueError(error)
     if spec.provider == "openrouter":
         try:
-            limit = _openrouter_max_output(spec)
+            output = _openrouter_max_output(spec)
         except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
             raise ValueError(error) from exc
-    else:
-        limit = (load_model(config).profile or {}).get("max_output_tokens")
+        if output is None:
+            raise ValueError(error)
+        return output
+    limit = (load_model(config).profile or {}).get("max_output_tokens")
     if type(limit) is not int or limit <= 0:
         raise ValueError(error)
-    return limit
+    return limit, "max_tokens"
 
 
 def with_max_output(config: ModelConfig, override: int | None = None) -> ModelConfig:
     """Resolve the maximum before launching episodes, without changing caller settings."""
     spec = config.model
     kwargs = dict(spec.kwargs)
-    limit = kwargs.get("max_tokens")
-    if spec.provider == "openai":
-        limit = kwargs.pop("max_completion_tokens", limit)
+    parameter = "max_tokens"
+    limit = kwargs.pop("max_tokens", None)
+    if spec.provider in {"openai", "openrouter"}:
+        completion = kwargs.pop("max_completion_tokens", None)
+        if completion is not None:
+            limit = completion
+            if spec.provider == "openrouter":
+                parameter = "max_completion_tokens"
     if override is not None:
         limit = override
     if limit is None:
-        limit = _model_max_output(config)
+        limit, parameter = _model_max_output(config)
     if type(limit) is not int or limit <= 0:
         raise ValueError("max_tokens must be a positive integer")
-    kwargs["max_tokens"] = limit
+    kwargs[parameter] = limit
     model = ModelSpec(provider=spec.provider, model=spec.model, **kwargs)
     return config.model_copy(update={"model": model})
 

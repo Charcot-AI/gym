@@ -311,7 +311,11 @@ def evaluate(  # noqa: PLR0913
             "difficulty": difficulty,
             "modality": modality,
             "model": model_name,
-            "max_tokens": None if baseline is not None else config.model.kwargs.get("max_tokens"),
+            "max_tokens": None
+            if baseline is not None
+            else config.model.kwargs.get(
+                "max_tokens", config.model.kwargs.get("max_completion_tokens")
+            ),
             "concurrency": concurrency,
             "incomplete": launched < len(tasks) * attempts,
             "launched_episode_count": launched,
