@@ -11,7 +11,7 @@ from langchain_core.messages import HumanMessage, ToolMessage
 from openrouter import OpenRouter
 
 from charcot_gym.runner import _native_templates
-from charcot_gym.runner.model import ModelConfig, ModelSpec, bind_model, load_model
+from charcot_gym.runner.model import ModelConfig, ModelSpec, bind_model, load_model, with_max_output
 
 FIXTURE = _native_templates.read_fixtures()
 
@@ -189,26 +189,74 @@ def test_openrouter_round_trips_reference_conversation(reference: dict[str, str]
     assert "found" in reference["native_round_trip"]
 
 
-@pytest.mark.parametrize("settings", [{}, {"max_tokens": 4096}])
-def test_openrouter_only_sends_explicit_output_limits(settings: dict[str, int]) -> None:
+@pytest.mark.parametrize(
+    ("settings", "expected"),
+    [
+        ({}, 262144),
+        ({"max_tokens": 4096}, 4096),
+        ({"openrouter_provider": {"only": ["small"]}}, 32768),
+    ],
+)
+def test_openrouter_sends_maximum_or_override(
+    monkeypatch: pytest.MonkeyPatch, settings: dict[str, Any], expected: int
+) -> None:
     requests = []
+
+    def endpoints(url: str, **kwargs: Any) -> httpx.Response:
+        assert "max_tokens" not in settings
+        assert url == "https://openrouter.ai/api/v1/models/lab/synthetic/endpoints"
+        rows = [
+            {"tag": "small/a", "max_completion_tokens": 32768},
+            {"tag": "large", "context_length": 1048576, "max_completion_tokens": 262144},
+            {"tag": "offline", "status": -1, "max_completion_tokens": 524288},
+            {
+                "tag": "no-tools",
+                "supported_parameters": ["max_tokens"],
+                "max_completion_tokens": 524288,
+            },
+        ]
+        return httpx.Response(
+            200, request=httpx.Request("GET", url), json={"data": {"endpoints": rows}}
+        )
+
+    monkeypatch.setattr(httpx, "get", endpoints)
 
     def respond(request: httpx.Request) -> httpx.Response:
         requests.append(json.loads(request.content))
-        return httpx.Response(200, json=completion("synthetic"))
+        return httpx.Response(200, json=completion("lab/synthetic"))
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as http:
         sdk = OpenRouter(api_key="synthetic-key", client=http, server_url="https://example.invalid")
-        config = config_for("openrouter", client=sdk, **settings)
+        config = with_max_output(config_for("openrouter", "lab/synthetic", client=sdk, **settings))
         bound = bind_model(load_model(config), FIXTURE["tools"], config)
         bound.invoke([HumanMessage(content="Look up S1.")])
 
     (payload,) = requests
-    assert "max_completion_tokens" not in payload
-    if settings:
-        assert payload["max_tokens"] == settings["max_tokens"]
-    else:
-        assert "max_tokens" not in payload
+    assert payload["max_tokens"] == expected
+
+
+@pytest.mark.parametrize("status", [200, 503])
+def test_no_silent_default_when_maximum_is_unknown(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    def endpoints(url: str, **kwargs: Any) -> httpx.Response:
+        return httpx.Response(
+            status,
+            request=httpx.Request("GET", url),
+            json={"data": {"endpoints": [{"context_length": 1048576}]}},
+        )
+
+    monkeypatch.setattr(httpx, "get", endpoints)
+    with pytest.raises(ValueError, match="--max-tokens"):
+        with_max_output(config_for("openrouter", "lab/synthetic"))
+
+
+def test_other_providers_use_the_model_profile() -> None:
+    config = config_for("openai", profile={"max_output_tokens": 98765})
+    assert with_max_output(config).model.kwargs["max_tokens"] == 98765
+    assert "max_tokens" not in config.model.kwargs
+    with pytest.raises(ValueError, match="--max-tokens"):
+        with_max_output(config_for("openai", base_url="https://example.invalid"))
 
 
 @pytest.mark.parametrize("provider", ["openai", "openrouter"])

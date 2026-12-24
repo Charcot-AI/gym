@@ -12,7 +12,7 @@ PANEL_EVENTS_PER_TIMEOUT = 5
 
 
 def resolve_max_tokens(explicit: int | None, difficulty: str) -> int | None:
-    """Leave the output limit to the provider for every difficulty unless specified."""
+    """Forward overrides independently of difficulty; the model determines the maximum."""
     return explicit
 
 

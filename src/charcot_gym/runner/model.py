@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 
+import httpx
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from charcot_gym.runner.defaults import REQUEST_TIMEOUT
 
 OPENROUTER_APP_TITLE = "Charcot Gym"
 OPENROUTER_APP_URL = "https://github.com/Charcot-AI/gym"
@@ -54,6 +58,71 @@ class ModelConfig(BaseModel):
 
 class EpisodeDeadlineError(TimeoutError):
     """The episode exhausted its wall-clock budget."""
+
+
+def _openrouter_max_output(spec: ModelSpec) -> int | None:
+    if not re.fullmatch(r"[\w~-][\w.~-]*/[\w~-][\w.~:-]*", spec.model):
+        return None
+    response = httpx.get(
+        f"https://openrouter.ai/api/v1/models/{spec.model}/endpoints", timeout=REQUEST_TIMEOUT
+    )
+    response.raise_for_status()
+    endpoints = response.json()["data"]["endpoints"]
+    routing = spec.kwargs.get("openrouter_provider") or {}
+    only = routing.get("only") or []
+    order = [] if routing.get("allow_fallbacks", True) else routing.get("order") or []
+    limits = []
+    for endpoint in endpoints:
+        tag = endpoint.get("tag") or ""
+        providers = {tag, tag.partition("/")[0], endpoint.get("provider_name")}
+        if any(group and providers.isdisjoint(group) for group in (only, order)):
+            continue
+        if not providers.isdisjoint(routing.get("ignore") or []):
+            continue
+        if endpoint.get("status", 0) != 0:
+            continue
+        params = endpoint.get("supported_parameters")
+        if params is not None and not {"tools", "max_tokens"}.issubset(params):
+            continue
+        limit = endpoint.get("max_completion_tokens")
+        if type(limit) is int and limit > 0:
+            limits.append(limit)
+    return max(limits, default=None)
+
+
+def _model_max_output(config: ModelConfig) -> int:
+    spec = config.model
+    error = f"Cannot determine maximum output tokens for {spec.model}; set --max-tokens."
+    if spec.kwargs.get("base_url") or spec.kwargs.get("openai_api_base"):
+        raise ValueError(error)
+    if spec.provider == "openrouter":
+        try:
+            limit = _openrouter_max_output(spec)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise ValueError(error) from exc
+    else:
+        limit = (load_model(config).profile or {}).get("max_output_tokens")
+    if type(limit) is not int or limit <= 0:
+        raise ValueError(error)
+    return limit
+
+
+def with_max_output(config: ModelConfig, override: int | None = None) -> ModelConfig:
+    """Resolve the maximum before launching episodes, without changing caller settings."""
+    spec = config.model
+    kwargs = dict(spec.kwargs)
+    limit = kwargs.get("max_tokens")
+    if spec.provider == "openai":
+        limit = kwargs.pop("max_completion_tokens", limit)
+    if override is not None:
+        limit = override
+    if limit is None:
+        limit = _model_max_output(config)
+    if type(limit) is not int or limit <= 0:
+        raise ValueError("max_tokens must be a positive integer")
+    kwargs["max_tokens"] = limit
+    model = ModelSpec(provider=spec.provider, model=spec.model, **kwargs)
+    return config.model_copy(update={"model": model})
 
 
 def validate_native_template(config: ModelConfig) -> None:

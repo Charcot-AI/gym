@@ -221,7 +221,7 @@ def test_cli_evaluates_a_panel_with_its_registered_policy(
     monkeypatch.setattr(runner_episode, "load_model", lambda _config: PanelModel())
     assert (
         cli.main(
-            ["eval", "--family", "care_panel", "--out", str(tmp_path)],
+            ["eval", "--family", "care_panel", "--max-tokens", "4096", "--out", str(tmp_path)],
             access_policies=panel_policies(),
         )
         == 0

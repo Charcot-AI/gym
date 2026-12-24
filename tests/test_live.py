@@ -196,8 +196,14 @@ def test_failed_model_stops_the_others_before_their_next_task(tmp_path: Path) ->
     assert len([event for event in events if event["type"] == "ended"]) <= 1
 
 
-def test_live_uses_provider_output_limits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("override", [None, 4096])
+def test_live_uses_each_model_maximum(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, override: int | None
+) -> None:
     task = public_task("claims")
+    limits = {"lab/a": 262144, "lab/b": 128000}
+    lookup = Mock(side_effect=lambda spec: limits[spec.model])
+    monkeypatch.setattr("charcot_gym.runner.model._openrouter_max_output", lookup)
     monkeypatch.setattr(cli, "load_tasks", lambda *_: [task])
     monkeypatch.setattr(cli, "threading", Mock())
     monkeypatch.setattr(
@@ -206,10 +212,25 @@ def test_live_uses_provider_output_limits(tmp_path: Path, monkeypatch: pytest.Mo
     play_models = Mock()
     monkeypatch.setattr("charcot_gym.play.live.play", play_models)
 
-    cli.main(["play", "--live", str(tmp_path), "--task", task.id, "--model", "m"])
+    command = [
+        "play",
+        "--live",
+        str(tmp_path),
+        "--task",
+        task.id,
+        "--model",
+        "lab/a",
+        "--model",
+        "lab/b",
+    ]
+    if override is not None:
+        command.extend(["--max-tokens", str(override)])
+    cli.main(command)
 
     configs = play_models.call_args.args[1]
-    assert "max_tokens" not in configs["m"].model.kwargs
+    assert lookup.call_count == (2 if override is None else 0)
+    for name, maximum in limits.items():
+        assert configs[name].model.kwargs["max_tokens"] == (override or maximum)
 
 
 def test_live_session_directory_is_not_reused(tmp_path: Path) -> None:

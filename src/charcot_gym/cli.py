@@ -26,7 +26,7 @@ from charcot_gym.runner.chronos import PINS
 from charcot_gym.runner.defaults import EPISODE_TIMEOUT, REQUEST_TIMEOUT
 from charcot_gym.runner.evaluation import evaluate, write_submission
 from charcot_gym.runner.leaderboard import build_leaderboard
-from charcot_gym.runner.model import ModelConfig
+from charcot_gym.runner.model import ModelConfig, with_max_output
 from charcot_gym.runner.submission import TRAINING_DECLARATIONS
 from charcot_gym.runner.timestral import PINS as TIMESTRAL_PINS
 from charcot_gym.runner.uncertainty_baselines import (
@@ -103,9 +103,8 @@ def main(
     eval_parser.add_argument("--base-url")
     eval_parser.add_argument("--api-key-env")
     eval_parser.add_argument("--temperature", type=float, default=0.0)
-    eval_parser.add_argument(
-        "--max-tokens", type=int, help="output tokens per response (default: provider setting)"
-    )
+    max_tokens_help = "output tokens per response (default: model maximum)"
+    eval_parser.add_argument("--max-tokens", type=int, help=max_tokens_help)
     eval_parser.add_argument("--timeout", type=float, default=REQUEST_TIMEOUT)
     eval_parser.add_argument("--episode-timeout-s", type=float, default=EPISODE_TIMEOUT)
     eval_parser.add_argument("--split", choices=("public", "private"), default="public")
@@ -215,6 +214,7 @@ def main(
     )
     play_parser.add_argument("--model", action="append", dest="models")
     play_parser.add_argument("--provider", default="openrouter")
+    play_parser.add_argument("--max-tokens", type=int, help=max_tokens_help)
     play_parser.add_argument("--attempts", type=int, default=1)
     play_parser.add_argument("--max-cost-usd", type=float, help="cost cap per model and task")
     play_parser.add_argument("--price-table", type=Path)
@@ -351,8 +351,6 @@ def main(
                 if args.provider == "openrouter"
                 else args.timeout,
             }
-            if args.max_tokens is not None:
-                model_spec["max_tokens"] = args.max_tokens
             if args.base_url:
                 model_spec["base_url"] = args.base_url
             if args.api_key_env:
@@ -368,6 +366,11 @@ def main(
                     "tasks_dir": args.tasks_dir,
                 }
             )
+        if not args.baseline:
+            try:
+                config = with_max_output(config, args.max_tokens)
+            except ValueError as error:
+                parser.error(str(error))
         if args.confidence:
             config = config.model_copy(update={"confidence": True})
         summary = evaluate(
@@ -538,6 +541,7 @@ def _play_live(args: argparse.Namespace, tasks: Sequence[Task], tasks_dir: Path 
     }
     if args.live.exists() and any(args.live.iterdir()):
         raise ValueError(f"{args.live} already holds runs; give --live a new directory")
+    configs = {name: with_max_output(config, args.max_tokens) for name, config in configs.items()}
     args.live.mkdir(parents=True, exist_ok=True)
     log = LiveLog(args.live / "events.jsonl")
     server = serve(log, render_live_html(), port=args.port)

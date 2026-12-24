@@ -1063,6 +1063,7 @@ def test_eval_cli_price_table_overrides_model_config(tmp_path: Path, monkeypatch
     prices_path = tmp_path / "prices.json"
     out = tmp_path / "run"
     config_path.write_text('{"model":{"provider":"openrouter","model":"fake"}}')
+    monkeypatch.setattr("charcot_gym.runner.model._openrouter_max_output", lambda spec: 262144)
     prices_path.write_text('{"fake":{"input_per_million":30000}}')
 
     class UnpricedModel(FakeModel):
@@ -1098,7 +1099,7 @@ def test_eval_cli_price_table_overrides_model_config(tmp_path: Path, monkeypatch
         == 0
     )
     summary = json.loads((out / "summary.json").read_text())
-    assert summary["max_tokens"] is None
+    assert summary["max_tokens"] == 262144
     assert summary["overall"]["total_cost_usd"] == 0.6
     assert summary["incomplete"] and summary["launched_episode_count"] == 1
 
@@ -1122,15 +1123,16 @@ def test_eval_filters_hard_tasks_and_summary_records_difficulty(
 
     monkeypatch.setattr(cli, "load_tasks", lambda _directory=None: [standard, hard])
     monkeypatch.setattr(cli, "evaluate", capture)
+    monkeypatch.setattr("charcot_gym.runner.model._openrouter_max_output", lambda spec: 131072)
 
     cli.main(["eval", "--difficulty", "hard", "--out", str(tmp_path / "hard")])
 
     assert [task.difficulty for task in captured["tasks"]] == ["hard"]
     assert captured["kwargs"]["difficulty"] == "hard"
-    assert "max_tokens" not in captured["config"].model.kwargs
+    assert captured["config"].model.kwargs["max_tokens"] == 131072
 
     cli.main(["eval", "--out", str(tmp_path / "standard")])
-    assert "max_tokens" not in captured["config"].model.kwargs
+    assert captured["config"].model.kwargs["max_tokens"] == 131072
 
     cli.main(
         [
@@ -1149,6 +1151,10 @@ def test_eval_filters_hard_tasks_and_summary_records_difficulty(
     config_path.write_text('{"model":{"provider":"openrouter","model":"fake","max_tokens":8192}}')
     cli.main(["eval", "--model-config", str(config_path), "--out", str(tmp_path / "from-file")])
     assert captured["config"].model.kwargs["max_tokens"] == 8192
+    cli.main(
+        ["eval", "--model-config", str(config_path), "--max-tokens", "5000", "--out", str(tmp_path)]
+    )
+    assert captured["config"].model.kwargs["max_tokens"] == 5000
 
     summary = evaluate(
         [hard],
