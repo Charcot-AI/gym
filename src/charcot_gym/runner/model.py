@@ -60,7 +60,7 @@ class EpisodeDeadlineError(TimeoutError):
     """The episode exhausted its wall-clock budget."""
 
 
-def _openrouter_max_output(spec: ModelSpec) -> tuple[int, str] | None:
+def _openrouter_max_output(spec: ModelSpec) -> dict[str, Any] | None:
     if not re.fullmatch(r"[\w~-][\w.~-]*/[\w~-][\w.~:-]*", spec.model):
         return None
     response = httpx.get(
@@ -71,7 +71,8 @@ def _openrouter_max_output(spec: ModelSpec) -> tuple[int, str] | None:
     routing = spec.kwargs.get("openrouter_provider") or {}
     only = routing.get("only") or []
     order = [] if routing.get("allow_fallbacks", True) else routing.get("order") or []
-    limits = []
+    candidates: dict[str, tuple[int, set[str]]] = {}
+    eligible = set()
     for endpoint in endpoints:
         tag = endpoint.get("tag") or ""
         providers = {tag, tag.partition("/")[0], endpoint.get("provider_name")}
@@ -79,24 +80,27 @@ def _openrouter_max_output(spec: ModelSpec) -> tuple[int, str] | None:
             continue
         if not providers.isdisjoint(routing.get("ignore") or []):
             continue
-        if endpoint.get("status", 0) != 0:
+        if not tag or endpoint.get("status", 0) != 0:
             continue
-        params = endpoint.get("supported_parameters")
-        parameter = "max_tokens"
-        if params is not None:
-            if "tools" not in params:
-                continue
-            if "max_tokens" not in params:
-                if "max_completion_tokens" not in params:
-                    continue
-                parameter = "max_completion_tokens"
+        eligible.add(tag)
+        params = endpoint.get("supported_parameters") or []
+        keys = {"max_tokens", "max_completion_tokens"}.intersection(params)
         limit = endpoint.get("max_completion_tokens")
-        if type(limit) is int and limit > 0:
-            limits.append((limit, parameter))
-    return max(limits, default=None)
+        if "tools" in params and keys and type(limit) is int and limit > 0:
+            candidates[tag] = (limit, keys)
+    if not candidates:
+        return None
+    maximum, parameter = max((n, key) for n, keys in candidates.values() for key in keys)
+    allowed = [tag for tag, (n, keys) in candidates.items() if n == maximum and parameter in keys]
+    # A base slug in `only` includes all its variants, even those with smaller limits.
+    excluded = [tag for tag in eligible.difference(allowed) if tag.partition("/")[0] in allowed]
+    provider = {**routing, "only": allowed}
+    if excluded:
+        provider["ignore"] = [*(routing.get("ignore") or []), *sorted(excluded)]
+    return {parameter: maximum, "openrouter_provider": provider}
 
 
-def _model_max_output(config: ModelConfig) -> tuple[int, str]:
+def _model_max_output(config: ModelConfig) -> dict[str, Any]:
     spec = config.model
     error = f"Cannot determine maximum output tokens for {spec.model}; set --max-tokens."
     base_env = {
@@ -120,7 +124,7 @@ def _model_max_output(config: ModelConfig) -> tuple[int, str]:
     limit = (load_model(config).profile or {}).get("max_output_tokens")
     if type(limit) is not int or limit <= 0:
         raise ValueError(error)
-    return limit, "max_tokens"
+    return {"max_tokens": limit}
 
 
 def with_max_output(config: ModelConfig, override: int | None = None) -> ModelConfig:
@@ -138,10 +142,11 @@ def with_max_output(config: ModelConfig, override: int | None = None) -> ModelCo
     if override is not None:
         limit = override
     if limit is None:
-        limit, parameter = _model_max_output(config)
-    if type(limit) is not int or limit <= 0:
-        raise ValueError("max_tokens must be a positive integer")
-    kwargs[parameter] = limit
+        kwargs.update(_model_max_output(config))
+    else:
+        if type(limit) is not int or limit <= 0:
+            raise ValueError("max_tokens must be a positive integer")
+        kwargs[parameter] = limit
     model = ModelSpec(provider=spec.provider, model=spec.model, **kwargs)
     return config.model_copy(update={"model": model})
 

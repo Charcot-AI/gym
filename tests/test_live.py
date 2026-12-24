@@ -202,7 +202,7 @@ def test_live_uses_each_model_maximum(
 ) -> None:
     task = public_task("claims")
     limits = {"lab/a": 262144, "lab/b": 128000}
-    lookup = Mock(side_effect=lambda spec: (limits[spec.model], "max_tokens"))
+    lookup = Mock(side_effect=lambda spec: {"max_tokens": limits[spec.model]})
     monkeypatch.setattr("charcot_gym.runner.model._openrouter_max_output", lookup)
     monkeypatch.setattr(cli, "load_tasks", lambda *_: [task])
     monkeypatch.setattr(cli, "threading", Mock())

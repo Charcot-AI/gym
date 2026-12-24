@@ -1065,7 +1065,7 @@ def test_eval_cli_price_table_overrides_model_config(tmp_path: Path, monkeypatch
     config_path.write_text('{"model":{"provider":"openrouter","model":"fake"}}')
     monkeypatch.setattr(
         "charcot_gym.runner.model._openrouter_max_output",
-        lambda spec: (262144, "max_completion_tokens"),
+        lambda spec: {"max_completion_tokens": 262144},
     )
     prices_path.write_text('{"fake":{"input_per_million":30000}}')
 
@@ -1127,7 +1127,7 @@ def test_eval_filters_hard_tasks_and_summary_records_difficulty(
     monkeypatch.setattr(cli, "load_tasks", lambda _directory=None: [standard, hard])
     monkeypatch.setattr(cli, "evaluate", capture)
     monkeypatch.setattr(
-        "charcot_gym.runner.model._openrouter_max_output", lambda spec: (131072, "max_tokens")
+        "charcot_gym.runner.model._openrouter_max_output", lambda spec: {"max_tokens": 131072}
     )
 
     cli.main(["eval", "--difficulty", "hard", "--out", str(tmp_path / "hard")])
