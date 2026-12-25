@@ -210,7 +210,7 @@ def test_eval_cli_browser_actions_override_the_model_config(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
     config_path = tmp_path / "model.json"
-    config_path.write_text('{"model":{"provider":"openrouter","model":"fake"}}')
+    config_path.write_text('{"model":{"provider":"openrouter","model":"fake","max_tokens":4096}}')
     seen: list[str] = []
 
     def record(tasks: Any, config: Any, **_kwargs: Any) -> dict[str, Any]:

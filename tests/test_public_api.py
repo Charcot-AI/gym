@@ -136,6 +136,9 @@ def test_eval_defaults_to_benchmarks_and_smoke_requires_explicit_selection(
         return {}
 
     monkeypatch.setattr(cli, "evaluate", capture)
+    monkeypatch.setattr(
+        "charcot_gym.runner.model._openrouter_max_output", lambda spec: {"max_tokens": 10000}
+    )
     cli_main(["eval", "--out", str(tmp_path / "default")])
     assert selected[-1] == {
         "document_fhir",

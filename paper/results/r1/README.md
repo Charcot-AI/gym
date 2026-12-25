@@ -17,7 +17,7 @@ python scripts/paper_r1.py tables --runs runs/r1
 python scripts/paper_r1.py tables
 ```
 
-Each run uses temperature 0, the provider seed, and the gym's 16,384-token output limit.
+Each run uses temperature 0, the provider seed, and an explicit 16,384-token output limit for this experiment.
 
 ## Files
 

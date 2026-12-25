@@ -26,6 +26,12 @@ Add `--confidence` to let the agent report a probability, interval or abstention
 
 For another LangChain provider or an OpenAI-compatible endpoint, pass `--provider`, `--base-url` and `--api-key-env`. The key stays in the named environment variable. `--model-config` loads the model settings from a JSON file.
 
+`eval` and `play --live` request each model's maximum output length, regardless of task difficulty. This is a per-response maximum, not the context window. The provider may have less room available after the input.
+
+For OpenRouter, Gym uses the largest `max_completion_tokens` advertised by a standard tool endpoint or a selected [service tier](https://openrouter.ai/docs/guides/features/service-tiers). An explicit provider order or service tier takes precedence over `:nitro` and `:floor`. Gym sends `max_tokens` (or `max_completion_tokens` when required) and leaves [routing by response length](https://openrouter.ai/docs/guides/routing/provider-selection) to OpenRouter. The public catalog cannot see account restrictions. If the account cannot serve that length, select an allowed provider via `model.openrouter_provider.only` or set an explicit limit. For other providers, Gym reads `max_output_tokens` from the LangChain model profile.
+
+For a custom base URL or a model without a known maximum, specify `--max-tokens` or set `model.max_tokens` in the `eval` configuration file. OpenRouter and OpenAI also accept `model.max_completion_tokens`. Otherwise Gym stops before running episodes rather than relying on an unknown default. `--max-tokens` takes precedence over the file and applies to all models in a live session. The run summary records the requested value as `max_tokens`.
+
 ## Watch runs being played
 
 Export public runs as one HTML page that replays them as a handheld-style game. A trainer walks the room of the case, and each recorded action is played at the thing it uses: documents are read from the mail tray, the chart is a shelf of records, a question to the health plan is a phone call, and at the end the leader inspects the work check by check:

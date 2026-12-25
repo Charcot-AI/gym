@@ -5,6 +5,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -193,6 +194,43 @@ def test_failed_model_stops_the_others_before_their_next_task(tmp_path: Path) ->
     events = log.after(0)
     assert events[-1]["type"] == "closed"
     assert len([event for event in events if event["type"] == "ended"]) <= 1
+
+
+@pytest.mark.parametrize("override", [None, 4096])
+def test_live_uses_each_model_maximum(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, override: int | None
+) -> None:
+    task = public_task("claims")
+    limits = {"lab/a": 262144, "lab/b": 128000}
+    lookup = Mock(side_effect=lambda spec: {"max_tokens": limits[spec.model]})
+    monkeypatch.setattr("charcot_gym.runner.model._openrouter_max_output", lookup)
+    monkeypatch.setattr(cli, "load_tasks", lambda *_: [task])
+    monkeypatch.setattr(cli, "threading", Mock())
+    monkeypatch.setattr(
+        "charcot_gym.play.live.serve", Mock(return_value=Mock(server_address=("", 0)))
+    )
+    play_models = Mock()
+    monkeypatch.setattr("charcot_gym.play.live.play", play_models)
+
+    command = [
+        "play",
+        "--live",
+        str(tmp_path),
+        "--task",
+        task.id,
+        "--model",
+        "lab/a",
+        "--model",
+        "lab/b",
+    ]
+    if override is not None:
+        command.extend(["--max-tokens", str(override)])
+    cli.main(command)
+
+    configs = play_models.call_args.args[1]
+    assert lookup.call_count == (2 if override is None else 0)
+    for name, maximum in limits.items():
+        assert configs[name].model.kwargs["max_tokens"] == (override or maximum)
 
 
 def test_live_session_directory_is_not_reused(tmp_path: Path) -> None:
